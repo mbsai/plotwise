@@ -12,7 +12,7 @@
 
 # Where problem reports are emailed. Set PLOTWISE_SUPPORT_EMAIL (e.g. in the desktop
 # build) or change the default here before sending builds to testers.
-PW_SUPPORT_EMAIL_DEFAULT <- ""
+PW_SUPPORT_EMAIL_DEFAULT <- "mbsai.research@gmail.com"
 pw_support_email <- function() {
   e <- Sys.getenv("PLOTWISE_SUPPORT_EMAIL", "")
   if (nzchar(e)) e else PW_SUPPORT_EMAIL_DEFAULT

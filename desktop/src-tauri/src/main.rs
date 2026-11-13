@@ -21,8 +21,11 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WebviewUrl, WebviewWindo
 
 const MIN_R: (u32, u32) = (4, 2);
 const CRAN: &str = "https://cloud.r-project.org";
-// Recipient for problem reports; set PLOTWISE_SUPPORT_EMAIL when building.
-const SUPPORT_EMAIL: Option<&str> = option_env!("PLOTWISE_SUPPORT_EMAIL");
+// Recipient for problem reports. PLOTWISE_SUPPORT_EMAIL at build time overrides the default.
+const SUPPORT_EMAIL: Option<&str> = match option_env!("PLOTWISE_SUPPORT_EMAIL") {
+    Some(e) => Some(e),
+    None => Some("mbsai.research@gmail.com"),
+};
 
 // ---------------------------------------------------------------------------------
 // Logging
