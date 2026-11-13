@@ -39,6 +39,9 @@ if (process.platform === "darwin") {
 const cargoBin = join(homedir(), ".cargo", "bin");
 env.PATH = [cargoBin, env.PATH].join(process.platform === "win32" ? ";" : ":");
 
-const cli = join(desktop, "node_modules", ".bin", process.platform === "win32" ? "tauri.cmd" : "tauri");
-const r = spawnSync(cli, process.argv.slice(2), { stdio: "inherit", env, cwd: desktop, shell: process.platform === "win32" });
+// Run the CLI's JavaScript entry with this same Node, rather than through the
+// node_modules/.bin wrapper. On Windows that wrapper goes through cmd.exe, which can fail to
+// find "node" when PATH is very long (as on CI runners once Rust is installed).
+const cli = join(desktop, "node_modules", "@tauri-apps", "cli", "tauri.js");
+const r = spawnSync(process.execPath, [cli, ...process.argv.slice(2)], { stdio: "inherit", env, cwd: desktop });
 process.exit(r.status ?? 1);

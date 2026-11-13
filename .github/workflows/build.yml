@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-22.04, macos-14]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     env:
       PW_LIB: ${{ github.workspace }}/pw-library
     steps:
@@ -44,7 +44,7 @@ jobs:
       - name: Unit tests
         shell: bash
         run: |
-          Rscript -e '.libPaths(c(Sys.getenv("PW_LIB"), .libPaths())); if (!requireNamespace("testthat", quietly = TRUE)) install.packages("testthat", lib = Sys.getenv("PW_LIB")); res <- testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)'
+          Rscript -e '.libPaths(c(Sys.getenv("PW_LIB"), .libPaths())); if (!requireNamespace("testthat", quietly = TRUE)) install.packages("testthat", lib = Sys.getenv("PW_LIB"), repos = "https://cloud.r-project.org"); res <- testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)'
       - name: Launcher starts and serves the app
         shell: bash
         run: |
@@ -69,7 +69,7 @@ jobs:
           - { name: windows, os: windows-latest, args: "" }
           - { name: linux, os: ubuntu-22.04, args: "" }   # older glibc = runs on more distributions
           # one .dmg for both Apple Silicon and Intel Macs
-          - { name: macos-universal, os: macos-14, args: "--target universal-apple-darwin", rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+          - { name: macos-universal, os: macos-latest, args: "--target universal-apple-darwin", rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/desktop/src-tauri/target
     steps:
@@ -95,7 +95,7 @@ jobs:
         run: npm ci
       - name: Build installers
         working-directory: desktop
-        run: npm run build -- ${{ matrix.args }}
+        run: node scripts/run-tauri.mjs build ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         with:
           name: plotwise-${{ matrix.name }}
