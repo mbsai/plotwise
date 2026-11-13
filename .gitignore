@@ -15,3 +15,6 @@
 desktop/src-tauri/target/
 desktop/node_modules/
 dist/
+
+# Tauri generated schemas
+desktop/src-tauri/gen/

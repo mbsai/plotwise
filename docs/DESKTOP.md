@@ -86,6 +86,50 @@ Things to be aware of:
 Tauri is a good fit here because the app's own logic stays in R. The Rust part is a small
 supervisor that finds or installs R, runs the scripts and shows the window.
 
+## Building (macOS, current status)
+
+```bash
+cd desktop
+npm install          # once: installs the Tauri command-line tool
+npm run build        # builds Plotwise.app and the .dmg installer
+```
+
+`npm run build` runs `scripts/run-tauri.mjs`. On macOS this script deletes the `._` metadata
+files that external (exFAT) drives create, because they break Tauri's build. It also keeps
+Cargo's build folder on the internal disk, in `~/Library/Caches/plotwise-cargo-target`, and
+the finished app is written there under `release/bundle/`. To build elsewhere, set
+`CARGO_TARGET_DIR`. Optionally set `PLOTWISE_SUPPORT_EMAIL=you@example.org` when building, so
+problem reports are addressed to you.
+
+What the shell does now (`desktop/src-tauri/src/main.rs`):
+
+- It finds R (CRAN framework, Homebrew, PATH; on Windows Program Files and per-user folders;
+  on Linux /usr/bin and /opt/R) and uses the newest version that is at least 4.2.
+- If R is missing it offers to download the official installer from CRAN (macOS `.pkg` for
+  the right chip, Windows `.exe`) and open it. On Linux it shows install instructions.
+- It checks the packages, asks before installing any (with a progress bar), and installs them
+  into a private library.
+- It starts the R app and shows it in the window.
+- It saves exported files to Downloads and shows them in Finder or Explorer.
+- It writes a shell log (`plotwise-shell-DATE.log`) next to the R log in the OS log folder
+  (macOS: `~/Library/Logs/org.plotwise.desktop`) and sets `PLOTWISE_LOG_DIR` for R.
+- It detects R crashes and offers Restart, Create problem report and Open log folder.
+- When the window closes, it stops R.
+
+Tested on macOS (Apple Silicon):
+
+- build
+- startup flow
+- connection to the R session
+- crash detection
+- clean shutdown
+
+Not yet tested:
+
+- clicking inside the window (export to Downloads, the Restart button, report creation)
+- first run on a Mac without R or packages
+- Windows and Linux builds
+
 ## Next steps
 
 1. Install the Rust toolchain and the Tauri CLI on the development machine.

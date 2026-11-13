@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotwise</title>
+<style>
+  :root { --blue: #2457C5; --ink: #1F2937; --muted: #5B6B82; --line: #E3E8F0; --bad: #C5221F; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+         background: #F6F8FB; display: flex; min-height: 100vh; align-items: center; justify-content: center; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 2.2rem 2.4rem; width: min(560px, 92vw);
+          box-shadow: 0 10px 30px rgba(36, 87, 197, .08); }
+  .brand { display: flex; align-items: center; gap: .7rem; margin-bottom: 1.4rem; }
+  .brand img { width: 44px; height: 44px; }
+  .brand h1 { font-size: 1.5rem; margin: 0; }
+  .brand span { color: var(--muted); font-size: .9rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  p { line-height: 1.5; color: #374151; margin: .4rem 0; }
+  .detail { font-size: .85rem; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .bar { height: 8px; background: #EEF3FC; border-radius: 99px; overflow: hidden; margin: 1rem 0 .4rem; }
+  .bar > div { height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+  .spinner { width: 22px; height: 22px; border: 3px solid #DCE5F7; border-top-color: var(--blue); border-radius: 50%;
+             animation: spin 0.9s linear infinite; display: inline-block; vertical-align: middle; margin-right: .5rem; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.3rem; }
+  button { font: inherit; border-radius: 8px; padding: .55rem 1rem; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; }
+  button.primary { background: var(--blue); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .error h2 { color: var(--bad); }
+  code { background: #F3F5F9; padding: .1rem .35rem; border-radius: 4px; font-size: .85rem; }
+  .hidden { display: none; }
+  footer { margin-top: 1.4rem; font-size: .75rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="brand"><img src="icon.png" alt=""><div><h1>Plotwise</h1><span>guided statistics</span></div></div>
+  <div id="view"><p><span class="spinner"></span>Starting…</p></div>
+  <footer>Problems? Use <b>Create problem report</b>: it saves a log file (no data values) and opens your email.</footer>
+</div>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const view = document.getElementById('view');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function buttons(list) {
+  return '<div class="buttons">' + list.map(([label, cmd, primary]) =>
+    `<button class="${primary ? 'primary' : ''}" data-cmd="${cmd}">${esc(label)}</button>`).join('') + '</div>';
+}
+
+function render(s) {
+  const card = document.getElementById('card');
+  card.classList.toggle('error', s.stage === 'error' || s.stage === 'crashed');
+  let html = '';
+  switch (s.stage) {
+    case 'checking':
+    case 'starting':
+    case 'downloading_r':
+      html = `<p><span class="spinner"></span>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '');
+      break;
+    case 'need_r':
+      html = `<h2>R is needed</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
+        buttons(s.can_install ? [['Download and install R', 'install_r', true], ['I have installed R: check again', 'retry']]
+                              : [['I have installed R: check again', 'retry', true]]);
+      break;
+    case 'waiting_r':
+      html = `<h2>Installing R</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
+        buttons([['R is installed: continue', 'retry', true]]);
+      break;
+    case 'need_packages':
+      html = `<h2>One-time setup</h2><p>${esc(s.message)}</p><p class="detail">${esc(s.detail)}</p>` +
+        buttons([['Install packages', 'install_packages', true]]);
+      break;
+    case 'installing': {
+      const [i, n] = s.progress || [0, 1];
+      html = `<h2>Installing R packages</h2><p>${esc(s.message)}</p><div class="bar"><div style="width:${Math.round(100 * (i - 1) / n)}%"></div></div>` +
+        `<p class="detail">Package ${i} of ${n}. This happens only once and can take several minutes.</p>`;
+      break;
+    }
+    case 'crashed':
+      html = `<h2>Plotwise stopped unexpectedly</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
+        buttons([['Restart Plotwise', 'retry', true], ['Create problem report', 'make_report'], ['Open log folder', 'open_logs']]);
+      break;
+    case 'error':
+    default:
+      html = `<h2>Something went wrong</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
+        buttons([['Try again', 'retry', true], ['Create problem report', 'make_report'], ['Open log folder', 'open_logs']]);
+  }
+  view.innerHTML = html;
+  view.querySelectorAll('button[data-cmd]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await invoke(b.dataset.cmd);
+      if (b.dataset.cmd === 'make_report' && r) {
+        view.insertAdjacentHTML('beforeend', `<p class="detail">Report saved: <code>${esc(r)}</code><br>Your email app should open; please attach this file.</p>`);
+      }
+    } catch (e) { view.insertAdjacentHTML('beforeend', `<p class="detail">${esc(e)}</p>`); }
+    b.disabled = false;
+  }));
+}
+
+(async () => {
+  await listen('pw-status', e => render(e.payload));
+  const s = await invoke('get_status');
+  if (s) render(s);
+  await invoke('start');
+})();
+</script>
+</body>
+</html>

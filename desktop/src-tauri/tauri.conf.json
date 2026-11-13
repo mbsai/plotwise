@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Plotwise",
+  "version": "0.1.0",
+  "identifier": "org.plotwise.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Guided statistics and publication graphs",
+    "longDescription": "Plotwise is a free, guided statistics and graphing tool for students and researchers in biology, chemistry and health sciences. It uses R for all calculations.",
+    "copyright": "Plotwise contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../R/": "app/R/",
+      "../../inst/": "app/inst/",
+      "../../DESCRIPTION": "app/DESCRIPTION",
+      "../r/setup.R": "app/desktop/setup.R",
+      "../r/launch.R": "app/desktop/launch.R"
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    }
+  }
+}
