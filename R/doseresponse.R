@@ -7,7 +7,12 @@ dose_prep <- function(tbl, x_scale = "auto") {
   x <- l$x
   if (x_scale == "auto") {
     pos <- x[x > 0]
-    x_scale <- if (any(x < 0)) "log" else if (length(pos) && max(pos) / min(pos) >= 100) "conc" else "log"
+    # Concentrations: all positive and either spanning >= 100-fold, or spaced evenly on a log
+    # scale (dilution series: each step multiplies) rather than evenly as plain numbers.
+    ux <- sort(unique(pos))
+    cv <- function(v) if (length(v) > 1 && mean(v) != 0) stats::sd(v) / abs(mean(v)) else Inf
+    geometric <- length(ux) >= 4 && cv(diff(log(ux))) < cv(diff(ux))
+    x_scale <- if (any(x < 0) || !length(pos)) "log" else if (max(pos) / min(pos) >= 100 || geometric) "conc" else "log"
   }
   note <- NULL
   if (x_scale == "conc") {

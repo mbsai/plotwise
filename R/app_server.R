@@ -156,13 +156,40 @@ app_server <- function(input, output, session) {
                          "Edit the values in the grid, or paste them from Excel. When you're ready:",
                          next_steps_after_data(tbl))
   }
+  # ---- example datasets (real, published data shipped with R) -------------------------
+  apply_presets <- function(e) {
+    for (nm in names(e$preset)) {
+      v <- e$preset[[nm]]
+      if (is.character(v)) shiny::updateSelectInput(session, nm, selected = v) else shiny::updateNumericInput(session, nm, value = v)
+    }
+  }
+  load_example <- function(id, popup = TRUE) {
+    e <- EXAMPLES[[id]]
+    pw_log("INFO", "example_loaded", example = id)
+    load_table(example_table(id), popup, goal = e$goal, graph = e$graph)
+    apply_presets(e)
+  }
+  show_example_picker <- function(type) {
+    ids <- examples_for_type(type)
+    go <- function(id) sprintf("Shiny.setInputValue('pick_example', '%s', {priority: 'event'})", id)
+    shiny::showModal(shiny::modalDialog(
+      title = sprintf("Example datasets: %s table", TABLE_TYPES[[type]]$label), easyClose = TRUE, size = "l",
+      shiny::p(class = "small text-muted", "Real, published data that come with R. Cite the source if you use them in a report."),
+      shiny::div(class = "pw-steps", lapply(ids, function(id) { e <- EXAMPLES[[id]]
+        shiny::tags$button(type = "button", class = "btn pw-step", onclick = go(id),
+          shiny::div(class = "pw-step-label", e$label, shiny::span(class = "badge bg-light text-dark ms-2", e$field)),
+          shiny::div(class = "pw-step-why", e$what),
+          shiny::div(class = "pw-step-why fst-italic mt-1", "Source: ", e$source)) })),
+      footer = shiny::modalButton("Cancel")))
+  }
+  shiny::observeEvent(input$pick_example, { shiny::removeModal(); load_example(input$pick_example) })
   lapply(names(TABLE_TYPES), function(ty) {
-    shiny::observeEvent(input[[paste0("start_sample_", ty)]], load_table(sample_table(ty)))
+    shiny::observeEvent(input[[paste0("start_sample_", ty)]], show_example_picker(ty))
     shiny::observeEvent(input[[paste0("start_empty_", ty)]], load_table(empty_table(ty), popup = FALSE))
   })
   shiny::observeEvent(input$start_power, bslib::nav_select("nav", "power"))
-  load_dose <- function(tbl = sample_table("dose"), popup = TRUE) load_table(tbl, popup, goal = "dose_response", graph = "dose_curve")
-  load_roc <- function(tbl = sample_table("roc"), popup = TRUE) load_table(tbl, popup, goal = "roc", graph = "roc")
+  load_dose <- function(tbl = NULL, popup = TRUE) if (is.null(tbl)) load_example("puromycin", popup) else load_table(tbl, popup, goal = "dose_response", graph = "dose_curve")
+  load_roc <- function(tbl = NULL, popup = TRUE) if (is.null(tbl)) load_example("pima", popup) else load_table(tbl, popup, goal = "roc", graph = "roc")
   shiny::observeEvent(input$start_sample_dose, load_dose())
   shiny::observeEvent(input$start_sample_roc, load_roc())
 
@@ -188,7 +215,7 @@ app_server <- function(input, output, session) {
   })
   shiny::observeEvent(input$wiz_sample, {
     ch <- wiz_choice()
-    if (ch == "roc") load_roc() else if (ch == "dose") load_dose() else load_table(sample_table(ch))
+    if (ch == "roc") load_roc() else if (ch == "dose") load_dose() else show_example_picker(ch)
   })
   shiny::observeEvent(input$wiz_empty, {
     ch <- wiz_choice()
@@ -204,8 +231,12 @@ app_server <- function(input, output, session) {
     if (is.null(rv$tbl)) return(shiny::div(class = "alert alert-warning small",
       "No table yet. ", shiny::actionLink("goto_start", "Choose a table type on the Start page.")))
     t <- TABLE_TYPES[[rv$tbl$type]]
+    e <- if (!is.null(rv$tbl$example)) EXAMPLES[[rv$tbl$example]]
     shiny::div(shiny::span(class = "badge bg-primary", paste(t$label, "table")),
-               shiny::p(class = "small text-muted mt-1", t$what))
+               shiny::p(class = "small text-muted mt-1", t$what),
+               if (!is.null(e)) shiny::div(class = "alert alert-light small p-2",
+                 shiny::strong("Example: "), e$label, shiny::br(), e$what,
+                 shiny::div(class = "fst-italic mt-1", "Source: ", e$source)))
   })
   shiny::observeEvent(input$goto_start, bslib::nav_select("nav", "start"))
 
@@ -827,12 +858,14 @@ app_server <- function(input, output, session) {
   shiny::observeEvent(input$dt_use_power, bslib::nav_select("nav", "power"))
   dt_use <- function(sample) {
     n <- DTREE[[utils::tail(rv$dt_path, 1)]]; shiny::req(isTRUE(n$leaf), !is.null(n$test))
-    tb <- if (!sample) empty_table(n$type) else sample_table(n$sample %||% n$type)
-    if (n$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc") && sample && is.null(n$sample)) tb$data <- tb$data[1:2]
+    ex <- if (sample) example_for_test(n$test, n$type)
+    tb <- if (!sample) empty_table(n$type) else example_table(ex)
+    if (n$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc") && sample && ncol(tb$data) > 2) tb$data <- tb$data[1:2]
     if (n$test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman")) tb$paired <- TRUE
     pw_log("INFO", "decision_map_used", test = n$test, sample = sample)
     load_table(tb, popup = FALSE, goal = n$goal, graph = if (n$test == "roc") "roc" else if (n$test == "dose_response") "dose_curve" else NULL)
     rv$preset_test <- n$test
+    if (sample) apply_presets(EXAMPLES[[ex]])
     bslib::nav_select("nav", if (sample) "analyze" else "data")
     shiny::showNotification(sprintf("Set up for %s. %s", TESTS[[n$test]]$label,
                                     if (sample) "Click 'Run analysis' to see the result." else "Enter your data, then go to Analyze."), duration = 6)

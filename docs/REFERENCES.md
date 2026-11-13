@@ -430,6 +430,70 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 | Test statistics, correlations and effect sizes: 2 decimals | APA 7th ed. (2020) |
 | p values: exact to 2–3 decimals; below 0.001 written as < .001 (APA) / <0.001 (NEJM); never 'p = 0.000' | APA 7th ed. (2020); NEJM guidelines (Harrington et al. 2019; as summarised by GraphPad FAQ 1885) |
 
+## Example datasets
+
+The examples on the Start page are real, published data that ship with R (packages datasets, MASS, survival).
+
+**Plant growth: control vs two treatments** (Biology)
+
+- Dobson AJ (1983) An Introduction to Statistical Modelling. Chapman and Hall. R dataset: PlantGrowth.
+
+**Sleep drugs: the same 10 patients on two drugs (paired)** (Health)
+
+- Cushny AR, Peebles AR (1905) The action of optical isomers: II hyoscines. J Physiol 32:501-510; Student (1908) Biometrika 6:20. R dataset: sleep.
+
+**Insect sprays: insects counted after six sprays** (Ecology)
+
+- Beall G (1942) The transformation of data from entomological field experiments. Biometrika 29:243-262. R dataset: InsectSprays.
+
+**Chick weights with six feed supplements** (Biology)
+
+- Anonymous (1948) Biometrika 35:214. R dataset: chickwts.
+
+**Chick growth: the same chicks weighed on days 0, 10 and 21** (Biology)
+
+- Crowder M, Hand D (1990) Analysis of Repeated Measures. Chapman and Hall (example 5.3). R dataset: ChickWeight.
+
+**Diabetes test: plasma glucose in women with and without diabetes** (Health)
+
+- Smith JW, Everhart JE, Dickson WC, Knowler WC, Johannes RS (1988) Using the ADAP learning algorithm to forecast the onset of diabetes mellitus. Proc Symp Comput Appl Med Care: 261-265. R dataset: MASS::Pima.te.
+
+**Black cherry trees: trunk girth vs timber volume** (Biology)
+
+- Meyer HA (1953) Forest Mensuration. Penns Valley Publishers; Ryan TA, Joiner BL, Ryan BF (1976) The Minitab Student Handbook. Duxbury Press. R dataset: trees.
+
+**Enzyme kinetics: reaction rate vs substrate, with and without puromycin** (Chemistry)
+
+- Treloar MA (1974) Effects of Puromycin on Galactosyltransferase in Golgi Membranes. MSc thesis, University of Toronto; Bates DM, Watts DG (1988) Nonlinear Regression Analysis and Its Applications. Wiley. R dataset: Puromycin.
+
+**Guinea pig tooth growth: vitamin C source × dose** (Biology)
+
+- Crampton EW (1947) The growth of the odontoblast of the incisor teeth as a criterion of vitamin C intake of the guinea pig. J Nutr 33:491-504; Bliss CI (1952) The Statistics of Bioassay. Academic Press. R dataset: ToothGrowth.
+
+**Yarn breaks: wool type × loom tension** (Materials)
+
+- Tippett LHC (1950) Technological Applications of Statistics. Wiley, p. 106. R dataset: warpbreaks.
+
+**Low birth weight and smoking during pregnancy** (Health)
+
+- Hosmer DW, Lemeshow S (1989) Applied Logistic Regression. Wiley (Baystate Medical Center, 1986). R dataset: MASS::birthwt.
+
+**Advanced lung cancer: survival by sex** (Health)
+
+- Loprinzi CL et al. (1994) Prospective evaluation of prognostic variables from patient-completed questionnaires. J Clin Oncol 12:601-607. R dataset: survival::lung.
+
+**Leukaemia remission: maintenance chemotherapy vs none** (Health)
+
+- Miller RG (1997) Survival Analysis. Wiley. R dataset: survival::aml.
+
+**Iris flowers: four measurements of three species** (Biology)
+
+- Anderson E (1935) The irises of the Gaspe Peninsula. Bull Am Iris Soc 59:2-5; Fisher RA (1936) The use of multiple measurements in taxonomic problems. Ann Eugen 7:179-188. R dataset: iris.
+
+**Rock crabs: body measurements of two species and both sexes** (Biology)
+
+- Campbell NA, Mahon RJ (1974) A multivariate study of variation in two species of rock crab of genus Leptograpsus. Aust J Zool 22:417-425. R dataset: MASS::crabs.
+
 ## Software
 
 - R Core Team. R: A Language and Environment for Statistical Computing. Vienna: R Foundation for Statistical Computing. https://www.R-project.org/

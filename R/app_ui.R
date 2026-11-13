@@ -21,10 +21,10 @@ start_card <- function(type) {
       shiny::p(class = "small text-muted", shiny::strong("Use for: "), t$goals)
     ),
     bslib::card_footer(
-      shiny::actionButton(paste0("start_sample_", type), "Try with sample data", class = "btn-primary btn-sm"),
+      shiny::actionButton(paste0("start_sample_", type), "Try an example", class = "btn-primary btn-sm"),
       shiny::actionButton(paste0("start_empty_", type), "Enter my own data", class = "btn-outline-primary btn-sm"),
-      if (type == "xy") shiny::actionButton("start_sample_dose", "Dose-response example", class = "btn-outline-secondary btn-sm"),
-      if (type == "column") shiny::actionButton("start_sample_roc", "ROC example", class = "btn-outline-secondary btn-sm")
+      if (type == "xy") shiny::actionButton("start_sample_dose", "Enzyme-kinetics curve", class = "btn-outline-secondary btn-sm"),
+      if (type == "column") shiny::actionButton("start_sample_roc", "Diagnostic test (ROC)", class = "btn-outline-secondary btn-sm")
     )
   )
 }

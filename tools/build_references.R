@@ -22,6 +22,9 @@ out <- c("# References", "",
   "## Thresholds and rules of thumb", "",
   "'Plotwise convention' marks pragmatic defaults that have no single authoritative source.", "",
   "| Rule | Source |", "|---|---|", paste0("| ", RULES_OF_THUMB$Rule, " | ", RULES_OF_THUMB$Source, " |"), "",
+  "## Example datasets", "",
+  "The examples on the Start page are real, published data that ship with R (packages datasets, MASS, survival).", "",
+  unlist(lapply(EXAMPLES, function(e) c(paste0("**", e$label, "** (", e$field, ")"), "", paste0("- ", e$source), ""))),
   "## Software", "", paste0("- ", cite(c("r_core", "survival_pkg", "emmeans", "proc"))), "")
 writeLines(out, "docs/REFERENCES.md")
 cat("wrote docs/REFERENCES.md\n")

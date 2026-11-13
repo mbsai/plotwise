@@ -259,3 +259,32 @@ test_that("every drawn point maps back to the table cell it came from", {
   expect_equal(nearest_point(pm, 2.01, 19.8, c(0.4, 2.6), c(0, 30))$.col, "B")
   expect_null(nearest_point(pm, 1.5, 15, c(0.4, 2.6), c(0, 30)))   # between points: no pick
 })
+
+test_that("every example dataset builds, validates and runs its suggested analysis", {
+  for (id in names(EXAMPLES)) {
+    e <- EXAMPLES[[id]]; tb <- example_table(id)
+    expect_equal(tb$type, e$type)
+    expect_length(validate_table(tb), 0)
+    expect_true(e$goal %in% GOALS[[e$type]])
+    expect_true(nzchar(e$source))
+    test <- advise(tb, e$goal)$test
+    opts <- if (!is.null(e$preset$dr_fix_bottom)) list(fix_bottom = e$preset$dr_fix_bottom) else list()
+    r <- run_analysis(tb, test, opts)
+    expect_true(length(r$summary) > 0, label = id)
+    sp <- default_spec(e$type); if (!is.null(e$graph)) sp$graph_type <- e$graph
+    expect_true(inherits(build_plot(tb, sp, r), c("ggplot", "patchwork")), label = id)
+  }
+  # every table type has at least one example, and the decision map finds one for each analysis
+  expect_true(all(names(TABLE_TYPES) %in% vapply(EXAMPLES, `[[`, "", "type")))
+  for (n in Filter(function(n) isTRUE(n$leaf) && !is.null(n$test), DTREE))
+    expect_equal(EXAMPLES[[example_for_test(n$test, n$type)]]$type, n$type)
+  # published results reproduced
+  expect_equal(round(run_analysis(example_table("aml"), "km_logrank")$p, 3), 0.065)        # Miller 1997
+  expect_equal(round(summary(run_analysis(example_table("iris"), "pca")$extra$pca)$importance[2, 1], 3), 0.730)
+})
+
+test_that("dilution series are recognised as concentrations", {
+  expect_equal(dose_prep(example_table("puromycin"))$scale, "conc")      # 55-fold, evenly spaced on log scale
+  logx <- list(type = "xy", data = data.frame(logC = seq(-9, -6, by = 0.5), Y = c(2, 5, 15, 45, 80, 95, 99)))
+  expect_equal(dose_prep(logx)$scale, "log")
+})

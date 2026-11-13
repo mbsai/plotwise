@@ -32,6 +32,9 @@ Rscript -e "testthat::test_dir('tests/testthat')"
 
 - **Start**: pick a table type (Column, XY, Grouped, Contingency, Survival, Multivariable), or answer two
   questions and let the app pick one. Sample data is provided for each type.
+- **Examples**: 15 real, published datasets that ship with R (e.g. PlantGrowth, sleep, iris,
+  ToothGrowth, Puromycin, MASS::birthwt, survival::lung), each shown with its field,
+  description and original source. The decision map picks a fitting example for each analysis.
 - **Data**: an editable grid that accepts paste from Excel, plus CSV/Excel import. A
   long-format group/value file is converted to one column per group. A "paired" toggle
   and live validation messages are included.
