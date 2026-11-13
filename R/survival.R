@@ -155,7 +155,7 @@ plot_survival <- function(tbl, spec, result) {
   rev <- gt == "reverse_km"
   fit <- surv_fit(l, reverse = rev)
   lv <- levels(l$group)
-  cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+  cols <- group_cols(spec, lv)
   d <- km_curves(fit, lv)
   d$group <- factor(d$group, levels = lv)
   if (gt == "cum_incidence") { d$surv <- 1 - d$surv; lo <- 1 - d$upper; d$upper <- 1 - d$lower; d$lower <- lo }

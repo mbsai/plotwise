@@ -179,6 +179,7 @@ contingency_matrix <- function(tbl) {
   m <- m[keep, , drop = FALSE]
   m[is.na(m)] <- 0
   dimnames(m) <- list(labs[keep], names(d)[-1])
+  if (length(tbl$level_order)) m <- m[ord_levels(rownames(m), tbl$level_order), , drop = FALSE]
   m
 }
 
@@ -200,7 +201,7 @@ multivariable_split <- function(tbl) {
   rows <- stats::complete.cases(numeric_df)
   if (!is.null(group)) rows <- rows & !is.na(group) & group != ""
   list(numeric = numeric_df[rows, , drop = FALSE],
-       group = if (is.null(group)) NULL else factor(group[rows], levels = unique(group[rows])),
+       group = if (is.null(group)) NULL else factor(group[rows], levels = ord_levels(unique(group[rows]), tbl$level_order)),
        group_name = if (length(txt)) txt[1] else NULL)
 }
 
@@ -210,7 +211,7 @@ grouped_long <- function(tbl) {
   a <- trimws(as.character(d[[1]])); b <- trimws(as.character(d[[2]]))
   v <- suppressWarnings(as.numeric(d[[3]]))
   keep <- !is.na(a) & a != "" & !is.na(b) & b != "" & !is.na(v)
-  out <- data.frame(A = factor(a[keep], levels = unique(a[keep])),
+  out <- data.frame(A = factor(a[keep], levels = ord_levels(unique(a[keep]), tbl$level_order)),
                     B = factor(b[keep], levels = unique(b[keep])), value = v[keep])
   attr(out, "names_ab") <- names(d)[1:3]
   out
@@ -223,7 +224,7 @@ survival_long <- function(tbl) {
   grp <- if (ncol(d) >= 3) trimws(as.character(d[[3]])) else rep("All", nrow(d))
   grp[is.na(grp) | grp == ""] <- if (all(is.na(grp) | grp == "")) "All" else NA
   keep <- !is.na(time) & !is.na(ev) & !is.na(grp)
-  out <- data.frame(time = time[keep], event = ev[keep], group = factor(grp[keep], levels = unique(grp[keep])))
+  out <- data.frame(time = time[keep], event = ev[keep], group = factor(grp[keep], levels = ord_levels(unique(grp[keep]), tbl$level_order)))
   attr(out, "time_name") <- names(d)[1]
   out
 }

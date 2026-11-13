@@ -192,3 +192,43 @@ test_that("logging writes to the log folder and reports never contain data value
   m <- pw_mailto(rep, "desc")
   expect_match(m, "^mailto:"); expect_match(m, "subject=Plotwise")
 })
+
+test_that("group order changes the axis order but colours stay with their group", {
+  tb <- sample_table("column")
+  sp <- default_spec("column")
+  base <- ggplot2::ggplot_build(build_plot(tb, sp))
+  sp$group_order <- c("Drug B", "Control", "Drug A")
+  b <- ggplot2::ggplot_build(build_plot(tb, sp))
+  expect_equal(b$layout$panel_params[[1]]$x$get_labels(), c("Drug B", "Control", "Drug A"))
+  col_of <- function(bb, xpos) unique(bb$data[[1]]$colour[round(bb$data[[1]]$x) == xpos])
+  expect_equal(col_of(b, 1), col_of(base, 3))      # Drug B keeps its colour
+  for (ty in c("grouped", "contingency", "survival", "multivariable", "xy")) {
+    t <- sample_table(ty); o <- order_groups(t)$items
+    s <- default_spec(ty); s$group_order <- rev(o)
+    expect_true(inherits(build_plot(t, s), c("ggplot", "patchwork")))
+  }
+  expect_equal(levels(grouped_long(apply_order(sample_table("grouped"), c("Knockout", "Wild-type")))$A), c("Knockout", "Wild-type"))
+})
+
+test_that("spacing options reach the theme", {
+  sp <- default_spec("column"); sp$gap_title_y <- 25; sp$gap_legend <- 40; sp$legend_pos <- "left"
+  th <- build_plot(sample_table("column"), sp)$theme
+  expect_equal(as.numeric(th$axis.title.y$margin)[2], 25)
+  expect_equal(as.numeric(th$legend.box.spacing), 40)
+})
+
+test_that("decision map is complete and consistent with the test registry", {
+  tos <- unlist(lapply(DTREE, function(n) vapply(n$opts %||% list(), `[[`, "", "to")))
+  expect_true(all(tos %in% names(DTREE)))
+  reachable <- "start"; repeat { nx <- unique(c(reachable, unlist(lapply(DTREE[reachable], function(n) vapply(n$opts %||% list(), `[[`, "", "to"))))); if (length(nx) == length(reachable)) break; reachable <- nx }
+  expect_setequal(reachable, names(DTREE))            # no orphan nodes
+  for (n in Filter(function(n) isTRUE(n$leaf) && !isTRUE(n$power), DTREE)) {
+    expect_true(n$test %in% names(TESTS)); expect_true(n$type %in% names(TABLE_TYPES))
+    expect_true(n$goal %in% GOALS[[n$type]])
+    expect_equal(TESTS[[n$test]]$family, n$type)
+  }
+})
+
+test_that("every sample-size design has examples", {
+  expect_true(all(vapply(SS_DESIGNS, function(d) length(d$examples) >= 3, TRUE)))
+})

@@ -56,6 +56,7 @@ default_spec <- function(type) {
     title = "", x_title = NULL, y_title = NULL,
     y_min = NA_real_, y_max = NA_real_, y_log = FALSE, y_from_zero = TRUE, x_angle = 0,
     legend_pos = if (type == "column") "none" else "right",
+    gap_title_x = 6, gap_title_y = 6, gap_ticks = 3, gap_legend = 11,   # spacing in points
     sig_show = TRUE, sig_style = "stars", sig_hide_ns = TRUE, sig_size = 5,
     fit_line = TRUE, fit_ci = TRUE,
     ellipses = TRUE, point_labels = FALSE,
@@ -78,9 +79,54 @@ err_bounds <- function(x, center, error) {
 
 ERROR_LABELS <- c(sd = "Mean ± SD", sem = "Mean ± SEM", ci95 = "Mean with 95% CI", none = "Mean")
 
+# Group order and colours ---------------------------------------------------------
+#' Groups that get a colour (legend items), in data order
+colour_groups <- function(tbl) {
+  switch(tbl$type,
+    column = levels(column_long(tbl)$group),
+    xy = levels(xy_long(tbl)$series),
+    contingency = colnames(contingency_matrix(tbl)),
+    grouped = levels(grouped_long(tbl)$B),
+    survival = levels(survival_long(tbl)$group),
+    multivariable = { g <- multivariable_split(tbl)$group; if (is.null(g)) "Points" else levels(g) })
+}
+
+#' Categories the user can reorder: the X-axis categories, or the legend items when the
+#' X axis is numeric. Returns list(items, label).
+order_groups <- function(tbl) {
+  switch(tbl$type,
+    column = list(items = levels(column_long(tbl)$group), label = "Order of groups on the X axis"),
+    grouped = { l <- grouped_long(tbl); list(items = levels(l$A), label = sprintf("Order of %s on the X axis", attr(l, "names_ab")[1])) },
+    contingency = list(items = rownames(contingency_matrix(tbl)), label = "Order of bars (rows)"),
+    xy = list(items = levels(xy_long(tbl)$series), label = "Order of data sets (legend)"),
+    survival = list(items = levels(survival_long(tbl)$group), label = "Order of groups (legend)"),
+    multivariable = { g <- multivariable_split(tbl)$group; list(items = if (is.null(g)) character() else levels(g), label = "Order of groups (legend)") })
+}
+
+ord_levels <- function(present, ord) if (length(ord)) c(intersect(ord, present), setdiff(present, ord)) else present
+
+#' Apply a user-chosen order to a table (for plotting only)
+apply_order <- function(tbl, ord) {
+  if (!length(ord)) return(tbl)
+  if (tbl$type == "column") tbl$data <- tbl$data[ord_levels(names(tbl$data), ord)]
+  else if (tbl$type == "xy" && !isTRUE(tbl$replicates)) tbl$data <- tbl$data[c(names(tbl$data)[1], ord_levels(names(tbl$data)[-1], ord))]
+  else tbl$level_order <- ord
+  tbl
+}
+
+#' Colours for the levels being drawn, looked up by group name so that a group keeps its
+#' colour when the order changes
+group_cols <- function(spec, lv) {
+  cm <- spec$color_map
+  if (!is.null(cm) && all(lv %in% names(cm))) cm[lv] else stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+}
+
 #' Main builder
 build_plot <- function(tbl, spec, result = NULL) {
   spec <- utils::modifyList(default_spec(tbl$type), spec)
+  cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
+  if (length(cg)) spec$color_map <- stats::setNames(palette_colors(spec$palette, length(cg), spec$colors), cg)
+  tbl <- apply_order(tbl, spec$group_order)
   if (identical(spec$graph_type, "estimation")) return(plot_estimation(tbl, spec, result))   # themes its own panels
   p <- if (identical(spec$graph_type, "boot_dist")) plot_boot_dist(spec, result) else switch(tbl$type,
     column = plot_column(tbl, spec, result),
@@ -97,7 +143,7 @@ plot_column <- function(tbl, spec, result) {
   if (spec$graph_type == "before_after") tbl$paired <- TRUE
   long <- column_long(tbl)
   lv <- levels(long$group)
-  cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+  cols <- group_cols(spec, lv)
   sm <- do.call(rbind, lapply(lv, function(g) {
     b <- err_bounds(long$value[long$group == g], spec$center, spec$error)
     data.frame(group = g, center = b[["center"]], lo = b[["lo"]], hi = b[["hi"]])
@@ -210,7 +256,7 @@ y_scale <- function(p, spec, from_zero = FALSE) {
 
 plot_xy <- function(tbl, spec) {
   l <- xy_long(tbl)
-  cols <- palette_colors(spec$palette, nlevels(l$series), spec$colors)
+  cols <- group_cols(spec, levels(l$series))
   p <- ggplot2::ggplot(l, ggplot2::aes(x = x, y = y, colour = series, fill = series))
   if (spec$graph_type == "line") {
     p <- p + ggplot2::stat_summary(fun = mean, geom = "line", linewidth = spec$line_width) +
@@ -275,7 +321,7 @@ plot_pca <- function(tbl, spec, result) {
   sc$Group <- if (is.null(grp)) factor("All") else grp
   sc$label <- seq_len(nrow(sc))
   ng <- nlevels(sc$Group)
-  cols <- palette_colors(spec$palette, ng, spec$colors)
+  cols <- group_cols(spec, levels(sc$Group))
   p <- ggplot2::ggplot(sc, ggplot2::aes(PC1, PC2, colour = Group, fill = Group)) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey80") + ggplot2::geom_vline(xintercept = 0, colour = "grey80")
   if (isTRUE(spec$ellipses) && !is.null(grp) && all(table(sc$Group) >= 4))
@@ -308,8 +354,14 @@ apply_theme <- function(p, spec) {
     axis.ticks = ggplot2::element_line(linewidth = lw, colour = "black"),
     axis.ticks.length = grid::unit(0.18, "cm"),
     axis.title = ggplot2::element_text(face = if (isTRUE(spec$bold_titles)) "bold" else "plain"),
+    # spacing: axis numbers -> axis titles, axis line -> numbers, plot -> legend (all in points)
+    axis.title.x = ggplot2::element_text(margin = ggplot2::margin(t = spec$gap_title_x %||% 6)),
+    axis.title.y = ggplot2::element_text(margin = ggplot2::margin(r = spec$gap_title_y %||% 6)),
     axis.text.x = ggplot2::element_text(angle = spec$x_angle, hjust = if (spec$x_angle > 0) 1 else 0.5,
-                                        vjust = if (spec$x_angle > 0) 1 else 0.5),
+                                        vjust = if (spec$x_angle > 0) 1 else 0.5,
+                                        margin = ggplot2::margin(t = spec$gap_ticks %||% 3)),
+    axis.text.y = ggplot2::element_text(margin = ggplot2::margin(r = spec$gap_ticks %||% 3)),
+    legend.box.spacing = grid::unit(spec$gap_legend %||% 11, "pt"),
     plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"),
     plot.caption = ggplot2::element_text(size = spec$base_size * 0.65, colour = "grey40"),
     legend.position = spec$legend_pos

@@ -103,7 +103,7 @@ run_twoway <- function(tbl, test, alpha) {
 plot_grouped <- function(tbl, spec, result) {
   l <- grouped_long(tbl); nm <- twoway_names(l)
   lvB <- levels(l$B); nB <- length(lvB)
-  cols <- stats::setNames(palette_colors(spec$palette, nB, spec$colors), lvB)
+  cols <- group_cols(spec, lvB)
   sm <- do.call(rbind, lapply(split(l, list(l$A, l$B), drop = TRUE), function(d) {
     b <- err_bounds(d$value, spec$center, spec$error)
     data.frame(A = d$A[1], B = d$B[1], center = b[["center"]], lo = b[["lo"]], hi = b[["hi"]])

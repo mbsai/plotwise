@@ -172,6 +172,8 @@ graph_controls <- function() {
         shiny::checkboxInput("g_dose_ec50", "Mark the EC50 / IC50", TRUE),
         shiny::p(class = "small text-muted", "Run the dose-response analysis first to use its settings (e.g. fixed Top/Bottom)."))
     ),
+    bslib::accordion_panel("Group order", icon = shiny::icon("sort"),
+      shiny::uiOutput("order_ui")),
     bslib::accordion_panel("Colours", icon = shiny::icon("palette"),
       shiny::selectInput("g_palette", "Colour scheme", names(PALETTES)),
       shiny::uiOutput("colour_pickers"),
@@ -198,7 +200,11 @@ graph_controls <- function() {
                       shiny::column(6, shiny::numericInput("g_y_max", "Y max", NA))),
       shiny::checkboxInput("g_y_from_zero", "Bars start at zero", TRUE),
       shiny::checkboxInput("g_y_log", "Logarithmic Y axis", FALSE),
-      shiny::sliderInput("g_x_angle", "Rotate X labels", 0, 90, 0, step = 15)
+      shiny::sliderInput("g_x_angle", "Rotate X labels", 0, 90, 0, step = 15),
+      shiny::strong(class = "small", "Spacing (points)"),
+      shiny::sliderInput("g_gap_title_x", "X numbers \u2194 X-axis title", 0, 40, 6, step = 1),
+      shiny::sliderInput("g_gap_title_y", "Y numbers \u2194 Y-axis title", 0, 40, 6, step = 1),
+      shiny::sliderInput("g_gap_ticks", "Axis line \u2194 axis numbers", 0, 20, 3, step = 1)
     ),
     bslib::accordion_panel("Text & style", icon = shiny::icon("font"),
       shiny::selectInput("g_theme", "Overall style",
@@ -207,7 +213,8 @@ graph_controls <- function() {
       shiny::sliderInput("g_base_size", "Font size", 8, 28, 14),
       shiny::selectInput("g_font_family", "Font", c("Sans-serif (Arial/Helvetica)" = "sans", "Serif (Times)" = "serif", "Monospace" = "mono")),
       shiny::checkboxInput("g_bold_titles", "Bold axis titles", TRUE),
-      shiny::selectInput("g_legend_pos", "Legend", c("Hidden" = "none", "Right" = "right", "Bottom" = "bottom", "Top" = "top"))
+      shiny::selectInput("g_legend_pos", "Legend", c("Hidden" = "none", "Right" = "right", "Left" = "left", "Bottom" = "bottom", "Top" = "top")),
+      shiny::sliderInput("g_gap_legend", "Space between plot (or Y-axis title) and legend", 0, 60, 11, step = 1)
     ),
     bslib::accordion_panel("Significance", icon = shiny::icon("star"),
       shiny::checkboxInput("g_sig_show", "Show significance from my analysis", TRUE),
@@ -233,10 +240,20 @@ ui_graph <- function() {
       sidebar = bslib::sidebar(width = 340, title = "Fine-tune your graph", graph_controls(),
                                shiny::actionButton("g_reset", "Reset to defaults", class = "btn-sm btn-outline-secondary mt-2")),
       shiny::uiOutput("graph_note"),
-      shiny::div(class = "pw-plot-toolbar",
-        shiny::uiOutput("plot_size_label", inline = TRUE),
-        shiny::downloadButton("dl_plot_quick", "Export", class = "btn-sm btn-primary")),
-      shiny::div(class = "pw-plot-wrap", shiny::imageOutput("plot", height = "auto", inline = TRUE))
+      bslib::layout_columns(col_widths = c(8, 4), fill = FALSE,
+        shiny::div(
+          bslib::card(class = "pw-iplot-card",
+            bslib::card_header(shiny::icon("hand-pointer"), " Interactive view \u2014 click a group to edit its values"),
+            shiny::plotOutput("iplot", click = "iplot_click", height = "auto")),
+          shiny::div(class = "pw-plot-toolbar mt-3",
+            shiny::span(shiny::strong("Export preview "), shiny::uiOutput("plot_size_label", inline = TRUE)),
+            shiny::downloadButton("dl_plot_quick", "Export", class = "btn-sm btn-primary")),
+          shiny::div(class = "pw-plot-wrap", shiny::imageOutput("plot", height = "auto", inline = TRUE))),
+        bslib::card(class = "pw-data-panel",
+          bslib::card_header(shiny::icon("table"), " Data"),
+          shiny::uiOutput("sel_choice_ui"),
+          rhandsontable::rHandsontableOutput("sel_grid"),
+          shiny::uiOutput("sel_note")))
     )
   )
 }
@@ -273,6 +290,12 @@ ref_list <- function(keys, class = "pw-refs") {
 ui_learn <- function() {
   core <- c("motulsky_ib", "altman_psmr", "kirkwood", "maxwell", "collett", "motulsky_fit", "cohen1988", "hosmer")
   bslib::nav_panel("Learn", value = "learn", icon = shiny::icon("graduation-cap"),
+    bslib::navset_card_tab(id = "dt_tabs",
+      title = shiny::span(shiny::icon("sitemap"), " Which analysis should I use?"),
+      bslib::nav_panel("Step by step", shiny::uiOutput("dt_step")),
+      bslib::nav_panel("Full decision map",
+        shiny::p(class = "small text-muted", "Every path from your question to the analysis. Bold = your answer; grey = the next question; \u2192 = the recommended analysis and the table type to use."),
+        dt_outline())),
     bslib::layout_columns(col_widths = c(6, 6),
       bslib::card(bslib::card_header("Key ideas in plain language"),
         bslib::accordion(open = FALSE, !!!lapply(names(GLOSSARY), function(k)

@@ -1,0 +1,138 @@
+# Decision map: which analysis for which question and data -----------------------------
+# One tree drives both the step-by-step guide and the full map on the Learn page.
+# Question nodes: list(q, help, opts = list(opt(label, to, hint)))
+# Leaf nodes:     list(leaf = TRUE, test, type, goal, why, assumptions, example, alt)
+# The rules match the advisor (R/advisor.R) and the "Which test?" table.
+
+opt <- function(label, to, hint = NULL) list(label = label, to = to, hint = hint)
+leaf <- function(test, type, goal, why, assumptions, example, alt = NULL, sample = NULL)
+  list(leaf = TRUE, test = test, type = type, goal = goal, why = why, assumptions = assumptions,
+       example = example, alt = alt, sample = sample)
+
+DTREE <- list(
+  start = list(q = "What is your main question?", opts = list(
+    opt("Do groups differ?", "cmp_what", "e.g. control vs treated, three fertilisers, wild-type vs mutant"),
+    opt("Are two measurements related, or does one change with another?", "rel", "e.g. activity vs temperature, absorbance vs concentration"),
+    opt("How well does a measurement identify a condition?", "L_roc", "e.g. a biomarker or rapid test vs a reference method"),
+    opt("How big is a difference, with a confidence interval, without assuming normality?", "L_boot", "estimation with the bootstrap"),
+    opt("What patterns are there among many variables?", "L_pca", "e.g. 10 metabolites in 30 samples"),
+    opt("Just describe my data", "L_describe", "mean, SD, median, normality"),
+    opt("How many samples do I need?", "L_ss", "plan before you start"))),
+
+  cmp_what = list(q = "What did you measure in each sample?", opts = list(
+    opt("A number", "num_factors", "e.g. concentration, mass, yield, expression level"),
+    opt("A category or yes/no result (counts)", "L_counts", "e.g. germinated or not, contaminated or clean"),
+    opt("The time until something happens", "L_km", "e.g. days until death, hours until failure"))),
+
+  num_factors = list(q = "How are your groups defined?", opts = list(
+    opt("By one factor", "num_k", "e.g. treatment: control / drug A / drug B"),
+    opt("By two factors at once", "L_twoway", "e.g. strain × temperature, catalyst × solvent"))),
+
+  num_k = list(q = "How many groups are you comparing?", opts = list(
+    opt("One group against a known or target value", "one_norm", "e.g. is the mean purity different from 99%?"),
+    opt("Two groups", "two_paired"),
+    opt("Three or more groups", "many_paired"))),
+
+  one_norm = list(q = "Do the values look roughly normal (bell-shaped, no big outliers)?",
+    help = "Not sure? Choose 'Let Plotwise check': it tests normality for you.", opts = list(
+    opt("Yes", "L_one_t"), opt("No (skewed or outliers)", "L_one_w"), opt("Let Plotwise check", "L_one_t"))),
+
+  two_paired = list(q = "Were the same samples measured in both groups?",
+    help = "Paired = each value in one group has a partner in the other (same subject before/after, same specimen by two methods).", opts = list(
+    opt("No, different samples (independent)", "two_ind_norm"),
+    opt("Yes, the same samples (paired)", "two_pair_norm"))),
+
+  two_ind_norm = list(q = "Do the values in each group look roughly normal?",
+    help = "Not sure? Choose 'Let Plotwise check'.", opts = list(
+    opt("Yes", "L_welch"), opt("No (skewed or outliers)", "L_mw"), opt("Let Plotwise check", "L_welch"))),
+
+  two_pair_norm = list(q = "Do the differences (after − before) look roughly normal?", opts = list(
+    opt("Yes", "L_paired_t"), opt("No (skewed or outliers)", "L_wilcox_p"), opt("Let Plotwise check", "L_paired_t"))),
+
+  many_paired = list(q = "Were the same samples measured in every group?", opts = list(
+    opt("No, different samples in each group", "many_ind_norm"),
+    opt("Yes, repeated measures on the same samples", "many_rm_norm"))),
+
+  many_ind_norm = list(q = "Do the values look roughly normal, and are the spreads (SDs) similar?", opts = list(
+    opt("Normal, similar spreads", "L_anova"), opt("Normal, but spreads differ", "L_welch_anova"),
+    opt("Not normal (skewed or outliers)", "L_kruskal"), opt("Let Plotwise check", "L_anova"))),
+
+  many_rm_norm = list(q = "Do the values look roughly normal?", opts = list(
+    opt("Yes", "L_rm"), opt("No (skewed or outliers)", "L_friedman"), opt("Let Plotwise check", "L_rm"))),
+
+  rel = list(q = "What do you want to know about the two measurements?", opts = list(
+    opt("How strongly they go up or down together (correlation)", "rel_norm"),
+    opt("Predict one from the other with a straight line (regression, calibration)", "L_linreg"),
+    opt("An S-shaped dose-response curve (EC50 / IC50)", "L_dose"))),
+
+  rel_norm = list(q = "Do both measurements look roughly normal, without big outliers?", opts = list(
+    opt("Yes", "L_pearson"), opt("No, or there are outliers", "L_spearman"), opt("Let Plotwise check", "L_pearson"))),
+
+  # ---- leaves ------------------------------------------------------------------------
+  L_one_t = leaf("one_sample_t", "column", "one_sample", "Compares the mean of one group with a fixed value.",
+                 "Values roughly normal; independent samples.", "Is the mean pH of a buffer batch different from 7.4?", "one_sample_wilcox"),
+  L_one_w = leaf("one_sample_wilcox", "column", "one_sample", "Compares the median of one group with a fixed value, using ranks.",
+                 "Independent samples; no normality needed.", "Is the median germination time different from 5 days?", "one_sample_t"),
+  L_welch = leaf("welch_t", "column", "compare", "Compares the means of two independent groups. Welch's version stays accurate when the SDs differ.",
+                 "Values roughly normal in each group; independent samples.", "Root length of wild-type vs mutant seedlings.", "mann_whitney"),
+  L_mw = leaf("mann_whitney", "column", "compare", "Compares two independent groups using ranks, so skew and outliers matter less.",
+              "Independent samples; similar shape of distributions.", "Bacterial counts (very skewed) with two disinfectants.", "welch_t"),
+  L_paired_t = leaf("paired_t", "column", "compare", "Compares two measurements made on the same samples, using the mean of the differences.",
+                    "Differences roughly normal; pairs independent of each other.", "Enzyme activity in the same cell lines before and after heat shock.", "wilcoxon_paired"),
+  L_wilcox_p = leaf("wilcoxon_paired", "column", "compare", "Paired comparison using the ranks of the differences.",
+                    "Pairs independent; differences roughly symmetric.", "Pain score of the same volunteers before and after treatment.", "paired_t"),
+  L_anova = leaf("anova", "column", "compare", "Tests whether 3+ independent group means differ; Tukey's test then compares every pair.",
+                 "Values roughly normal; similar SDs; independent samples.", "Yield with four fertilisers.", "kruskal"),
+  L_welch_anova = leaf("welch_anova", "column", "compare", "Like one-way ANOVA but does not assume equal SDs; Games-Howell compares the pairs.",
+                       "Values roughly normal; independent samples.", "Purity with three purification methods that differ in variability.", "anova"),
+  L_kruskal = leaf("kruskal", "column", "compare", "Rank-based version of one-way ANOVA; Dunn's test compares the pairs.",
+                   "Independent samples; no normality needed.", "Colony counts (skewed) on three media.", "anova"),
+  L_rm = leaf("rm_anova", "column", "compare", "Compares 3+ measurements made on the same samples (e.g. over time).",
+              "Values roughly normal; sphericity is checked and corrected automatically.", "Body weight of the same mice at weeks 0, 2 and 4.", "friedman"),
+  L_friedman = leaf("friedman", "column", "compare", "Rank-based version of repeated-measures ANOVA.",
+                    "Repeated measures on the same samples; no normality needed.", "Taste scores of three formulations by the same panel.", "rm_anova"),
+  L_twoway = leaf("twoway_anova", "grouped", "twoway", "Tests the effect of each factor and whether they interact (the effect of one depends on the other).",
+                  "Residuals roughly normal (or use log values); independent samples.", "Enzyme activity of two strains at three temperatures.", "twoway_log"),
+  L_counts = leaf("fisher", "contingency", "association", "Tests whether the proportions differ between groups. Fisher's exact test for 2×2 tables or small counts, chi-square otherwise.",
+                  "Each sample counted once; enter counts, not percentages.", "Seeds that germinated / did not, treated vs untreated.", "chisq"),
+  L_km = leaf("km_logrank", "survival", "km", "Kaplan-Meier curves show survival over time, correctly using samples whose event was not seen (censored); the log-rank test compares the groups.",
+              "Censoring unrelated to the outcome; hazards roughly proportional (checked for you).", "Days until death of insects on two diets.", "km_gehan"),
+  L_pearson = leaf("pearson", "xy", "correlation", "Measures how strongly two measurements change together in a straight line (r).",
+                   "Both roughly normal; straight-line relationship; no big outliers.", "Leaf area vs yield across plants.", "spearman"),
+  L_spearman = leaf("spearman", "xy", "correlation", "Rank correlation: any steadily increasing or decreasing relationship, resistant to outliers.",
+                    "Independent pairs; monotonic relationship.", "Pollution index vs species richness across sites.", "pearson"),
+  L_linreg = leaf("linreg", "xy", "regression", "Fits the best straight line, giving the slope and R²; also used for calibration curves.",
+                  "Straight-line trend; residuals roughly normal with similar spread.", "Absorbance vs concentration (calibration).", "pearson"),
+  L_dose = leaf("dose_response", "xy", "dose_response", "Fits a 4-parameter S-shaped curve and estimates the EC50 or IC50.",
+                "Several concentrations covering both plateaus; X as concentration or log concentration.", "Cell viability vs inhibitor concentration.", NULL, sample = "dose"),
+  L_roc = leaf("roc", "column", "roc", "The ROC curve and its area (AUC) show how well a measurement separates positives from negatives, and suggest a cut-off.",
+               "Column 1 = negatives, column 2 = positives; a reference ('true') classification is known.", "A biomarker in healthy vs diseased animals.", NULL, sample = "roc"),
+  L_boot = leaf("boot_diff", "column", "estimate", "Resamples your data to give a confidence interval for the difference in means or medians, plus a permutation p value.",
+                "Independent samples; ideally 10+ values per group (35+ is reliable).", "Difference in median growth between two strains.", "welch_t"),
+  L_pca = leaf("pca", "multivariable", "pca", "Summarises many correlated variables into a few components, showing which samples cluster and which variables drive them.",
+               "Several numeric variables per sample; ideally 5+ samples per variable.", "Ten metabolites measured in 30 samples from three groups."),
+  L_describe = leaf("describe", "column", "describe", "Mean, SD, SEM, 95% CI, median and a normality check for each group.",
+                    "None.", "Summarising replicate measurements before choosing a test."),
+  L_ss = list(leaf = TRUE, power = TRUE, why = "Plan how many samples, replicates or animals you need before collecting data.",
+              assumptions = "An expected effect size and SD from a pilot study or the literature.", example = "How many plants per fertiliser group to detect a 10% difference in yield?")
+)
+
+dt_label <- function(id) {
+  n <- DTREE[[id]]
+  if (isTRUE(n$power)) return("Sample size calculator")
+  if (isTRUE(n$leaf)) TESTS[[n$test]]$label else n$q
+}
+
+#' Full map as nested lists (each question with its answers and where they lead)
+dt_outline <- function(id = "start", depth = 0) {
+  n <- DTREE[[id]]
+  if (isTRUE(n$leaf)) {
+    return(shiny::span(class = "pw-dt-leaf", shiny::icon("flask"), " ", dt_label(id),
+                       if (!isTRUE(n$power)) shiny::span(class = "pw-dt-type", TABLE_TYPES[[n$type]]$label, " table")))
+  }
+  shiny::tags$ul(class = if (depth == 0) "pw-dt-tree" else NULL,
+    lapply(n$opts, function(o) shiny::tags$li(
+      shiny::span(class = "pw-dt-answer", o$label),
+      if (isTRUE(DTREE[[o$to]]$leaf)) shiny::span(" → ", dt_outline(o$to, depth + 1))
+      else shiny::tagList(shiny::div(class = "pw-dt-q", DTREE[[o$to]]$q), dt_outline(o$to, depth + 1)))))
+}

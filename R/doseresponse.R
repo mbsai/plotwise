@@ -133,7 +133,7 @@ plot_dose <- function(tbl, spec, result) {
   pr <- dose_prep(tbl, res$extra$scale %||% "auto")
   l <- pr$data; conc <- pr$scale == "conc"
   lv <- levels(l$series)
-  cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+  cols <- group_cols(spec, lv)
   tx <- function(v) if (conc) 10^v else v
   sm <- do.call(rbind, lapply(split(l, list(l$series, l$lx), drop = TRUE), function(d) {
     b <- err_bounds(d$y, spec$center, spec$error)

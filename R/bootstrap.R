@@ -237,7 +237,7 @@ plot_estimation <- function(tbl, spec, result) {
          else run_boot(tbl, list(boot_R = 1000), 0.05)
   ci <- res$extra$cis[res$extra$cis$group1 == lv[1], ]
   dr <- res$extra$draws[res$extra$draws$group1 == lv[1], ]
-  cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+  cols <- group_cols(spec, lv)
   top_spec <- spec; top_spec$graph_type <- if (isTRUE(tbl$paired)) "before_after" else "dot"; top_spec$sig_show <- FALSE
   top <- apply_theme(plot_column(tbl, top_spec, NULL) + ggplot2::labs(x = NULL, caption = NULL), top_spec) +
     ggplot2::scale_x_discrete(drop = FALSE)
