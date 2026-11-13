@@ -1,0 +1,96 @@
+# Desktop app plan
+
+Goal: a normal installable app for Windows, macOS and Linux. On first run it finds R or
+installs it, installs the R packages Plotwise needs, and then opens the app in its own
+window.
+
+## Architecture
+
+```
+┌──────────────── Desktop shell (Rust + Tauri 2) ────────────────┐
+│ 1. Find R (see below). If missing, offer to install it.          │
+│ 2. Run  Rscript desktop/r/setup.R --lib=<app data>/R-library/4.x │
+│    and show its PLOTWISE_PROGRESS lines as a progress bar.       │
+│ 3. Run  Rscript desktop/r/launch.R --app=<bundled app> --lib=... │
+│    wait for "PLOTWISE_READY http://127.0.0.1:<port>"             │
+│ 4. Show that address in the app window (system webview).         │
+│ 5. On window close, stop the R process.                          │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+The R side is already written and tested:
+
+- `desktop/r/setup.R` checks for R ≥ 4.2. It looks for each required package, in a
+  sufficient version, in both the user's normal library and a private Plotwise library.
+  Only the missing packages are installed, into the private library, so the user's own R
+  projects are never changed. It downloads binary packages: CRAN binaries on Windows and
+  macOS, Posit Package Manager binaries on Linux. It prints progress lines that the shell
+  can display.
+- `desktop/r/launch.R` starts the app on a free port, bound to 127.0.0.1 only so it is
+  never reachable from the network, and prints the ready line.
+
+The private library is kept per R minor version
+(`<app data>/Plotwise/R-library/4.5`), because packages built for one R version are not
+safe to use with another.
+
+## Finding R
+
+| OS | Where to look |
+|---|---|
+| All | `Rscript` on `PATH`, then `Rscript --version` to check the version |
+| Windows | Registry `HKLM\SOFTWARE\R-core\R` and `HKCU\SOFTWARE\R-core\R` (`InstallPath`); `C:\Program Files\R\R-*\bin\Rscript.exe` |
+| macOS | `/Library/Frameworks/R.framework/Resources/bin/Rscript` (CRAN installer); `/opt/homebrew/bin/Rscript` and `/usr/local/bin/Rscript` (Homebrew) |
+| Linux | `/usr/bin/Rscript`, `/usr/local/bin/Rscript`, `/opt/R/*/bin/Rscript` (Posit builds) |
+
+If several versions are found, use the newest one that is ≥ 4.2. Let advanced users
+choose a different one in Settings.
+
+## Installing R when it is missing
+
+| OS | Method | Admin password? |
+|---|---|---|
+| Windows | Download the current `R-x.y.z-win.exe` from CRAN and run it silently (Inno Setup flags `/VERYSILENT /NORESTART`). Per-user installation without admin rights still needs to be confirmed on a test machine. | Possibly not |
+| macOS | Download the `.pkg` for the right chip (arm64 or x86_64) from CRAN and open it with the macOS Installer | Yes, macOS always asks |
+| Linux | Download Posit's prebuilt R for the distribution (`.deb` / `.rpm`, installs to `/opt/R/x.y.z`) and install it via `pkexec`. If the distribution isn't recognised, show manual instructions. | Yes |
+
+Always show the user what will be downloaded (file name, source, size) and ask before
+starting. The first run needs internet access and takes a few minutes: R is about
+90–100 MB and the packages about 150–250 MB.
+
+Future option: an offline "full" installer that bundles a private copy of R and the
+packages (as jamovi does). It is larger, about 250–400 MB, but needs no internet and no
+admin rights.
+
+## Rust / Tauri compatibility
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Minimum version | Windows 10 (version 1803+) and 11 | macOS 10.15 Catalina+ | Distributions with WebKitGTK 4.1: Ubuntu 22.04+, Debian 12+, Fedora 36+ and similar |
+| Web engine used | Microsoft Edge WebView2 (built into Windows 11; the installer adds it on Windows 10) | WKWebView (Safari engine, built in) | WebKitGTK |
+| Installer formats | `.msi`, `.exe` (NSIS) | `.app` inside `.dmg` | `.deb`, `.rpm`, `.AppImage` |
+| CPU | x64, ARM64 | Apple Silicon and Intel (universal build) | x64, ARM64 |
+| Without code signing | SmartScreen warning ("unknown publisher") | Gatekeeper blocks the app unless it is signed and notarised (Apple Developer account, US$99/year) | No signing needed |
+
+Things to be aware of:
+
+- **Each OS's installer must be built on that OS.** Use a GitHub Actions matrix with
+  Windows, macOS and Ubuntu runners; Tauri provides a ready-made action for this.
+- **File downloads.** Shiny's download buttons (graph export, Excel) work in a browser,
+  but webviews do not always save files by default. The shell needs a download handler, or
+  Plotwise can save through a native "Save as" dialog. Test this first.
+- **Look and feel.** The interface is drawn by each OS's own web engine, so small visual
+  differences are possible. The Bootstrap-based UI works in all three.
+- **Size.** The Tauri shell is about 5–15 MB, compared with 100+ MB for an Electron shell.
+  R and its packages make up most of the total.
+
+Tauri is a good fit here because the app's own logic stays in R. The Rust part is a small
+supervisor that finds or installs R, runs the scripts and shows the window.
+
+## Next steps
+
+1. Install the Rust toolchain and the Tauri CLI on the development machine.
+2. Create the `desktop/` Tauri project: a setup screen (progress bar) and the app window.
+3. Implement R detection and the R-installer step for macOS first, then Windows and Linux.
+4. Fix file downloads inside the webview.
+5. Set up a GitHub Actions build matrix to produce the installers.
+6. Add code signing for macOS and Windows before public release.
