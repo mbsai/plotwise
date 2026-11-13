@@ -1,0 +1,47 @@
+# Which R versions can run Plotwise?
+# For each R version: start from a bare R, run the app's first-run package setup into an
+# empty private library, then run all unit tests. The lowest version that passes is the
+# minimum the app should accept (MIN_R in desktop/r/setup.R and desktop/src-tauri/src/main.rs).
+name: r-compat
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "compat-*"]
+    paths:
+      - "R/**"
+      - "desktop/r/**"
+      - "tests/**"
+      - ".github/workflows/r-compat.yml"
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catches new CRAN package releases that drop old R versions
+
+jobs:
+  r-version:
+    name: R ${{ matrix.r }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04]
+        r: ["4.2", "4.3", "4.4", "oldrel", "release", "devel"]
+        include:
+          - { os: windows-latest, r: "oldrel" }
+          - { os: macos-latest, r: "oldrel" }
+    env:
+      PW_LIB: ${{ github.workspace }}/pw-library
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.r }}
+          use-public-rspm: true
+      - name: R version
+        run: Rscript -e 'cat(R.version.string, "\n")'
+      - name: First-run package setup (the app's own script)
+        shell: bash
+        run: Rscript desktop/r/setup.R --lib="$PW_LIB"
+      - name: Unit tests
+        shell: bash
+        run: |
+          Rscript -e '.libPaths(c(Sys.getenv("PW_LIB"), .libPaths())); if (!requireNamespace("testthat", quietly = TRUE)) install.packages("testthat", lib = Sys.getenv("PW_LIB"), repos = "https://cloud.r-project.org"); testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)'
