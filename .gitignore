@@ -1,0 +1,17 @@
+# macOS metadata (AppleDouble files appear on external/exFAT drives)
+._*
+.DS_Store
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
+*.Rcheck/
+
+# Local tool settings
+.claude/
+
+# Desktop build outputs
+desktop/src-tauri/target/
+desktop/node_modules/
+dist/

@@ -1,0 +1,439 @@
+# References
+
+_Generated from `R/references.R` by `tools/build_references.R`. Edit that file, not this one._
+
+Plotwise's test-choice rules, explanations and thresholds follow standard textbooks of medical and
+biological statistics, and each analysis cites its original method paper. The app shows the same
+references under **Method & references** on every result, on the Sample size page and on the Learn page.
+
+## Core textbooks
+
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Kirkwood BR, Sterne JAC. Essential Medical Statistics. 2nd ed. Oxford: Blackwell Science; 2003.
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+- Motulsky H, Christopoulos A. Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. New York: Oxford University Press; 2004.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+
+## Test-choice rules (the advisor)
+
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Kirkwood BR, Sterne JAC. Essential Medical Statistics. 2nd ed. Oxford: Blackwell Science; 2003.
+- Rochon J, Gondan M, Kieser M. To test or not to test: Preliminary assessment of normality when comparing two independent samples. BMC Med Res Methodol. 2012;12:81.
+- Delacre M, Lakens D, Leys C. Why psychologists should by default use Welch's t-test instead of Student's t-test. Int Rev Soc Psychol. 2017;30(1):92-101.
+- Brown MB, Forsythe AB. Robust tests for the equality of variances. J Am Stat Assoc. 1974;69:364-367.
+
+## References for each analysis
+
+**Descriptive statistics**
+
+- Altman DG, Bland JM. Standard deviations and standard errors. BMJ. 2005;331:903.
+- Shapiro SS, Wilk MB. An analysis of variance test for normality (complete samples). Biometrika. 1965;52:591-611.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**One-sample t test**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Wilcoxon signed-rank test (one sample)**
+
+- Wilcoxon F. Individual comparisons by ranking methods. Biometrics Bulletin. 1945;1:80-83.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**Unpaired t test with Welch's correction**
+
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Delacre M, Lakens D, Leys C. Why psychologists should by default use Welch's t-test instead of Student's t-test. Int Rev Soc Psychol. 2017;30(1):92-101.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Unpaired t test (Student, equal variances)**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Mann-Whitney test**
+
+- Mann HB, Whitney DR. On a test of whether one of two random variables is stochastically larger than the other. Ann Math Stat. 1947;18:50-60.
+- Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**Paired t test**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Wilcoxon matched-pairs signed-rank test**
+
+- Wilcoxon F. Individual comparisons by ranking methods. Biometrics Bulletin. 1945;1:80-83.
+- Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**One-way ANOVA + Tukey's multiple comparisons**
+
+- Kramer CY. Extension of multiple range tests to group means with unequal numbers of replications. Biometrics. 1956;12:307-310.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+
+**Welch's ANOVA + Games-Howell comparisons**
+
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Games PA, Howell JF. Pairwise multiple comparison procedures with unequal n's and/or variances: a Monte Carlo study. J Educ Stat. 1976;1:113-125.
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+
+**Kruskal-Wallis test + Dunn's comparisons**
+
+- Kruskal WH, Wallis WA. Use of ranks in one-criterion variance analysis. J Am Stat Assoc. 1952;47:583-621.
+- Dunn OJ. Multiple comparisons using rank sums. Technometrics. 1964;6:241-252.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+- Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.
+
+**Repeated-measures one-way ANOVA**
+
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+
+**Friedman test**
+
+- Friedman M. The use of ranks to avoid the assumption of normality implicit in the analysis of variance. J Am Stat Assoc. 1937;32:675-701.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+- Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.
+
+**Pearson correlation**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+
+**Spearman correlation**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+
+**Simple linear regression**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Motulsky H, Christopoulos A. Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. New York: Oxford University Press; 2004.
+
+**Chi-square test**
+
+- Cochran WG. Some methods for strengthening the common χ² tests. Biometrics. 1954;10:417-451.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Kirkwood BR, Sterne JAC. Essential Medical Statistics. 2nd ed. Oxford: Blackwell Science; 2003.
+
+**Fisher's exact test**
+
+- Cochran WG. Some methods for strengthening the common χ² tests. Biometrics. 1954;10:417-451.
+- Kirkwood BR, Sterne JAC. Essential Medical Statistics. 2nd ed. Oxford: Blackwell Science; 2003.
+
+**Two-way ANOVA + Sidak comparisons**
+
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+- Šidák Z. Rectangular confidence regions for the means of multivariate normal distributions. J Am Stat Assoc. 1967;62:626-633.
+- Lenth RV. emmeans: Estimated Marginal Means, aka Least-Squares Means. R package. https://CRAN.R-project.org/package=emmeans
+
+**Two-way ANOVA on log-transformed values**
+
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+- Šidák Z. Rectangular confidence regions for the means of multivariate normal distributions. J Am Stat Assoc. 1967;62:626-633.
+- Lenth RV. emmeans: Estimated Marginal Means, aka Least-Squares Means. R package. https://CRAN.R-project.org/package=emmeans
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**Kaplan-Meier + log-rank (Mantel-Cox) test**
+
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Mantel N. Evaluation of survival data and two new rank order statistics arising in its consideration. Cancer Chemother Rep. 1966;50:163-170.
+- Cox DR. Regression models and life-tables. J R Stat Soc Series B. 1972;34:187-220.
+- Grambsch PM, Therneau TM. Proportional hazards tests and diagnostics based on weighted residuals. Biometrika. 1994;81:515-526.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+- Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
+
+**Kaplan-Meier + Gehan-Breslow-Wilcoxon test**
+
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Cox DR. Regression models and life-tables. J R Stat Soc Series B. 1972;34:187-220.
+- Grambsch PM, Therneau TM. Proportional hazards tests and diagnostics based on weighted residuals. Biometrika. 1994;81:515-526.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+- Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
+
+**Median follow-up (reverse Kaplan-Meier)**
+
+- Schemper M, Smith TL. A note on quantifying follow-up in studies of failure time. Control Clin Trials. 1996;17:343-346.
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+
+**Dose-response curve (4-parameter logistic, EC50/IC50)**
+
+- Motulsky H, Christopoulos A. Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. New York: Oxford University Press; 2004.
+
+**ROC curve & area under the curve (AUC)**
+
+- Hanley JA, McNeil BJ. The meaning and use of the area under a receiver operating characteristic (ROC) curve. Radiology. 1982;143:29-36.
+- DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics. 1988;44:837-845.
+- Youden WJ. Index for rating diagnostic tests. Cancer. 1950;3:32-35.
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+- Robin X, Turck N, Hainard A, et al. pROC: an open-source package for R and S+ to analyze and compare ROC curves. BMC Bioinformatics. 2011;12:77.
+
+**Principal component analysis (PCA)**
+
+- Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
+- Kaiser HF. The application of electronic computers to factor analysis. Educ Psychol Meas. 1960;20:141-151.
+
+**Bootstrap confidence intervals for the difference + permutation test**
+
+- Efron B. Bootstrap methods: another look at the jackknife. Ann Stat. 1979;7:1-26.
+- Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82:171-185.
+- Efron B, Tibshirani RJ. An Introduction to the Bootstrap. New York: Chapman & Hall; 1993.
+- Davison AC, Hinkley DV. Bootstrap Methods and their Application. Cambridge: Cambridge University Press; 1997.
+- Hesterberg TC. What teachers should know about the bootstrap: resampling in the undergraduate statistics curriculum. Am Stat. 2015;69:371-386.
+- Phipson B, Smyth GK. Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn. Stat Appl Genet Mol Biol. 2010;9:Article 39.
+- Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A. Moving beyond P values: data analysis with estimation graphics. Nat Methods. 2019;16:565-566.
+- Canty A, Ripley B. boot: Bootstrap R (S-Plus) Functions. R package. https://CRAN.R-project.org/package=boot
+
+**Bootstrap confidence interval for the correlation and slope**
+
+- Efron B. Bootstrap methods: another look at the jackknife. Ann Stat. 1979;7:1-26.
+- Efron B. Better bootstrap confidence intervals. J Am Stat Assoc. 1987;82:171-185.
+- Efron B, Tibshirani RJ. An Introduction to the Bootstrap. New York: Chapman & Hall; 1993.
+- Davison AC, Hinkley DV. Bootstrap Methods and their Application. Cambridge: Cambridge University Press; 1997.
+- Phipson B, Smyth GK. Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn. Stat Appl Genet Mol Biol. 2010;9:Article 39.
+- Canty A, Ripley B. boot: Bootstrap R (S-Plus) Functions. R package. https://CRAN.R-project.org/package=boot
+
+## Sample size & power
+
+Calculators follow Arifin's Sample Size Calculator (web); the original method for each design is cited below it.
+
+- Arifin WN. Sample size calculator (web) [Internet]. Available from: https://wnarifin.github.io/ssc_web.html
+
+**Estimate a single mean with a given precision**
+
+- Arifin WN. Introduction to sample size calculation. Educ Med J. 2013;5(2):e89-e96.
+- Naing NN. Determination of sample size. Malays J Med Sci. 2003;10(2):84-86.
+
+**Compare 2 independent means**
+
+- Machin D, Campbell MJ, Tan SB, Tan SH. Sample Size Tables for Clinical Studies. 3rd ed. Chichester: Wiley-Blackwell; 2009.
+
+**Compare 2 paired means (before/after, same sample)**
+
+- Naing NN. A practical guide on determination of sample size in health sciences research. Kelantan: Pustaka Aman Press; 2011.
+- Arifin WN. Calculating standard deviation of difference for determination of sample size for planned paired t-test analysis. Educ Med J. 2014;6(2):e62-e64.
+
+**Compare 2 means with repeated measurements**
+
+- Machin D, Campbell MJ, Tan SB, Tan SH. Sample Size Tables for Clinical Studies. 3rd ed. Chichester: Wiley-Blackwell; 2009.
+
+**Estimate a single proportion with a given precision**
+
+- Arifin WN. Introduction to sample size calculation. Educ Med J. 2013;5(2):e89-e96.
+- Naing NN. Determination of sample size. Malays J Med Sci. 2003;10(2):84-86.
+
+**Compare 2 independent proportions**
+
+- Machin D, Campbell MJ, Tan SB, Tan SH. Sample Size Tables for Clinical Studies. 3rd ed. Chichester: Wiley-Blackwell; 2009.
+
+**Compare 2 paired proportions (McNemar)**
+
+- Machin D, Campbell MJ, Tan SB, Tan SH. Sample Size Tables for Clinical Studies. 3rd ed. Chichester: Wiley-Blackwell; 2009.
+
+**Detect a Pearson correlation (test r = 0)**
+
+- Machin D, Campbell MJ, Tan SB, Tan SH. Sample Size Tables for Clinical Studies. 3rd ed. Chichester: Wiley-Blackwell; 2009.
+
+**Estimate a Pearson correlation with a given precision**
+
+- Moinester M, Gottfried R. Sample size estimation for correlations with pre-specified confidence interval. Quant Methods Psychol. 2014;10(2):124-130.
+
+**Sensitivity and specificity**
+
+- Buderer NM. Statistical methodology: I. Incorporating the prevalence of disease into the sample size calculation for sensitivity and specificity. Acad Emerg Med. 1996;3(9):895-900.
+
+**Area under the ROC curve (test against a minimum AUC)**
+
+- Zhou XH, Obuchowski NA, McClish DK. Statistical Methods in Diagnostic Medicine. 2nd ed. Hoboken, NJ: Wiley; 2011.
+
+**Area under the ROC curve (estimate with precision)**
+
+- Zhou XH, Obuchowski NA, McClish DK. Statistical Methods in Diagnostic Medicine. 2nd ed. Hoboken, NJ: Wiley; 2011.
+
+**Logistic regression (events per variable)**
+
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+- Peduzzi P, Concato J, Kemper E, Holford TR, Feinstein AR. A simulation study of the number of events per variable in logistic regression analysis. J Clin Epidemiol. 1996;49(12):1373-1379.
+- Vittinghoff E, McCulloch CE. Relaxing the rule of ten events per variable in logistic and Cox regression. Am J Epidemiol. 2007;165(6):710-718.
+
+**Cox regression (events per variable)**
+
+- Concato J, Peduzzi P, Holford TR, Feinstein AR. Importance of events per independent variable in proportional hazards analysis. I. Background, goals, and general strategy. J Clin Epidemiol. 1995;48(12):1495-1501.
+- Peduzzi P, Concato J, Feinstein AR, Holford TR. Importance of events per independent variable in proportional hazards regression analysis. II. Accuracy and precision of regression estimates. J Clin Epidemiol. 1995;48(12):1503-1510.
+- Vittinghoff E, McCulloch CE. Relaxing the rule of ten events per variable in logistic and Cox regression. Am J Epidemiol. 2007;165(6):710-718.
+
+**Intraclass correlation (ICC): test against a minimum**
+
+- Walter SD, Eliasziw M, Donner A. Sample size and optimal designs for reliability studies. Stat Med. 1998;17:101-110.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Intraclass correlation (ICC): estimate with precision**
+
+- Bonett DG. Sample size requirements for estimating intraclass correlations with desired precision. Stat Med. 2002;21(9):1331-1335.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Cohen's kappa (2 raters): test against a minimum**
+
+- Donner A, Eliasziw M. A goodness-of-fit approach to inference procedures for the kappa statistic: confidence interval construction, significance-testing and sample size estimation. Stat Med. 1992;11:1511-1519.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Cohen's kappa (2 raters): estimate with precision**
+
+- Shoukri MM, Asyali MH, Donner A. Sample size requirements for the design of reliability study: review and new results. Stat Methods Med Res. 2004;13:1-21.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Cronbach's alpha: test against a minimum**
+
+- Bonett DG. Sample size requirements for testing and estimating coefficient alpha. J Educ Behav Stat. 2002;27(4):335-340.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Cronbach's alpha: estimate with precision**
+
+- Bonett DG. Sample size requirements for testing and estimating coefficient alpha. J Educ Behav Stat. 2002;27(4):335-340.
+- Arifin WN. A web-based sample size calculator for reliability studies. Educ Med J. 2018;10(3):67-76.
+
+**Resource equation (animal or lab experiments)**
+
+- Arifin WN, Zahiruddin WM. Sample size calculation in animal studies using resource equation approach. Malays J Med Sci. 2017;24(5):101-105.
+- Mead R. The Design of Experiments: Statistical Principles for Practical Applications. Cambridge: Cambridge University Press; 1988.
+- Charan J, Kantharia ND. How to calculate sample size in animal studies? J Pharmacol Pharmacother. 2013;4(4):303-306.
+
+**Compare 3 or more means (one-way ANOVA)** (not in Arifin's calculator)
+
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+
+**Compare survival / time-to-event between 2 groups (log-rank)** (not in Arifin's calculator)
+
+- Schoenfeld DA. Sample-size formula for the proportional-hazards regression model. Biometrics. 1983;39:499-503.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+
+## Learn page (glossary)
+
+**p value**
+
+- Wasserstein RL, Lazar NA. The ASA statement on p-values: context, process, and purpose. Am Stat. 2016;70:129-133.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**95% CI**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**SD vs SEM**
+
+- Altman DG, Bland JM. Standard deviations and standard errors. BMJ. 2005;331:903.
+
+**Normal distribution**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Rochon J, Gondan M, Kieser M. To test or not to test: Preliminary assessment of normality when comparing two independent samples. BMC Med Res Methodol. 2012;12:81.
+
+**Paired data**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+
+**Effect size**
+
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.
+
+**Multiple comparisons**
+
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+
+**Power**
+
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Nonparametric test**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+
+**Interaction**
+
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+
+**Censoring**
+
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+
+**Hazard ratio**
+
+- Cox DR. Regression models and life-tables. J R Stat Soc Series B. 1972;34:187-220.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+
+**EC50 / IC50**
+
+- Motulsky H, Christopoulos A. Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. New York: Oxford University Press; 2004.
+
+**AUC (ROC)**
+
+- Hanley JA, McNeil BJ. The meaning and use of the area under a receiver operating characteristic (ROC) curve. Radiology. 1982;143:29-36.
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+
+**PCA**
+
+- Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
+
+**Bootstrap**
+
+- Efron B, Tibshirani RJ. An Introduction to the Bootstrap. New York: Chapman & Hall; 1993.
+- Hesterberg TC. What teachers should know about the bootstrap: resampling in the undergraduate statistics curriculum. Am Stat. 2015;69:371-386.
+
+**Permutation test**
+
+- Phipson B, Smyth GK. Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn. Stat Appl Genet Mol Biol. 2010;9:Article 39.
+- Davison AC, Hinkley DV. Bootstrap Methods and their Application. Cambridge: Cambridge University Press; 1997.
+
+**Estimation plot**
+
+- Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A. Moving beyond P values: data analysis with estimation graphics. Nat Methods. 2019;16:565-566.
+
+## Thresholds and rules of thumb
+
+'Plotwise convention' marks pragmatic defaults that have no single authoritative source.
+
+| Rule | Source |
+|---|---|
+| Significance level α = 0.05 by default | Convention; see ASA statement (Wasserstein & Lazar 2016) |
+| Choose parametric vs nonparametric from a Shapiro-Wilk pre-test (p > 0.05 = treat as normal) | Common practice (Motulsky 2018); debated — Rochon et al. 2012 show it is acceptable overall but formally imperfect |
+| Welch's t test by default for two independent groups | Delacre et al. 2017; Welch 1947 |
+| Welch's ANOVA when Brown-Forsythe p ≤ 0.05 | Brown & Forsythe 1974; Maxwell et al. 2018 |
+| Fisher's exact test for 2×2 tables or when any expected count < 5 | Cochran 1954; Kirkwood & Sterne 2003 |
+| Cohen's d: 0.2 small, 0.5 medium, 0.8 large; r: 0.1 / 0.3 / 0.5; η²: 0.01 / 0.06 / 0.14 | Cohen 1988 |
+| AUC: 0.7–0.8 acceptable, 0.8–0.9 excellent, ≥ 0.9 outstanding | Hosmer, Lemeshow & Sturdivant 2013 |
+| Keep principal components with eigenvalue > 1 | Kaiser 1960 (Jolliffe & Cadima 2016 discuss alternatives) |
+| Log-rank sample size: events = 4(zα + zβ)² / (ln HR)² for 1:1 allocation | Schoenfeld 1983; Collett 2015 |
+| Median follow-up by reverse Kaplan-Meier | Schemper & Smith 1996 |
+| Power target 80% | Cohen 1988 |
+| Log-transform for two-way ANOVA when residuals are non-normal and data are positive with skewness > 0.5 | Plotwise convention (log-transforming right-skewed positive data: Altman 1991) |
+| Warn when a group has < 5 values, < 5 events, < 20 per ROC group, < 6 doses, or < 5 rows per PCA variable | Plotwise convention (pragmatic warnings, not hard rules) |
+| Okabe-Ito colour-blind-safe palette | Wong 2011 |
+| Bootstrap: 2000 resamples by default, BCa intervals (percentile if BCa cannot be computed) | Efron 1987; Efron & Tibshirani 1993; Davison & Hinkley 1997 |
+| Permutation p = (b + 1) / (m + 1) with m = 9999 permutations | Phipson & Smyth 2010 |
+| Bootstrap sample size: < 5 per group not allowed; 5–9 rough only; 10–34 usable; ≥ 35 reliable | Plotwise convention based on Hesterberg 2015 (percentile intervals too narrow in small samples; better than t from n ≈ 35 in his skewed example) and Davison & Hinkley 1997 |
+| Means, SDs, medians and CIs: one more decimal place than the raw data | Widely used journal convention (no formal consensus); avoid spurious precision (Cole 2015) |
+| Test statistics, correlations and effect sizes: 2 decimals | APA 7th ed. (2020) |
+| p values: exact to 2–3 decimals; below 0.001 written as < .001 (APA) / <0.001 (NEJM); never 'p = 0.000' | APA 7th ed. (2020); NEJM guidelines (Harrington et al. 2019; as summarised by GraphPad FAQ 1885) |
+
+## Software
+
+- R Core Team. R: A Language and Environment for Statistical Computing. Vienna: R Foundation for Statistical Computing. https://www.R-project.org/
+- Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
+- Lenth RV. emmeans: Estimated Marginal Means, aka Least-Squares Means. R package. https://CRAN.R-project.org/package=emmeans
+- Robin X, Turck N, Hainard A, et al. pROC: an open-source package for R and S+ to analyze and compare ROC curves. BMC Bioinformatics. 2011;12:77.
+

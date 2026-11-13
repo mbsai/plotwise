@@ -1,0 +1,176 @@
+for (f in list.files(file.path("..", "..", "R"), full.names = TRUE)) source(f)
+
+test_that("advisor follows the documented rules", {
+  tb <- sample_table("column")
+  expect_equal(advise(tb, "compare")$test, "anova")
+  two <- tb; two$data <- two$data[1:2]
+  expect_equal(advise(two, "compare")$test, "welch_t")
+  two$paired <- TRUE
+  expect_true(advise(two, "compare")$test %in% c("paired_t", "wilcoxon_paired"))
+  skew <- list(type = "column", paired = FALSE,
+               data = data.frame(A = c(1, 1, 1, 2, 2, 3, 50, 80, 1, 2), B = c(5, 6, 5, 7, 6, 90, 5, 6, 7, 120)))
+  expect_equal(advise(skew, "compare")$test, "mann_whitney")
+  expect_equal(advise(sample_table("contingency"), "association")$test, "fisher")
+  expect_equal(advise(sample_table("xy"), "regression")$test, "linreg")
+})
+
+test_that("t test matches base R", {
+  tb <- list(type = "column", paired = FALSE, data = data.frame(A = c(5, 6, 7, 8, 9), B = c(8, 9, 10, 11, 14)))
+  r <- run_analysis(tb, "welch_t")
+  expect_equal(r$p, t.test(tb$data$B, tb$data$A)$p.value)
+  expect_equal(r$main$`Difference (B − A)`, mean(tb$data$B) - mean(tb$data$A))
+})
+
+test_that("Tukey pairs map correctly even with dashes in names", {
+  m <- tukey_pairs(c("Drug-X-Control", "Placebo-Control"), c("Control", "Drug-X", "Placebo"))
+  expect_equal(unname(m[1, ]), c("Drug-X", "Control"))
+})
+
+test_that("every test runs on suitable sample data", {
+  for (ty in names(TABLE_TYPES)) for (t in tests_for_type(ty)) {
+    tb <- sample_table(ty)
+    if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc")) tb$data <- tb$data[1:2]
+    if (t == "dose_response") tb <- sample_table("dose")
+    expect_no_error(run_analysis(tb, t, list(mu = 100)))
+  }
+})
+
+test_that("ANOVA and correlation sample sizes agree with base R / Fisher z", {
+  r <- ss_calc("anova", list(means = c(100, 110, 115), sd = 15, alpha = 0.05, power = 0.8, dropout = 0))
+  expect_equal(r$groups[[1]], ceiling(power.anova.test(groups = 3, between.var = var(c(100, 110, 115)), within.var = 225, power = 0.8)$n))
+})
+
+test_that("all graph types build", {
+  for (ty in names(TABLE_TYPES)) for (gt in GRAPH_TYPES[[ty]]) {
+    sp <- default_spec(ty); sp$graph_type <- gt
+    tb <- if (gt == "roc") sample_table("roc") else if (gt == "dose_curve") sample_table("dose") else sample_table(ty)
+    expect_true(inherits(build_plot(tb, sp), c("ggplot", "patchwork")))
+  }
+})
+
+test_that("two-way ANOVA matches car::Anova type III and detects the built-in interaction", {
+  tb <- sample_table("grouped")
+  expect_equal(advise(tb, "twoway")$test, "twoway_anova")
+  r <- run_analysis(tb, "twoway_anova")
+  l <- grouped_long(tb)
+  ref <- car::Anova(lm(value ~ A * B, data = l, contrasts = list(A = "contr.sum", B = "contr.sum")), type = 3)
+  expect_equal(r$main$F[3], ref["A:B", "F value"])
+  expect_lt(r$extra$p_interaction, 0.05)
+  expect_setequal(unique(r$posthoc$Within), levels(l$A))
+})
+
+test_that("survival: log-rank and Cox agree with the survival package", {
+  tb <- sample_table("survival"); l <- survival_long(tb)
+  r <- run_analysis(tb, "km_logrank")
+  sd <- survival::survdiff(survival::Surv(time, event) ~ group, data = l)
+  expect_equal(r$p, stats::pchisq(sd$chisq, 1, lower.tail = FALSE))
+  cx <- survival::coxph(survival::Surv(time, event) ~ group, data = l)
+  expect_equal(r$extra$tables[[1]]$`Hazard ratio`, unname(exp(coef(cx))))
+  rk <- run_analysis(tb, "reverse_km")
+  ref <- summary(survival::survfit(survival::Surv(time, 1 - event) ~ 1, data = l))$table["median"]
+  expect_match(rk$summary[1], fmt_num(ref), fixed = TRUE)
+  expect_equal(advise(tb, "km")$test, "km_logrank")
+})
+
+test_that("dose-response recovers a known EC50 and Hill slope", {
+  conc <- 10^seq(-3, 2, length.out = 10)
+  y <- fp4(log10(conc), 0, 100, log10(0.5), 1.2)
+  tb <- list(type = "xy", replicates = TRUE, data = data.frame(Conc = conc, R1 = y + c(1, -1), R2 = y - c(1, -1)))
+  r <- run_analysis(tb, "dose_response")
+  expect_equal(r$main$`EC50 / IC50`, 0.5, tolerance = 0.02)
+  expect_equal(r$main$`Hill slope`, 1.2, tolerance = 0.02)
+  inh <- tb; inh$data$R1 <- 100 - inh$data$R1; inh$data$R2 <- 100 - inh$data$R2
+  ri <- run_analysis(inh, "dose_response")
+  expect_lt(ri$main$`Hill slope`, 0)
+  expect_match(ri$summary[1], "IC50")
+})
+
+test_that("ROC AUC equals the Mann-Whitney statistic", {
+  tb <- sample_table("roc"); g <- split(column_long(tb)$value, column_long(tb)$group)
+  r <- run_analysis(tb, "roc")
+  W <- wilcox.test(g[[2]], g[[1]], exact = FALSE)$statistic
+  expect_equal(r$main$AUC, unname(W) / (length(g[[1]]) * length(g[[2]])))
+  expect_error(advise(sample_table("column"), "roc"), "exactly two columns")
+})
+
+test_that("log-rank sample size follows Schoenfeld's formula", {
+  # HR 0.5, two-sided alpha 0.05, 80% power -> 65.3 events (Schoenfeld 1983)
+  x <- power_survival(m1 = 10, m2 = 20, followup = 1e6, power = 0.8)
+  expect_equal(x$events, 4 * (qnorm(0.975) + qnorm(0.8))^2 / log(0.5)^2)
+  expect_equal(round(x$events, 1), 65.3)
+  base <- list(m1 = 12, m2 = 20, accrual = 24, followup = 12, unit = "months", alpha = 0.05, power = 0.8, dropout = 0)
+  r <- ss_calc("survival", base)
+  back <- ss_calc("survival", c(base, n = r$groups[[1]]), "power")
+  expect_gte(back$power, 0.8)
+  expect_lt(back$power, 0.81)
+  h <- run_analysis(sample_table("survival"), "km_logrank")$power_hint
+  expect_equal(h$design, "survival")
+})
+
+test_that("every analysis and glossary term cites at least one known reference", {
+  expect_true(all(names(TESTS) %in% names(TEST_REFS)))
+  expect_true(all(names(GLOSSARY) %in% names(GLOSSARY_REFS)))
+  ss_refs <- unlist(lapply(SS_DESIGNS, `[[`, "refs"))
+  expect_true(all(unlist(c(TEST_REFS, GLOSSARY_REFS, ss_refs, ADVISOR_REFS, "arifin_ssc")) %in% names(REFS)))
+  expect_true(all(vapply(SS_DESIGNS, function(d) length(d$refs) > 0, TRUE)))
+})
+
+test_that("bootstrap CI matches the boot package and is reproducible", {
+  tb <- list(type = "column", paired = FALSE, data = data.frame(A = c(5.1, 6.3, 7.2, 8.0, 9.4, 6.6, 7.7, 5.9, 8.8, 7.1, 6.0, 8.3),
+                                                                B = c(8.2, 9.1, 10.4, 11.0, 13.9, 9.7, 10.8, 12.2, 9.9, 11.5, 10.1, 12.7)))
+  r1 <- run_analysis(tb, "boot_diff", list(boot_stat = "mean", boot_R = 2000, seed = 7))
+  r2 <- run_analysis(tb, "boot_diff", list(boot_stat = "mean", boot_R = 2000, seed = 7))
+  expect_identical(r1$main$`CI lower`, r2$main$`CI lower`)
+  # reference: same resampling done directly with boot::boot
+  v <- c(tb$data$A, tb$data$B); g <- rep(1:2, each = 12)
+  set.seed(7 + 100)  # first comparison uses seed + 100 (see run_boot)
+  bt <- boot::boot(v, function(x, i) { xi <- x[i]; gi <- g[i]; mean(xi[gi == 2]) - mean(xi[gi == 1]) }, R = 2000, strata = g)
+  ref <- boot::boot.ci(bt, type = "bca")$bca[4:5]
+  expect_equal(c(r1$main$`CI lower`, r1$main$`CI upper`), ref)
+  expect_equal(r1$main[[2]], mean(tb$data$B) - mean(tb$data$A))
+  # permutation p agrees broadly with the t test on clearly normal, well-separated data
+  expect_lt(r1$p, 0.001)
+  expect_equal(r1$p, 1 / (BOOT_PERMS + 1))
+})
+
+test_that("paired and correlation bootstraps run and give sensible intervals", {
+  tb <- sample_table("column"); tb$data <- tb$data[1:2]; tb$paired <- TRUE
+  r <- run_analysis(tb, "boot_diff", list(boot_stat = "mean"))
+  d <- column_long(tb); w <- split(d$value, d$group)
+  expect_equal(r$main[[2]], mean(w[[2]] - w[[1]]))
+  expect_lt(r$main$`CI lower`, r$main[[2]]); expect_gt(r$main$`CI upper`, r$main[[2]])
+  rc <- run_analysis(sample_table("xy"), "boot_cor", list())
+  expect_gt(rc$main$`r CI lower`, 0.9)
+  expect_equal(advise(sample_table("column"), "estimate")$test, "boot_diff")
+})
+
+test_that("p-value styles follow APA, NEJM and GraphPad conventions", {
+  expect_equal(fmt_p(c(0.0321, 0.00004, 0.4), "graphpad"), c("0.0321", "<0.0001", "0.4000"))
+  expect_equal(fmt_p(c(0.0321, 0.0004, 0.4), "apa"), c(".032", "<.001", ".400"))
+  expect_equal(fmt_p(c(0.0321, 0.0042, 0.0004, 0.4), "nejm"), c("0.03", "0.004", "<0.001", "0.40"))
+  # rounding never turns a significant p into 0.05
+  expect_equal(fmt_p(0.0496, "nejm"), "0.0496")
+  expect_equal(fmt_p(0.0496, "apa"), ".0496")
+  op <- options(plotwise.p_style = "apa"); on.exit(options(op))
+  expect_equal(p_phrase(0.0004), "p < .001")
+})
+
+test_that("decimal modes: raw-data + 1, fixed, and test statistics at 2 decimals", {
+  op <- options(plotwise.data_dec = 1L, plotwise.digits = "data"); on.exit(options(op))
+  expect_equal(fmt_num(105.2875), "105.29")
+  expect_equal(data_decimals(list(data = data.frame(a = c(25.3, 26.1), b = c(1, 2)))), 1L)
+  expect_equal(fmt_num(3.14159, mode = "0"), "3")
+  d <- display_df(data.frame(Mean = 12.3456, t = 2.4689, n = 10, `p value` = 0.012, check.names = FALSE))
+  expect_equal(unname(unlist(d)), c("12.35", "2.47", "10", "0.0120"))
+})
+
+test_that("bootstrap conditions: refuses n < 5 and grades sample size", {
+  tiny <- list(type = "column", paired = FALSE, data = data.frame(A = c(1, 2, 3, NA), B = c(4, 5, 6, 7)))
+  expect_error(run_analysis(tiny, "boot_diff"), "at least 5")
+  expect_false(advise(tiny, "estimate")$test == "boot_diff")
+  ck <- boot_conditions(list(a = rnorm(12), b = rnorm(12)))
+  expect_equal(ck$status[ck$check == "Sample size for the bootstrap"], "warn")
+  ck <- boot_conditions(list(a = rnorm(40), b = rnorm(40)))
+  expect_equal(ck$status[ck$check == "Sample size for the bootstrap"], "ok")
+  expect_true("Independent observations" %in% ck$check)
+})

@@ -1,0 +1,277 @@
+# Table types -----------------------------------------------------------------
+# A "table" is list(type, data = data.frame as the user entered it, paired = FALSE).
+# Wide layouts mirror how biologists usually type data into a spreadsheet.
+
+TABLE_TYPES <- list(
+  column = list(
+    label = "Column",
+    icon = "❙❙❙",
+    what = "Each column is a group; each row is one measurement.",
+    example = "Plant height with three fertilisers; enzyme activity in control vs inhibitor",
+    goals = "Compare groups, check normality, describe a sample"
+  ),
+  xy = list(
+    label = "XY",
+    icon = "↗",
+    what = "First column is X (e.g. concentration, time, temperature); other columns are Y values.",
+    example = "Absorbance vs concentration (calibration curve); growth over time",
+    goals = "Correlation, linear regression, dose-response curves (EC50)"
+  ),
+  grouped = list(
+    label = "Grouped",
+    icon = "\u2759\u2759 \u2759\u2759",
+    what = "One row per measurement: Factor 1 (text), Factor 2 (text), Value. Rename the headers to your factors.",
+    example = "Enzyme activity of two strains at three temperatures; yield for catalyst \u00D7 solvent",
+    goals = "Two-way ANOVA (two factors and their interaction)"
+  ),
+  contingency = list(
+    label = "Contingency",
+    icon = "▦",
+    what = "Counts. Rows = groups (e.g. treated / untreated), columns = outcomes (e.g. yes / no).",
+    example = "Seeds that germinated / did not, for treated vs untreated seed",
+    goals = "Chi-square, Fisher's exact test, odds ratio, relative risk"
+  ),
+  survival = list(
+    label = "Survival",
+    icon = "\u2510\u2510",
+    what = "One row per subject or sample: Time, Event (1 = event happened, 0 = not yet / lost), optional Group.",
+    example = "Days until death of insects on two diets; hours until material failure; patient survival",
+    goals = "Kaplan-Meier curves, log-rank test, hazard ratio, median follow-up"
+  ),
+  multivariable = list(
+    label = "Multivariable",
+    icon = "☷",
+    what = "Each row is one sample or subject, each column a variable. An optional text column can hold group labels.",
+    example = "10 metabolites measured in 30 samples; elemental composition of soils",
+    goals = "PCA, correlation matrix"
+  )
+)
+
+#' Sample datasets so a first-time user can explore immediately.
+sample_table <- function(type) {
+  set.seed(42)
+  switch(type,
+    column = list(type = "column", paired = FALSE, data = data.frame(
+      Control = round(c(rnorm(8, 100, 12), NA, NA), 1),
+      `Drug A` = round(rnorm(10, 124, 14), 1),
+      `Drug B` = round(rnorm(10, 104, 13), 1),
+      check.names = FALSE
+    )),
+    grouped = list(type = "grouped", paired = FALSE, data = {
+      g <- expand.grid(rep = 1:6, Diet = c("Chow", "High-fat"), Genotype = c("Wild-type", "Knockout"),
+                       stringsAsFactors = FALSE)
+      mu <- 25 + 6 * (g$Diet == "High-fat") + 1 * (g$Genotype == "Knockout") -
+        5 * (g$Diet == "High-fat" & g$Genotype == "Knockout")
+      data.frame(Genotype = g$Genotype, Diet = g$Diet, `Weight (g)` = round(rnorm(nrow(g), mu, 2.2), 1),
+                 check.names = FALSE)
+    }),
+    survival = list(type = "survival", paired = FALSE, data = {
+      n <- 40
+      grp <- rep(c("Placebo", "Drug"), each = n / 2)
+      t_event <- stats::rexp(n, rate = ifelse(grp == "Drug", 1 / 30, 1 / 14))
+      t_cens <- stats::runif(n, 6, 48)
+      data.frame(`Months` = round(pmin(t_event, t_cens), 1), Event = as.integer(t_event <= t_cens),
+                 Group = grp, check.names = FALSE)
+    }),
+    dose = list(type = "xy", paired = FALSE, replicates = TRUE, data = {
+      conc <- c(0.001, 0.01, 0.1, 0.3, 1, 3, 10, 100)
+      f <- function(x) 5 + 95 / (1 + 10^((log10(0.5) - log10(x)) * 1.2))
+      data.frame(`Concentration (uM)` = conc, `Rep 1` = round(f(conc) + rnorm(8, 0, 4), 1),
+                 `Rep 2` = round(f(conc) + rnorm(8, 0, 4), 1), `Rep 3` = round(f(conc) + rnorm(8, 0, 4), 1),
+                 check.names = FALSE)
+    }),
+    roc = list(type = "column", paired = FALSE, data = {
+      h <- round(rnorm(40, 2.1, 0.9), 2); dz <- round(rnorm(35, 3.6, 1.1), 2)
+      data.frame(`Healthy controls` = c(h, rep(NA, 0)), `Patients` = c(dz, rep(NA, 5)), check.names = FALSE)
+    }),
+    xy = list(type = "xy", paired = FALSE, data = {
+      x <- c(1, 2, 4, 6, 8, 10, 12, 14, 16, 20)
+      data.frame(`Age (weeks)` = x, `Weight (g)` = round(12 + 1.6 * x + rnorm(10, 0, 2.2), 1),
+                 check.names = FALSE)
+    }),
+    contingency = list(type = "contingency", paired = FALSE, data = data.frame(
+      Group = c("Smoker", "Non-smoker"),
+      Disease = c(32, 18),
+      `No disease` = c(68, 132),
+      check.names = FALSE
+    )),
+    multivariable = list(type = "multivariable", paired = FALSE, data = {
+      n <- 30
+      grp <- rep(c("Healthy", "Diabetic", "Obese"), each = 10)
+      shift <- rep(c(0, 1.4, 0.8), each = 10)
+      data.frame(
+        Group = grp,
+        Glucose = round(90 + 25 * shift + rnorm(n, 0, 8), 1),
+        HbA1c = round(5.2 + 1.1 * shift + rnorm(n, 0, 0.3), 2),
+        BMI = round(22 + 4 * shift + rnorm(n, 0, 2), 1),
+        Insulin = round(8 + 5 * shift + rnorm(n, 0, 2.5), 1),
+        Triglycerides = round(110 + 40 * shift + rnorm(n, 0, 20)),
+        HDL = round(58 - 8 * shift + rnorm(n, 0, 5)),
+        check.names = FALSE
+      )
+    })
+  )
+}
+
+empty_table <- function(type) {
+  d <- switch(type,
+    column = data.frame(`Group A` = rep(NA_real_, 10), `Group B` = rep(NA_real_, 10),
+                        check.names = FALSE),
+    xy = data.frame(X = rep(NA_real_, 10), Y = rep(NA_real_, 10)),
+    contingency = data.frame(Group = c("Group 1", "Group 2"),
+                             `Outcome 1` = c(NA_real_, NA_real_),
+                             `Outcome 2` = c(NA_real_, NA_real_), check.names = FALSE),
+    grouped = data.frame(`Factor 1` = rep("", 12), `Factor 2` = rep("", 12), Value = rep(NA_real_, 12),
+                         check.names = FALSE),
+    survival = data.frame(Time = rep(NA_real_, 12), Event = rep(NA_real_, 12), Group = rep("", 12)),
+    multivariable = data.frame(Group = rep("", 10), Var1 = rep(NA_real_, 10),
+                               Var2 = rep(NA_real_, 10), Var3 = rep(NA_real_, 10))
+  )
+  list(type = type, paired = FALSE, data = d)
+}
+
+# Conversions -------------------------------------------------------------------
+
+#' Column table -> long data frame (group, value, subject). Blank cells dropped
+#' (for paired data, whole rows with any blank are dropped).
+column_long <- function(tbl) {
+  d <- tbl$data
+  num <- vapply(d, function(v) suppressWarnings(as.numeric(v)), numeric(nrow(d)))
+  if (is.null(dim(num))) num <- matrix(num, nrow = nrow(d))
+  colnames(num) <- names(d)
+  if (isTRUE(tbl$paired)) num <- num[stats::complete.cases(num), , drop = FALSE]
+  long <- data.frame(
+    subject = rep(seq_len(nrow(num)), times = ncol(num)),
+    group = factor(rep(colnames(num), each = nrow(num)), levels = colnames(num)),
+    value = as.vector(num)
+  )
+  long <- long[!is.na(long$value), , drop = FALSE]
+  # drop groups that are completely empty
+  long$group <- droplevels(long$group)
+  long
+}
+
+#' XY table -> long (x, series, y)
+xy_long <- function(tbl) {
+  d <- tbl$data
+  x <- suppressWarnings(as.numeric(d[[1]]))
+  ys <- d[-1]
+  out <- do.call(rbind, lapply(names(ys), function(nm) {
+    data.frame(x = x, series = nm, y = suppressWarnings(as.numeric(ys[[nm]])))
+  }))
+  out <- out[!is.na(out$x) & !is.na(out$y), , drop = FALSE]
+  lv <- names(ys)
+  if (isTRUE(tbl$replicates)) {  # all Y columns are replicates of one data set
+    out$replicate <- out$series
+    out$series <- lv <- "Response"
+  }
+  out$series <- factor(out$series, levels = lv)
+  out
+}
+
+#' Contingency table -> integer matrix with dimnames
+contingency_matrix <- function(tbl) {
+  d <- tbl$data
+  labs <- as.character(d[[1]])
+  m <- vapply(d[-1], function(v) suppressWarnings(as.numeric(v)), numeric(nrow(d)))
+  if (is.null(dim(m))) m <- matrix(m, nrow = nrow(d))
+  keep <- !is.na(labs) & labs != "" & rowSums(!is.na(m)) > 0
+  m <- m[keep, , drop = FALSE]
+  m[is.na(m)] <- 0
+  dimnames(m) <- list(labs[keep], names(d)[-1])
+  m
+}
+
+#' Multivariable -> list(numeric = data.frame, group = factor or NULL)
+multivariable_split <- function(tbl) {
+  d <- tbl$data
+  is_num <- vapply(d, function(v) {
+    v2 <- v[!is.na(v) & v != ""]
+    length(v2) > 0 && all(!is.na(suppressWarnings(as.numeric(v2))))
+  }, logical(1))
+  numeric_df <- as.data.frame(lapply(d[is_num], function(v) suppressWarnings(as.numeric(v))),
+                              check.names = FALSE)
+  group <- NULL
+  txt <- names(d)[!is_num]
+  if (length(txt) >= 1) {
+    g <- as.character(d[[txt[1]]])
+    if (any(!is.na(g) & g != "")) group <- g
+  }
+  rows <- stats::complete.cases(numeric_df)
+  if (!is.null(group)) rows <- rows & !is.na(group) & group != ""
+  list(numeric = numeric_df[rows, , drop = FALSE],
+       group = if (is.null(group)) NULL else factor(group[rows], levels = unique(group[rows])),
+       group_name = if (length(txt)) txt[1] else NULL)
+}
+
+#' Grouped table (long) -> data.frame(A, B, value) with factor names attached
+grouped_long <- function(tbl) {
+  d <- tbl$data
+  a <- trimws(as.character(d[[1]])); b <- trimws(as.character(d[[2]]))
+  v <- suppressWarnings(as.numeric(d[[3]]))
+  keep <- !is.na(a) & a != "" & !is.na(b) & b != "" & !is.na(v)
+  out <- data.frame(A = factor(a[keep], levels = unique(a[keep])),
+                    B = factor(b[keep], levels = unique(b[keep])), value = v[keep])
+  attr(out, "names_ab") <- names(d)[1:3]
+  out
+}
+
+#' Survival table -> data.frame(time, event, group)
+survival_long <- function(tbl) {
+  d <- tbl$data
+  time <- suppressWarnings(as.numeric(d[[1]])); ev <- suppressWarnings(as.numeric(d[[2]]))
+  grp <- if (ncol(d) >= 3) trimws(as.character(d[[3]])) else rep("All", nrow(d))
+  grp[is.na(grp) | grp == ""] <- if (all(is.na(grp) | grp == "")) "All" else NA
+  keep <- !is.na(time) & !is.na(ev) & !is.na(grp)
+  out <- data.frame(time = time[keep], event = ev[keep], group = factor(grp[keep], levels = unique(grp[keep])))
+  attr(out, "time_name") <- names(d)[1]
+  out
+}
+
+# Validation: returns a character vector of friendly problems (empty = OK) -------
+validate_table <- function(tbl) {
+  msgs <- character()
+  switch(tbl$type,
+    column = {
+      long <- column_long(tbl)
+      n <- table(long$group)
+      if (length(n) == 0) msgs <- c(msgs, "Enter some numbers to get started.")
+      if (any(n < 2)) msgs <- c(msgs, sprintf("Group '%s' has fewer than 2 values.",
+                                               names(n)[n < 2]))
+      if (any(duplicated(names(tbl$data)))) msgs <- c(msgs, "Two columns share the same name.")
+    },
+    xy = {
+      l <- xy_long(tbl)
+      if (nrow(l) < 3) msgs <- c(msgs, "Enter at least 3 X/Y pairs.")
+    },
+    contingency = {
+      m <- contingency_matrix(tbl)
+      if (nrow(m) < 2 || ncol(m) < 2) msgs <- c(msgs, "Need at least 2 rows and 2 outcome columns.")
+      if (any(m < 0) || any(m != round(m))) msgs <- c(msgs, "Contingency tables must contain whole-number counts, not percentages or means.")
+    },
+    grouped = {
+      if (ncol(tbl$data) < 3) return("Need three columns: Factor 1, Factor 2, Value.")
+      l <- grouped_long(tbl)
+      if (nlevels(l$A) < 2 || nlevels(l$B) < 2)
+        msgs <- c(msgs, "Each factor needs at least 2 different levels (e.g. Factor 1: WT / KO; Factor 2: Control / Drug).")
+      else {
+        cells <- table(l$A, l$B)
+        if (any(cells < 2)) msgs <- c(msgs, "Every combination of the two factors needs at least 2 values.")
+      }
+    },
+    survival = {
+      if (ncol(tbl$data) < 2) return("Need at least two columns: Time and Event.")
+      l <- survival_long(tbl)
+      if (nrow(l) < 3) msgs <- c(msgs, "Enter at least 3 subjects (Time and Event).")
+      if (any(l$time < 0)) msgs <- c(msgs, "Times must be zero or positive.")
+      if (any(!l$event %in% c(0, 1))) msgs <- c(msgs, "The Event column must contain only 1 (event happened) or 0 (censored).")
+      else if (sum(l$event) < 1) msgs <- c(msgs, "No events (1s) yet: at least one event is needed to estimate survival.")
+    },
+    multivariable = {
+      s <- multivariable_split(tbl)
+      if (ncol(s$numeric) < 2) msgs <- c(msgs, "Need at least 2 numeric variables.")
+      if (nrow(s$numeric) < 3) msgs <- c(msgs, "Need at least 3 complete rows.")
+    }
+  )
+  msgs
+}

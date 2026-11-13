@@ -1,0 +1,330 @@
+# Graphs -------------------------------------------------------------------------
+# A graph is described by a "spec": a plain list the UI edits. build_plot() turns
+# (table, spec, analysis result) into a ggplot. Specs are easy to save as JSON.
+
+PALETTES <- list(
+  "Classic"                  = c("#1F1F1F", "#D62728", "#1F77B4", "#2CA02C", "#9467BD", "#FF7F0E", "#8C564B", "#E377C2"),
+  "Colour-blind safe (Okabe-Ito)" = c("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#F0E442", "#000000"),
+  "Grayscale"                = c("#000000", "#7F7F7F", "#BFBFBF", "#404040", "#A6A6A6", "#D9D9D9", "#262626", "#595959"),
+  "Pastel"                   = c("#8DA0CB", "#FC8D62", "#66C2A5", "#E78AC3", "#A6D854", "#FFD92F", "#E5C494", "#B3B3B3"),
+  "Bold"                     = c("#E41A1C", "#377EB8", "#4DAF4A", "#984EA3", "#FF7F00", "#A65628", "#F781BF", "#999999"),
+  "Viridis"                  = NULL
+)
+
+palette_colors <- function(name, n, custom = NULL) {
+  base <- if (name == "Viridis") grDevices::hcl.colors(max(n, 2), "viridis")[seq_len(n)]
+          else rep_len(PALETTES[[name]] %||% PALETTES[[1]], n)
+  if (length(custom)) {
+    custom <- custom[!is.na(custom) & nzchar(custom)]
+    idx <- seq_len(min(n, length(custom)))
+    base[idx] <- custom[idx]
+  }
+  base
+}
+
+GRAPH_TYPES <- list(
+  column = c("Scatter dot plot (every point + mean & error bar)" = "dot",
+             "Bar graph with points" = "bar",
+             "Box & whiskers" = "box",
+             "Violin plot" = "violin",
+             "Mean & error bar only" = "mean_err",
+             "Before-after (paired lines)" = "before_after",
+             "ROC curve (column 1 = controls, column 2 = patients)" = "roc",
+             "Estimation plot (differences with bootstrap 95% CIs)" = "estimation",
+             "Bootstrap distribution (after a bootstrap analysis)" = "boot_dist"),
+  xy = c("Scatter plot (+ fitted line)" = "scatter", "Points connected by lines" = "line",
+         "Dose-response curve (log X axis)" = "dose_curve",
+         "Bootstrap distribution (after a bootstrap analysis)" = "boot_dist"),
+  grouped = c("Grouped scatter dot plot" = "grouped_dot", "Grouped bar graph" = "grouped_bar",
+              "Grouped box & whiskers" = "grouped_box", "Interaction plot (means joined by lines)" = "interaction"),
+  survival = c("Kaplan-Meier survival curve" = "km", "Cumulative incidence (1 \u2212 survival)" = "cum_incidence",
+               "Follow-up curve (reverse Kaplan-Meier)" = "reverse_km"),
+  contingency = c("Grouped bars (counts)" = "grouped_bar", "Stacked bars (counts)" = "stacked_bar",
+                  "Stacked bars (percent)" = "percent_bar"),
+  multivariable = c("PCA scores plot" = "pca_scores", "PCA biplot (scores + loadings)" = "pca_biplot",
+                    "Scree plot (variance explained)" = "pca_scree", "PC1 loadings" = "pca_loadings")
+)
+
+default_spec <- function(type) {
+  list(
+    graph_type = unname(GRAPH_TYPES[[type]][1]),
+    center = "mean", error = "sd",
+    show_points = TRUE, point_size = 2.5, point_alpha = 0.85, point_shape = 16, jitter = 0.12,
+    bar_width = 0.6, bar_alpha = 0.35, fill_style = "filled", line_width = 0.7, err_width = 0.25,
+    palette = "Classic", colors = character(),
+    theme = "classic", base_size = 14, font_family = "sans", bold_titles = TRUE,
+    title = "", x_title = NULL, y_title = NULL,
+    y_min = NA_real_, y_max = NA_real_, y_log = FALSE, y_from_zero = TRUE, x_angle = 0,
+    legend_pos = if (type == "column") "none" else "right",
+    sig_show = TRUE, sig_style = "stars", sig_hide_ns = TRUE, sig_size = 5,
+    fit_line = TRUE, fit_ci = TRUE,
+    ellipses = TRUE, point_labels = FALSE,
+    km_ci = FALSE, km_censor = TRUE, km_risk = TRUE, km_median = FALSE, km_percent = TRUE,
+    dose_ec50 = TRUE,
+    width = 5, height = 4, dpi = 300
+  )
+}
+
+err_bounds <- function(x, center, error) {
+  n <- length(x); m <- if (center == "median") stats::median(x) else mean(x)
+  s <- if (n > 1) stats::sd(x) else 0
+  half <- switch(error, sd = s, sem = s / sqrt(n), ci95 = if (n > 1) stats::qt(0.975, n - 1) * s / sqrt(n) else 0, none = 0)
+  if (center == "median" && error != "none") {
+    q <- stats::quantile(x, c(0.25, 0.75), names = FALSE)
+    return(c(center = m, lo = q[1], hi = q[2]))   # median with interquartile range
+  }
+  c(center = m, lo = m - half, hi = m + half)
+}
+
+ERROR_LABELS <- c(sd = "Mean ± SD", sem = "Mean ± SEM", ci95 = "Mean with 95% CI", none = "Mean")
+
+#' Main builder
+build_plot <- function(tbl, spec, result = NULL) {
+  spec <- utils::modifyList(default_spec(tbl$type), spec)
+  if (identical(spec$graph_type, "estimation")) return(plot_estimation(tbl, spec, result))   # themes its own panels
+  p <- if (identical(spec$graph_type, "boot_dist")) plot_boot_dist(spec, result) else switch(tbl$type,
+    column = plot_column(tbl, spec, result),
+    xy = if (spec$graph_type == "dose_curve") plot_dose(tbl, spec, result) else plot_xy(tbl, spec),
+    grouped = plot_grouped(tbl, spec, result),
+    contingency = plot_contingency(tbl, spec),
+    survival = return(plot_survival(tbl, spec, result)),   # themes its own panels
+    multivariable = plot_pca(tbl, spec, result))
+  apply_theme(p, spec)
+}
+
+plot_column <- function(tbl, spec, result) {
+  if (spec$graph_type == "roc") return(plot_roc(tbl, spec, result))
+  if (spec$graph_type == "before_after") tbl$paired <- TRUE
+  long <- column_long(tbl)
+  lv <- levels(long$group)
+  cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
+  sm <- do.call(rbind, lapply(lv, function(g) {
+    b <- err_bounds(long$value[long$group == g], spec$center, spec$error)
+    data.frame(group = g, center = b[["center"]], lo = b[["lo"]], hi = b[["hi"]])
+  }))
+  sm$group <- factor(sm$group, levels = lv)
+  gt <- spec$graph_type
+  p <- ggplot2::ggplot(long, ggplot2::aes(x = group, y = value))
+  pts <- function() ggplot2::geom_point(ggplot2::aes(colour = group),
+                                        position = ggplot2::position_jitter(width = spec$jitter, height = 0, seed = 1),
+                                        size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape)
+  errbar <- function(w = spec$err_width) ggplot2::geom_errorbar(
+    data = sm, inherit.aes = FALSE, ggplot2::aes(x = group, ymin = lo, ymax = hi),
+    width = w, linewidth = spec$line_width)
+  show_err <- spec$error != "none"
+
+  if (gt == "bar") {
+    p <- p + ggplot2::geom_col(data = sm, ggplot2::aes(x = group, y = center, fill = group, colour = group),
+                               inherit.aes = FALSE, width = spec$bar_width, linewidth = spec$line_width,
+                               alpha = if (spec$fill_style == "outline") 0 else spec$bar_alpha)
+    if (show_err) p <- p + errbar()
+    if (spec$show_points) p <- p + pts()
+  } else if (gt == "box") {
+    p <- p + ggplot2::geom_boxplot(ggplot2::aes(colour = group, fill = group), width = spec$bar_width,
+                                   alpha = if (spec$fill_style == "outline") 0 else spec$bar_alpha,
+                                   linewidth = spec$line_width, outlier.shape = if (spec$show_points) NA else 19)
+    if (spec$show_points) p <- p + pts()
+  } else if (gt == "violin") {
+    p <- p + ggplot2::geom_violin(ggplot2::aes(colour = group, fill = group), trim = FALSE,
+                                  alpha = if (spec$fill_style == "outline") 0 else spec$bar_alpha,
+                                  linewidth = spec$line_width, width = spec$bar_width * 1.4) +
+      ggplot2::stat_summary(fun = stats::median, geom = "crossbar", width = spec$bar_width * 0.5,
+                            linewidth = spec$line_width * 0.8, colour = "black")
+    if (spec$show_points) p <- p + pts()
+  } else if (gt == "before_after") {
+    p <- p + ggplot2::geom_line(ggplot2::aes(group = subject), colour = "grey55", linewidth = spec$line_width * 0.8) +
+      ggplot2::geom_point(ggplot2::aes(colour = group), size = spec$point_size, alpha = spec$point_alpha,
+                          shape = spec$point_shape)
+  } else {
+    if (spec$show_points && gt == "dot") p <- p + pts()
+    if (show_err) p <- p + errbar()
+    if (gt == "mean_err") {
+      p <- p + ggplot2::geom_point(data = sm, ggplot2::aes(x = group, y = center, colour = group),
+                                   inherit.aes = FALSE, size = spec$point_size * 1.6, shape = spec$point_shape)
+    } else {
+      p <- p + ggplot2::geom_errorbar(data = sm, inherit.aes = FALSE,
+                                      ggplot2::aes(x = group, ymin = center, ymax = center),
+                                      width = spec$err_width * 2, linewidth = spec$line_width * 1.4)
+    }
+  }
+  p <- p + ggplot2::scale_colour_manual(values = cols, aesthetics = c("colour", "fill"))
+
+  ytop <- max(c(long$value, sm$hi), na.rm = TRUE)
+  ybot <- min(c(long$value, sm$lo, if (gt == "bar") 0), na.rm = TRUE)
+  if (isTRUE(spec$sig_show) && !is.null(result) && !is.null(result$posthoc)) {
+    p <- add_brackets(p, result$posthoc, lv, ytop, ybot, spec)
+  }
+  ylab <- spec$y_title %||% "Value"
+  xlab <- spec$x_title %||% ""
+  p <- p + ggplot2::labs(x = xlab, y = ylab, colour = NULL, fill = NULL,
+                         caption = if (gt %in% c("dot", "bar", "mean_err") && show_err)
+                           (if (spec$center == "median") "Median with interquartile range" else ERROR_LABELS[[spec$error]]) else NULL)
+  y_scale(p, spec, from_zero = gt == "bar" && isTRUE(spec$y_from_zero))
+}
+
+add_brackets <- function(p, post, lv, ytop, ybot, spec) {
+  post <- post[post$group1 %in% lv & post$group2 %in% lv, , drop = FALSE]
+  draw_brackets(p, match(post$group1, lv), match(post$group2, lv), post$p_adj, ytop, ybot, spec)
+}
+
+#' Draw significance brackets between x positions x1 and x2 (stacked so they don't overlap)
+draw_brackets <- function(p, x1, x2, pv, ytop, ybot, spec, inset = 0.05) {
+  keep <- !is.na(x1) & !is.na(x2) & !is.na(pv)
+  if (isTRUE(spec$sig_hide_ns)) keep <- keep & pv < 0.05
+  x1 <- x1[keep]; x2 <- x2[keep]; post <- data.frame(p_adj = pv[keep])
+  if (!nrow(post)) return(p)
+  lo <- pmin(x1, x2) + inset; hi <- pmax(x1, x2) - inset
+  ord <- order(hi - lo, lo)
+  rng <- max(ytop - ybot, abs(ytop) * 0.1, 1e-9)
+  step <- rng * 0.09
+  # greedy stacking: each bracket goes on the lowest level whose span it doesn't overlap
+  levels_used <- list()
+  for (i in ord) {
+    lvl <- 1
+    while (any(vapply(levels_used[[as.character(lvl)]] %||% list(), function(s) !(hi[i] < s[1] || lo[i] > s[2]), logical(1)))) lvl <- lvl + 1
+    levels_used[[as.character(lvl)]] <- c(levels_used[[as.character(lvl)]] %||% list(), list(c(lo[i], hi[i])))
+    y <- ytop + step * (lvl - 0.3)
+    lab <- if (spec$sig_style == "stars") p_stars(post$p_adj[i]) else paste0("p = ", fmt_p(post$p_adj[i]))
+    tick <- step * 0.25
+    p <- p +
+      ggplot2::annotate("segment", x = lo[i], xend = hi[i], y = y, yend = y, linewidth = spec$line_width * 0.8) +
+      ggplot2::annotate("segment", x = lo[i], xend = lo[i], y = y - tick, yend = y, linewidth = spec$line_width * 0.8) +
+      ggplot2::annotate("segment", x = hi[i], xend = hi[i], y = y - tick, yend = y, linewidth = spec$line_width * 0.8) +
+      ggplot2::annotate("text", x = (lo[i] + hi[i]) / 2, y = y + step * (if (spec$sig_style == "stars") 0.12 else 0.35),
+                        label = lab, size = if (spec$sig_style == "stars") spec$sig_size else spec$sig_size * 0.7,
+                        family = spec$font_family, vjust = 0.3)
+  }
+  p
+}
+
+y_scale <- function(p, spec, from_zero = FALSE) {
+  lims <- c(spec$y_min, spec$y_max)
+  if (all(is.na(lims))) lims <- NULL
+  expand <- if (from_zero && is.na(spec$y_min)) ggplot2::expansion(mult = c(0, 0.05)) else ggplot2::expansion(mult = 0.05)
+  if (isTRUE(spec$y_log)) {
+    p + ggplot2::scale_y_log10(limits = lims, oob = scales::oob_keep)
+  } else {
+    p + ggplot2::scale_y_continuous(limits = lims, oob = scales::oob_keep, expand = expand)
+  }
+}
+
+plot_xy <- function(tbl, spec) {
+  l <- xy_long(tbl)
+  cols <- palette_colors(spec$palette, nlevels(l$series), spec$colors)
+  p <- ggplot2::ggplot(l, ggplot2::aes(x = x, y = y, colour = series, fill = series))
+  if (spec$graph_type == "line") {
+    p <- p + ggplot2::stat_summary(fun = mean, geom = "line", linewidth = spec$line_width) +
+      ggplot2::stat_summary(fun = mean, geom = "point", size = spec$point_size, shape = spec$point_shape)
+  } else {
+    p <- p + ggplot2::geom_point(size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape)
+    if (isTRUE(spec$fit_line)) p <- p + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = isTRUE(spec$fit_ci),
+                                                             linewidth = spec$line_width, alpha = 0.15)
+  }
+  p <- p + ggplot2::scale_colour_manual(values = cols, aesthetics = c("colour", "fill")) +
+    ggplot2::labs(x = spec$x_title %||% names(tbl$data)[1],
+                  y = spec$y_title %||% if (nlevels(l$series) == 1) levels(l$series) else "Y",
+                  colour = NULL, fill = NULL)
+  if (nlevels(l$series) == 1 && spec$legend_pos != "none") p <- p + ggplot2::guides(colour = "none", fill = "none")
+  y_scale(p, spec)
+}
+
+plot_contingency <- function(tbl, spec) {
+  m <- contingency_matrix(tbl)
+  d <- data.frame(Group = factor(rep(rownames(m), ncol(m)), levels = rownames(m)),
+                  Outcome = factor(rep(colnames(m), each = nrow(m)), levels = colnames(m)),
+                  Count = as.vector(m))
+  cols <- palette_colors(spec$palette, ncol(m), spec$colors)
+  pos <- switch(spec$graph_type, grouped_bar = ggplot2::position_dodge(width = spec$bar_width + 0.1),
+                stacked_bar = "stack", percent_bar = "fill")
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = Group, y = Count, fill = Outcome)) +
+    ggplot2::geom_col(position = pos, width = spec$bar_width, colour = "black", linewidth = spec$line_width * 0.6,
+                      alpha = if (spec$fill_style == "outline") 0.15 else 1) +
+    ggplot2::scale_fill_manual(values = cols) +
+    ggplot2::labs(x = spec$x_title %||% "", y = spec$y_title %||% if (spec$graph_type == "percent_bar") "Percent" else "Count",
+                  fill = NULL)
+  if (spec$graph_type == "percent_bar") {
+    p + ggplot2::scale_y_continuous(labels = scales::percent, expand = ggplot2::expansion(mult = c(0, 0.02)))
+  } else y_scale(p, spec, from_zero = TRUE)
+}
+
+plot_pca <- function(tbl, spec, result) {
+  if (is.null(result) || is.null(result$extra$pca)) result <- run_pca(tbl, list())
+  pc <- result$extra$pca
+  ve <- 100 * pc$sdev^2 / sum(pc$sdev^2)
+  grp <- result$extra$group
+  ax <- function(i) sprintf("PC%d (%.1f%%)", i, ve[i])
+  gt <- spec$graph_type
+  if (gt == "pca_scree") {
+    d <- data.frame(PC = factor(paste0("PC", seq_along(ve)), levels = paste0("PC", seq_along(ve))), v = ve, cum = cumsum(ve))
+    return(ggplot2::ggplot(d, ggplot2::aes(PC, v)) +
+      ggplot2::geom_col(fill = palette_colors(spec$palette, 1, spec$colors), width = spec$bar_width, alpha = 0.8) +
+      ggplot2::geom_line(ggplot2::aes(y = cum, group = 1), linewidth = spec$line_width) +
+      ggplot2::geom_point(ggplot2::aes(y = cum), size = spec$point_size) +
+      ggplot2::labs(x = spec$x_title %||% "", y = spec$y_title %||% "% variance (bars) / cumulative % (line)") +
+      ggplot2::scale_y_continuous(limits = c(0, 100), oob = scales::oob_keep, expand = ggplot2::expansion(mult = c(0, 0.02))))
+  }
+  if (gt == "pca_loadings") {
+    d <- data.frame(var = rownames(pc$rotation), l = pc$rotation[, 1])
+    d$var <- factor(d$var, levels = d$var[order(d$l)])
+    return(ggplot2::ggplot(d, ggplot2::aes(l, var, fill = l > 0)) +
+      ggplot2::geom_col(width = spec$bar_width) + ggplot2::geom_vline(xintercept = 0) +
+      ggplot2::scale_fill_manual(values = palette_colors(spec$palette, 2, spec$colors), guide = "none") +
+      ggplot2::labs(x = spec$x_title %||% "Loading on PC1", y = spec$y_title %||% ""))
+  }
+  sc <- as.data.frame(pc$x[, 1:2, drop = FALSE])
+  sc$Group <- if (is.null(grp)) factor("All") else grp
+  sc$label <- seq_len(nrow(sc))
+  ng <- nlevels(sc$Group)
+  cols <- palette_colors(spec$palette, ng, spec$colors)
+  p <- ggplot2::ggplot(sc, ggplot2::aes(PC1, PC2, colour = Group, fill = Group)) +
+    ggplot2::geom_hline(yintercept = 0, colour = "grey80") + ggplot2::geom_vline(xintercept = 0, colour = "grey80")
+  if (isTRUE(spec$ellipses) && !is.null(grp) && all(table(sc$Group) >= 4))
+    p <- p + ggplot2::stat_ellipse(geom = "polygon", alpha = 0.12, level = 0.95, linewidth = spec$line_width * 0.6)
+  p <- p + ggplot2::geom_point(size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape)
+  if (isTRUE(spec$point_labels)) p <- p + ggplot2::geom_text(ggplot2::aes(label = label), vjust = -0.8, size = 3, show.legend = FALSE)
+  if (gt == "pca_biplot") {
+    L <- as.data.frame(pc$rotation[, 1:2, drop = FALSE]); L$var <- rownames(L)
+    k <- 0.8 * max(abs(sc$PC1), abs(sc$PC2)) / max(abs(as.matrix(L[, 1:2])))
+    p <- p + ggplot2::annotate("segment", x = 0, y = 0, xend = L$PC1 * k, yend = L$PC2 * k,
+                               arrow = grid::arrow(length = grid::unit(0.18, "cm")), colour = "grey25") +
+      ggplot2::annotate("text", x = L$PC1 * k * 1.12, y = L$PC2 * k * 1.12, label = L$var, size = 3.5,
+                        colour = "grey15", family = spec$font_family)
+  }
+  p + ggplot2::scale_colour_manual(values = cols, aesthetics = c("colour", "fill")) +
+    ggplot2::labs(x = spec$x_title %||% ax(1), y = spec$y_title %||% ax(2), colour = result$extra$group_name, fill = result$extra$group_name) +
+    (if (is.null(grp)) ggplot2::guides(colour = "none", fill = "none") else NULL)
+}
+
+apply_theme <- function(p, spec) {
+  base <- switch(spec$theme,
+    classic = ggplot2::theme_classic(base_size = spec$base_size, base_family = spec$font_family),
+    bw = ggplot2::theme_bw(base_size = spec$base_size, base_family = spec$font_family),
+    minimal = ggplot2::theme_minimal(base_size = spec$base_size, base_family = spec$font_family),
+    journal = ggplot2::theme_classic(base_size = spec$base_size * 0.85, base_family = spec$font_family))
+  lw <- spec$line_width
+  p + base + ggplot2::theme(
+    axis.text = ggplot2::element_text(colour = "black"),
+    axis.line = if (spec$theme %in% c("classic", "journal")) ggplot2::element_line(linewidth = lw) else NULL,
+    axis.ticks = ggplot2::element_line(linewidth = lw, colour = "black"),
+    axis.ticks.length = grid::unit(0.18, "cm"),
+    axis.title = ggplot2::element_text(face = if (isTRUE(spec$bold_titles)) "bold" else "plain"),
+    axis.text.x = ggplot2::element_text(angle = spec$x_angle, hjust = if (spec$x_angle > 0) 1 else 0.5,
+                                        vjust = if (spec$x_angle > 0) 1 else 0.5),
+    plot.title = ggplot2::element_text(hjust = 0.5, face = "bold"),
+    plot.caption = ggplot2::element_text(size = spec$base_size * 0.65, colour = "grey40"),
+    legend.position = spec$legend_pos
+  ) + ggplot2::labs(title = if (nzchar(spec$title %||% "")) spec$title else NULL)
+}
+
+#' Export a ggplot at publication quality.
+save_plot <- function(p, file, format = c("png", "tiff", "pdf", "svg"), width = 5, height = 4, dpi = 300) {
+  format <- match.arg(format)
+  switch(format,
+    png = ggplot2::ggsave(file, p, width = width, height = height, dpi = dpi, device = "png", bg = "white"),
+    tiff = ggplot2::ggsave(file, p, width = width, height = height, dpi = dpi, device = "tiff",
+                           compression = "lzw", bg = "white"),
+    pdf = ggplot2::ggsave(file, p, width = width, height = height,
+                          device = if (capabilities("cairo")) grDevices::cairo_pdf else "pdf"),
+    svg = ggplot2::ggsave(file, p, width = width, height = height, device = svglite::svglite))
+  invisible(file)
+}

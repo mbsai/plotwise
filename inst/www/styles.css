@@ -1,0 +1,68 @@
+:root { --pw-primary: #2457C5; --pw-soft: #EEF3FC; --pw-ok: #1E8E3E; --pw-warn: #B26A00; --pw-bad: #C5221F; }
+
+body { background: #F6F8FB; }
+.navbar { border-bottom: 1px solid #E3E8F0; }
+.pw-tag { font-size: .75rem; color: #6B7A90; margin-left: .5rem; font-weight: 400; }
+
+.pw-hero { padding: 1.25rem 0 .75rem; }
+.pw-hero h2 { font-weight: 700; }
+.pw-hero p { color: #4A5568; max-width: 760px; }
+
+.pw-type-card { transition: transform .12s, box-shadow .12s; }
+.pw-type-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(36, 87, 197, .12); }
+.pw-type-icon { font-size: 2rem; color: var(--pw-primary); line-height: 1; margin-bottom: .4rem; }
+.pw-type-card .card-footer { display: flex; gap: .4rem; flex-wrap: wrap; background: transparent; }
+
+.pw-help { color: #8A97AB; cursor: help; font-size: .85em; }
+
+.pw-reco { background: var(--pw-soft); border-left: 4px solid var(--pw-primary); padding: .6rem .8rem; border-radius: 6px; font-size: 1.05rem; }
+.pw-reasons { margin: .6rem 0; padding-left: 1.2rem; }
+.pw-reasons li { margin-bottom: .2rem; }
+
+.pw-checks { margin: .5rem 0 1rem; }
+.pw-checks h6 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: #6B7A90; }
+.pw-check { display: flex; gap: .6rem; align-items: flex-start; padding: .4rem 0; border-bottom: 1px dashed #E3E8F0; }
+.pw-check > .fa, .pw-check > svg { margin-top: .2rem; }
+.pw-check.ok svg { color: var(--pw-ok); fill: var(--pw-ok); }
+.pw-check.warn svg { color: var(--pw-warn); fill: var(--pw-warn); }
+.pw-check.bad svg { color: var(--pw-bad); fill: var(--pw-bad); }
+
+.pw-summary li { margin-bottom: .35rem; }
+.pw-report { background: #FBFBF7; border: 1px solid #ECEBDF; border-radius: 6px; padding: .6rem .8rem; font-family: Georgia, serif; font-size: .95rem; }
+.pw-table { font-size: .85rem; }
+.pw-table th { white-space: nowrap; background: #F3F5F9; }
+.pw-placeholder .card-body { text-align: center; padding: 3rem 1rem; }
+
+.pw-steps { display: flex; flex-direction: column; gap: .5rem; }
+.pw-steps-inline { flex-direction: row; flex-wrap: wrap; }
+.pw-steps-inline .pw-step { flex: 1 1 220px; }
+.pw-step { text-align: left; border: 1px solid #D6DEEB; background: #fff; border-radius: 8px; padding: .6rem .8rem; }
+.pw-step:hover { border-color: var(--pw-primary); background: var(--pw-soft); }
+.pw-step-label { font-weight: 600; color: var(--pw-primary); }
+.pw-step-why { font-size: .82rem; color: #5B6B82; }
+.pw-next-card { border: 1px solid #CFDAF0; }
+
+.pw-plot-wrap { background: #fff; border: 1px solid #E3E8F0; border-radius: 8px; padding: 1rem; overflow: auto; display: inline-block; max-width: 100%; }
+.pw-plot-wrap img { max-width: none; display: block; }
+.pw-plot-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .5rem; max-width: 100%; }
+/* Graph page: the layout has a fixed height (set in R), so the sidebar and the plot
+   area (.main.pw-graph-layout) scroll independently and the graph stays in view */
+.bslib-sidebar-layout:has(> .pw-graph-layout) { min-height: 420px; }
+.main.pw-graph-layout { overflow: auto; }
+.pw-colours { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem .6rem; margin-bottom: .6rem; }
+.pw-colour { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
+.pw-colour input[type=color] { width: 30px; height: 26px; border: 1px solid #ccc; border-radius: 4px; padding: 0; background: none; }
+.pw-colour label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pw-power-sentence { font-size: 1.1rem; line-height: 1.5; }
+.pw-muted-card { background: #F9FAFC; }
+.pw-rules td, .pw-rules th { font-size: .88rem; }
+
+.pw-src { font-size: .78rem; color: #6B7A90; margin-top: .4rem; }
+.pw-refs { font-size: .82rem; padding-left: 1.2rem; }
+.pw-refs li { margin-bottom: .3rem; }
+.pw-method summary { cursor: pointer; font-weight: 600; font-size: .85rem; color: var(--pw-primary); }
+.pw-tier { font-weight: 600; font-size: .8rem; padding: .1rem .45rem; border-radius: 4px; white-space: nowrap; }
+.pw-tier.ok { background: #E6F4EA; color: var(--pw-ok); }
+.pw-tier.warn { background: #FEF3E0; color: var(--pw-warn); }
+.pw-tier.bad { background: #FCE8E6; color: var(--pw-bad); }
