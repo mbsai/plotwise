@@ -359,7 +359,8 @@ app_ui <- function() {
     ),
     ui_start(), ui_data(), ui_analyze(), ui_graph(), ui_power(), ui_learn(),
     bslib::nav_spacer(),
-    bslib::nav_item(bslib::input_switch("guide_on", "Guidance pop-ups", value = TRUE))
+    bslib::nav_item(bslib::input_switch("guide_on", "Guidance pop-ups", value = TRUE)),
+    bslib::nav_item(shiny::actionLink("report_problem", shiny::span(shiny::icon("bug"), " Report a problem"), class = "nav-link"))
   )
 }
 

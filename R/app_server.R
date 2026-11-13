@@ -27,6 +27,15 @@ read_import <- function(path, name, type) {
 }
 
 app_server <- function(input, output, session) {
+  # ---- logging (no data values or file names are ever written) ----------------------
+  pw_log_session_start()
+  if (!isTRUE(getOption("plotwise.unhandled_hook"))) {
+    shiny::onUnhandledError(function(err) pw_log_error(err, "unhandled_error"))
+    options(plotwise.unhandled_hook = TRUE)
+  }
+  session$onSessionEnded(function() pw_log("INFO", "session_end"))
+  report_link <- function() shiny::actionLink("report_problem_notif", "Report this problem")
+
   rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL)
   grid_version <- shiny::reactiveVal(0)
   refresh_grid <- function() grid_version(grid_version() + 1)
@@ -86,6 +95,7 @@ app_server <- function(input, output, session) {
 
   # ---- start page ------------------------------------------------------------
   load_table <- function(tbl, popup = TRUE, goal = NULL, graph = NULL) {
+    pw_log("INFO", "table_loaded", shape = pw_table_shape(tbl), sample = popup)
     rv$tbl <- tbl; rv$result <- NULL; rv$preset_goal <- goal
     refresh_grid()
     shiny::updateCheckboxInput(session, "paired", value = isTRUE(tbl$paired))
@@ -216,7 +226,10 @@ app_server <- function(input, output, session) {
   shiny::observeEvent(input$import, {
     shiny::req(rv$tbl)
     d <- tryCatch(read_import(input$import$datapath, input$import$name, rv$tbl$type),
-                  error = function(e) { shiny::showNotification(paste("Could not read file:", conditionMessage(e)), type = "error"); NULL })
+                  error = function(e) {
+                    pw_log_error(e, "import_failed", ext = tolower(tools::file_ext(input$import$name)), type = rv$tbl$type)
+                    shiny::showNotification(paste("Could not read file:", conditionMessage(e)), type = "error", action = report_link()); NULL })
+    if (!is.null(d)) pw_log("INFO", "import_ok", ext = tolower(tools::file_ext(input$import$name)), rows = nrow(d), cols = ncol(d))
     shiny::req(d)
     if (isTRUE(attr(d, "converted"))) shiny::showNotification("Your file had one group column and one value column, so it was rearranged into one column per group.", duration = 8)
     attr(d, "converted") <- NULL
@@ -295,8 +308,11 @@ app_server <- function(input, output, session) {
                  cor_method = input$cor_method %||% "pearson")
     res <- tryCatch(shiny::withProgress(message = if (startsWith(test, "boot")) "Resampling your data\u2026" else "Analysing\u2026",
                                         run_analysis(rv$tbl, test, opts)),
-                    error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
+                    error = function(e) {
+                      pw_log_error(e, "analysis_failed", test = test, shape = pw_table_shape(rv$tbl))
+                      shiny::showNotification(conditionMessage(e), type = "error", duration = 15, action = report_link()); NULL })
     shiny::req(res)
+    pw_log("INFO", "analysis_run", test = test, shape = pw_table_shape(rv$tbl))
     rv$result <- res
     rv$last_run <- list(test = test, opts = opts)
     g <- switch(test, roc = "roc", boot_diff = if (nlevels(column_long(rv$tbl)$group) >= 2) "estimation" else NULL, boot_cor = "boot_dist", dose_response = "dose_curve", reverse_km = "reverse_km", km_logrank = , km_gehan = "km",
@@ -425,6 +441,7 @@ app_server <- function(input, output, session) {
     shiny::req(rv$tbl, table_ok())
     res <- rv$result
     tryCatch(build_plot(rv$tbl, spec(), res), error = function(e) {
+      pw_log_error(e, "plot_failed", graph = spec()$graph_type, shape = pw_table_shape(rv$tbl))
       ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = paste("Cannot draw this graph:\n", conditionMessage(e))) + ggplot2::theme_void()
     })
   })
@@ -483,14 +500,48 @@ app_server <- function(input, output, session) {
 
   output$dl_plot_quick <- shiny::downloadHandler(
     filename = function() paste0("plotwise_graph.", input$g_format %||% "png"),
-    content = function(file) { s <- spec(); save_plot(plot_obj(), file, input$g_format %||% "png", s$width, s$height, s$dpi) })
+    content = function(file) { s <- spec(); pw_log("INFO", "export", format = input$g_format %||% "png", graph = s$graph_type)
+      tryCatch(save_plot(plot_obj(), file, input$g_format %||% "png", s$width, s$height, s$dpi),
+               error = function(e) { pw_log_error(e, "export_failed", format = input$g_format); stop(e) }) })
 
   output$dl_plot <- shiny::downloadHandler(
     filename = function() paste0("plotwise_graph.", input$g_format),
     content = function(file) {
-      s <- spec()
-      save_plot(plot_obj(), file, input$g_format, s$width, s$height, s$dpi)
+      s <- spec(); pw_log("INFO", "export", format = input$g_format, graph = s$graph_type)
+      tryCatch(save_plot(plot_obj(), file, input$g_format, s$width, s$height, s$dpi),
+               error = function(e) { pw_log_error(e, "export_failed", format = input$g_format); stop(e) })
     })
+
+  # ---- report a problem -----------------------------------------------------------------
+  show_report_dialog <- function() {
+    pw_log("INFO", "report_dialog_opened", screen = input$nav)
+    shiny::showModal(shiny::modalDialog(
+      title = shiny::span(shiny::icon("bug"), " Report a problem"), easyClose = TRUE,
+      shiny::p("Plotwise will save a report file and open your email app so you can send it to the Plotwise team."),
+      shiny::textAreaInput("report_desc", "What were you doing when the problem happened? (optional)", width = "100%", rows = 4,
+                           placeholder = "e.g. I ran a two-way ANOVA and then changed the graph type to Interaction plot"),
+      shiny::div(class = "small text-muted",
+        shiny::strong("What is included: "), "app, R and operating-system versions; which screens, tests and graph types you used; table types and sizes; error messages. ",
+        shiny::strong("Never included: "), "your data values, column contents or file names. You can open the report and read it before sending."),
+      footer = shiny::tagList(shiny::modalButton("Cancel"),
+                              shiny::actionButton("report_create", "Create report & open email", class = "btn-primary", icon = shiny::icon("envelope")))))
+  }
+  shiny::observeEvent(input$report_problem, show_report_dialog())
+  shiny::observeEvent(input$report_problem_notif, show_report_dialog())
+  shiny::observeEvent(input$report_create, {
+    desc <- input$report_desc %||% ""
+    path <- tryCatch(pw_make_report(desc), error = function(e) { pw_log_error(e, "report_failed"); NULL })
+    shiny::removeModal()
+    if (is.null(path)) { shiny::showNotification("Could not create the report file.", type = "error"); return() }
+    pw_open(dirname(path))
+    mailed <- pw_open(pw_mailto(path, desc))
+    shiny::showModal(shiny::modalDialog(title = "Report created", easyClose = TRUE,
+      shiny::p("The report was saved as:"), shiny::tags$code(path),
+      shiny::p(class = "mt-3", if (mailed) "Your email app should now be open. Please attach the report file above before sending."
+               else "Please email the file above to the person who gave you Plotwise."),
+      if (!nzchar(pw_support_email())) shiny::p(class = "small text-muted", "No support address is set in this build, so please fill in the recipient."),
+      footer = shiny::modalButton("Done")))
+  })
 
   # ---- sample size & power -----------------------------------------------------------
   ss_prefill <- shiny::reactiveVal(NULL)
