@@ -63,6 +63,8 @@ if (.Platform$OS.type == "unix" && Sys.info()[["sysname"]] == "Linux") {
   type <- "source"
 }
 options(repos = c(CRAN = repo), timeout = max(600, getOption("timeout")))
+# Windows and macOS users rarely have compilers: only ever install ready-built packages
+if (type != "source") options(install.packages.compile.from.source = "never")
 say("PLOTWISE_STATUS Installing from ", repo)
 
 # install dependencies too; count only the top-level packages for progress

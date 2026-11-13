@@ -130,6 +130,40 @@ Not yet tested:
 - first run on a Mac without R or packages
 - Windows and Linux builds
 
+## Windows and Linux builds
+
+Tauri builds each installer on its own operating system, so Windows and Linux installers
+are built by GitHub Actions (`.github/workflows/build.yml`). Every push to `main` and every
+pull request runs two jobs on Windows, Linux (Ubuntu 22.04) and macOS:
+
+- **R setup + tests.** Starts from a bare R installation and runs `desktop/r/setup.R` into an
+  empty private library, which is exactly what a tester's computer does on first launch.
+  It then runs all the unit tests and checks that `launch.R` starts and serves the app.
+- **Installers.** Builds the following and attaches them to the run as downloadable
+  artifacts:
+  - Windows: `.msi` and a per-user `.exe` installer, which needs no admin rights
+  - Linux: `.deb`, `.rpm` and `.AppImage`
+  - macOS: a universal `.dmg` for Apple Silicon and Intel
+
+Pushing a tag such as `v0.1.0` also creates a draft GitHub release with all the installers.
+
+Platform notes:
+
+- **Windows:**
+  - Helper programs run without flashing console windows.
+  - R is found in Program Files or the per-user `AppData\Local\Programs\R`.
+  - If R is missing, the official CRAN installer is downloaded and opened.
+  - Packages are always installed as ready-built binaries, so Rtools is not needed.
+  - The WebView2 runtime, needed to draw the window, is fetched automatically if it is
+    missing; it is built into Windows 11.
+- **Linux:**
+  - R must be installed by the user. The app explains how, and points to CRAN's repository,
+    because Ubuntu 22.04's own R is version 4.1, older than the 4.2 Plotwise needs.
+  - Packages come as binaries from Posit Package Manager. Most desktop systems already have
+    the libraries these need, such as fontconfig and freetype.
+- The Windows-only Rust code is type-checked on macOS with
+  `cargo check --target x86_64-pc-windows-msvc`. Linux has no platform-only Rust code.
+
 ## Next steps
 
 1. Install the Rust toolchain and the Tauri CLI on the development machine.

@@ -101,8 +101,20 @@ fn fail(app: &AppHandle, message: &str, detail: Option<String>) {
 // ---------------------------------------------------------------------------------
 // Running R
 // ---------------------------------------------------------------------------------
+/// Command that never flashes a console window on Windows.
+fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
 fn r_command(rscript: &Path) -> Command {
-    let mut cmd = Command::new(rscript);
+    let mut cmd = quiet(rscript);
     // GUI apps on macOS start without a locale; R warns loudly without one
     if std::env::var("LANG").is_err() {
         cmd.env("LANG", "en_US.UTF-8");
@@ -112,11 +124,6 @@ fn r_command(rscript: &Path) -> Command {
     }
     if let Some(mail) = SUPPORT_EMAIL {
         cmd.env("PLOTWISE_SUPPORT_EMAIL", mail);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     cmd
 }
@@ -268,7 +275,7 @@ fn need_r(app: &AppHandle, message: &str) {
     let detail = if can_install {
         "Plotwise can download the official R installer from CRAN (about 100 MB) and open it for you. Follow the installer, then come back here."
     } else {
-        "Install R with your package manager, e.g. on Ubuntu/Debian: sudo apt install r-base   or on Fedora: sudo dnf install R\nThen click the button below."
+        "Install R 4.2 or newer. Ubuntu/Debian: follow https://cran.r-project.org/bin/linux/ubuntu (the default Ubuntu 22.04 R is too old), then: sudo apt install r-base\nFedora: sudo dnf install R\nThen click the button below."
     };
     set_status(app, Status { detail: Some(detail.into()), can_install, ..status("need_r", message) });
 }
@@ -444,11 +451,11 @@ fn stop_r(app: &AppHandle) {
 // ---------------------------------------------------------------------------------
 fn os_open(target: &str) {
     let r = if cfg!(target_os = "macos") {
-        Command::new("open").arg(target).spawn()
+        quiet("open").arg(target).spawn()
     } else if cfg!(windows) {
-        Command::new("rundll32").args(["url.dll,FileProtocolHandler", target]).spawn()
+        quiet("rundll32").args(["url.dll,FileProtocolHandler", target]).spawn()
     } else {
-        Command::new("xdg-open").arg(target).spawn()
+        quiet("xdg-open").arg(target).spawn()
     };
     if let Err(e) = r {
         log("ERROR", &format!("could not open {target}: {e}"));
@@ -457,9 +464,9 @@ fn os_open(target: &str) {
 
 fn reveal(path: &Path) {
     if cfg!(target_os = "macos") {
-        let _ = Command::new("open").arg("-R").arg(path).spawn();
+        let _ = quiet("open").arg("-R").arg(path).spawn();
     } else if cfg!(windows) {
-        let _ = Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+        let _ = quiet("explorer").arg(format!("/select,{}", path.display())).spawn();
     } else if let Some(dir) = path.parent() {
         os_open(&dir.display().to_string());
     }
@@ -529,7 +536,7 @@ fn install_r(app: AppHandle) {
         } else {
             (format!("{CRAN}/bin/windows/base/release.html"), "-win.exe", format!("{CRAN}/bin/windows/base/"))
         };
-        let page = Command::new("curl").args(["-sL", &index]).output();
+        let page = quiet("curl").args(["-sL", &index]).output();
         let page = match page {
             Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
             _ => return fail(&app, "Could not reach CRAN to download R. Check your internet connection.", None),
@@ -551,7 +558,7 @@ fn install_r(app: AppHandle) {
             detail: Some(format!("{name} from {CRAN} (about 100 MB)")),
             ..status("downloading_r", "Downloading the R installer\u{2026}")
         });
-        let ok = Command::new("curl")
+        let ok = quiet("curl")
             .args(["-fL", "-o"])
             .arg(&dest)
             .arg(&url)

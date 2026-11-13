@@ -1,0 +1,125 @@
+# Builds and tests Plotwise on Windows, Linux and macOS.
+#
+# r-check:  starts from a bare R installation, runs the app's own first-run setup
+#           (desktop/r/setup.R) into an empty private library, then runs all unit tests.
+#           This is exactly what a tester's computer does on first launch.
+# desktop:  builds the installers (.msi/.exe, .deb/.rpm/.AppImage, .dmg) and attaches them
+#           to the workflow run as downloadable artifacts. On a "v*" tag they are also
+#           attached to a draft GitHub release.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  r-check:
+    name: R setup + tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-14]
+    env:
+      PW_LIB: ${{ github.workspace }}/pw-library
+    steps:
+      - uses: actions/checkout@v4
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - name: First-run package setup (same script the app uses)
+        shell: bash
+        run: Rscript desktop/r/setup.R --lib="$PW_LIB"
+      - name: Check nothing is missing afterwards
+        shell: bash
+        run: Rscript desktop/r/setup.R --lib="$PW_LIB" --check-only | tee check.txt && grep -q "PLOTWISE_NEED 0" check.txt
+      - name: Unit tests
+        shell: bash
+        run: |
+          Rscript -e '.libPaths(c(Sys.getenv("PW_LIB"), .libPaths())); if (!requireNamespace("testthat", quietly = TRUE)) install.packages("testthat", lib = Sys.getenv("PW_LIB")); res <- testthat::test_dir("tests/testthat", reporter = "summary", stop_on_failure = TRUE)'
+      - name: Launcher starts and serves the app
+        shell: bash
+        run: |
+          Rscript -e '
+            lib <- Sys.getenv("PW_LIB"); log <- tempfile()
+            p <- system2("Rscript", c("desktop/r/launch.R", "--app=.", paste0("--lib=", lib)), stdout = log, stderr = log, wait = FALSE)
+            url <- NULL
+            for (i in 1:120) { Sys.sleep(0.5); l <- readLines(log, warn = FALSE); h <- grep("^PLOTWISE_READY", l, value = TRUE); if (length(h)) { url <- sub("^PLOTWISE_READY ", "", h[1]); break } }
+            cat(readLines(log, warn = FALSE), sep = "\n")
+            if (is.null(url)) stop("launcher did not report ready")
+            Sys.sleep(1); page <- readLines(url, warn = FALSE)
+            if (!any(grepl("Plotwise", page))) stop("app page did not load")
+            cat("OK:", url, "\n")'
+
+  desktop:
+    name: Installer (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, args: "" }
+          - { name: linux, os: ubuntu-22.04, args: "" }   # older glibc = runs on more distributions
+          # one .dmg for both Apple Silicon and Intel Macs
+          - { name: macos-universal, os: macos-14, args: "--target universal-apple-darwin", rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/desktop/src-tauri/target
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies (WebKitGTK etc.)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install Tauri CLI
+        working-directory: desktop
+        run: npm ci
+      - name: Build installers
+        working-directory: desktop
+        run: npm run build -- ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plotwise-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            desktop/src-tauri/target/**/release/bundle/msi/*.msi
+            desktop/src-tauri/target/**/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/**/release/bundle/deb/*.deb
+            desktop/src-tauri/target/**/release/bundle/rpm/*.rpm
+            desktop/src-tauri/target/**/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/**/release/bundle/dmg/*.dmg
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [r-check, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/**/*
