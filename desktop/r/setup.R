@@ -13,7 +13,9 @@
 #   PLOTWISE_DONE
 #   PLOTWISE_ERROR <text>          (exit status 1)
 
-MIN_R <- "4.2.0"
+# Oldest R that the current CRAN packages support (checked weekly by .github/workflows/r-compat.yml).
+# Plotwise's dependencies (car/rstatix -> lme4, pbkrtest -> Matrix) need R 4.5+ since 2026.
+MIN_R <- "4.5.0"
 PKGS <- c(shiny = "1.8.0", bslib = "0.8.0", shinyjs = "2.1.0", rhandsontable = "0.3.8",
           ggplot2 = "3.5.0", scales = "1.3.0", car = "3.1-0", rstatix = "0.7.2", emmeans = "1.10.0",
           survival = "3.5-0", boot = "1.3-28", patchwork = "1.2.0", pROC = "1.18.0",
@@ -68,14 +70,30 @@ if (type != "source") options(install.packages.compile.from.source = "never")
 say("PLOTWISE_STATUS Installing from ", repo)
 
 # install dependencies too; count only the top-level packages for progress
+# Turn R's install messages into a plain explanation for the user
+explain_failure <- function(p, msgs) {
+  txt <- paste(msgs, collapse = " ")
+  if (grepl("not available for this version of R|not available for R version|requires R \\(>=|depends on R", txt, ignore.case = TRUE))
+    sprintf("The R package '%s' needs a newer version of R than %s. Please install the current R from https://cran.r-project.org and start Plotwise again.", p, getRversion())
+  else if (grepl("cannot open URL|could not resolve|timed out|unable to access|download", txt, ignore.case = TRUE))
+    sprintf("Could not download the R package '%s'. Check your internet connection (and any proxy or firewall) and try again.", p)
+  else if (grepl("permission denied|cannot create|not writable", txt, ignore.case = TRUE))
+    sprintf("Could not write the R package '%s' to %s (permission denied).", p, lib)
+  else sprintf("Could not install the R package '%s'. Details: %s", p, substr(txt, 1, 300))
+}
+
 for (i in seq_along(missing)) {
   p <- missing[i]
   say("PLOTWISE_PROGRESS ", i, " ", length(missing), " ", p)
-  ok <- tryCatch({
+  msgs <- character()
+  ok <- tryCatch(withCallingHandlers({
     utils::install.packages(p, lib = lib, type = type, dependencies = c("Depends", "Imports", "LinkingTo"),
                             quiet = TRUE)
     have_ok(p, PKGS[[p]])
-  }, error = function(e) FALSE, warning = function(w) have_ok(p, PKGS[[p]]))
-  if (!ok) fail(sprintf("Could not install the R package '%s'. Check your internet connection and try again.", p))
+  }, warning = function(w) {            # keep going after warnings, but remember them
+    msgs <<- c(msgs, conditionMessage(w)); invokeRestart("muffleWarning")
+  }), error = function(e) { msgs <<- c(msgs, conditionMessage(e)); FALSE })
+  for (m in msgs) say("PLOTWISE_DETAIL ", gsub("[\r\n]+", " ", m))   # kept in the log for problem reports
+  if (!ok) fail(explain_failure(p, msgs))
 }
 say("PLOTWISE_DONE")

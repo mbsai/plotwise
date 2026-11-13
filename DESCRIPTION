@@ -8,7 +8,7 @@ Description: A point-and-click, rule-guided statistics and graphing tool for
     graphs without writing code. No AI: all guidance comes from transparent rules.
 License: GPL (>= 3)
 Encoding: UTF-8
-Depends: R (>= 4.2)
+Depends: R (>= 4.5)
 Imports: shiny (>= 1.8), bslib (>= 0.8), shinyjs, rhandsontable, ggplot2 (>= 3.5),
     scales, car, rstatix, emmeans, survival, boot, patchwork, pROC, readxl, writexl, svglite, htmltools
 Suggests: testthat (>= 3.0.0)

@@ -8,7 +8,7 @@ explicit rules you can read in `R/advisor.R` and `R/guidance.R`.
 
 ## Run it (development)
 
-Requires R ≥ 4.2 and the packages listed in `DESCRIPTION`:
+Requires R ≥ 4.5 (the current and previous R release; see "Which R versions" in docs/DESKTOP.md) and the packages listed in `DESCRIPTION`:
 
 ```r
 install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales",

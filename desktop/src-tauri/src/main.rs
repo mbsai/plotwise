@@ -1,7 +1,7 @@
 // Plotwise desktop shell
 // ----------------------
 // A small supervisor around the R/Shiny app:
-//   1. find R (>= 4.2) or help the user install it
+//   1. find R (>= 4.5, see MIN_R) or help the user install it
 //   2. run desktop/setup.R to check / install R packages into a private library
 //   3. run desktop/launch.R, wait for "PLOTWISE_READY <url>", show that page
 //   4. log everything (no user data) and detect crashes; offer a problem report
@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime};
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
-const MIN_R: (u32, u32) = (4, 2);
+const MIN_R: (u32, u32) = (4, 5); // keep in sync with MIN_R in desktop/r/setup.R
 const CRAN: &str = "https://cloud.r-project.org";
 // Recipient for problem reports. PLOTWISE_SUPPORT_EMAIL at build time overrides the default.
 const SUPPORT_EMAIL: Option<&str> = match option_env!("PLOTWISE_SUPPORT_EMAIL") {
@@ -275,7 +275,7 @@ fn need_r(app: &AppHandle, message: &str) {
     let detail = if can_install {
         "Plotwise can download the official R installer from CRAN (about 100 MB) and open it for you. Follow the installer, then come back here."
     } else {
-        "Install R 4.2 or newer. Ubuntu/Debian: follow https://cran.r-project.org/bin/linux/ubuntu (the default Ubuntu 22.04 R is too old), then: sudo apt install r-base\nFedora: sudo dnf install R\nThen click the button below."
+        "Install R 4.5 or newer. Ubuntu/Debian: follow https://cran.r-project.org/bin/linux/ubuntu (the R in the standard Ubuntu repositories is too old), then: sudo apt install r-base\nFedora: sudo dnf install R\nThen click the button below."
     };
     set_status(app, Status { detail: Some(detail.into()), can_install, ..status("need_r", message) });
 }
@@ -631,6 +631,34 @@ fn make_report(app: AppHandle, state: tauri::State<Shared>) -> Result<String, St
 }
 
 // ---------------------------------------------------------------------------------
+// macOS menu: Cmd+Z / Shift+Cmd+Z reach the menu before the page, so Undo/Redo are our own
+// items that call the page's pwShortcut() (which undoes typing in a text field, or the last
+// data change otherwise). Cut/copy/paste/select-all keep their standard behaviour.
+#[cfg(target_os = "macos")]
+fn install_macos_menu(app: &mut tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    let undo = MenuItemBuilder::with_id("pw-undo", "Undo").accelerator("CmdOrCtrl+Z").build(app)?;
+    let redo = MenuItemBuilder::with_id("pw-redo", "Redo").accelerator("CmdOrCtrl+Shift+Z").build(app)?;
+    let app_menu = SubmenuBuilder::new(app, "Plotwise")
+        .about(None).separator().hide().hide_others().show_all().separator().quit().build()?;
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .item(&undo).item(&redo).separator().cut().copy().paste().select_all().build()?;
+    let window = SubmenuBuilder::new(app, "Window").minimize().fullscreen().close_window().build()?;
+    let menu = MenuBuilder::new(app).items(&[&app_menu, &edit, &window]).build()?;
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        let action = match event.id().as_ref() {
+            "pw-undo" => "undo",
+            "pw-redo" => "redo",
+            _ => return,
+        };
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.eval(&format!("window.pwShortcut && window.pwShortcut('{action}')"));
+        }
+    });
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(Shared::default())
@@ -680,6 +708,8 @@ fn main() {
             if let Ok(u) = window.url() {
                 app.state::<Shared>().0.lock().unwrap().home_url = Some(u);
             }
+            #[cfg(target_os = "macos")]
+            install_macos_menu(app)?;
             Ok(())
         })
         .build(tauri::generate_context!())

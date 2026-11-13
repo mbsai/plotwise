@@ -36,7 +36,7 @@ app_server <- function(input, output, session) {
   session$onSessionEnded(function() pw_log("INFO", "session_end"))
   report_link <- function() shiny::actionLink("report_problem_notif", "Report this problem")
 
-  rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL, g_order = NULL, sel = NULL,
+  rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL, g_order = NULL, sel = NULL, sel_point = NULL,
                               dt_path = "start", preset_test = NULL)
   grid_version <- shiny::reactiveVal(0)
   refresh_grid <- function() grid_version(grid_version() + 1)
@@ -44,6 +44,49 @@ app_server <- function(input, output, session) {
   # redrawn only when the *other* one changed the data, so typing is never interrupted.
   main_grid_extra <- shiny::reactiveVal(0)
   panel_extra <- shiny::reactiveVal(0)
+
+  # ---- undo / redo ----------------------------------------------------------------------
+  # Every change to the table (cell edits in either grid, names, columns, rows, import,
+  # paired/replicates) first saves the previous table. Undo/Redo step through those copies.
+  # Loading a different table starts a fresh history. Up to 100 steps are kept.
+  hist <- shiny::reactiveValues(undo = list(), redo = list())
+  snapshot <- function() shiny::isolate(list(data = rv$tbl$data, paired = rv$tbl$paired, replicates = rv$tbl$replicates))
+  remember <- function(what) {
+    hist$undo <- utils::tail(c(hist$undo, list(c(snapshot(), what = what))), 100)
+    hist$redo <- list()
+  }
+  rerun_last <- function() {
+    lr <- shiny::isolate(rv$last_run)
+    rv$result <- if (!is.null(lr) && length(validate_table(rv$tbl)) == 0)
+      tryCatch(run_analysis(rv$tbl, lr$test, lr$opts), error = function(e) { pw_log_error(e, "rerun_after_edit"); NULL }) else NULL
+  }
+  restore <- function(from, to, verb) {
+    st <- shiny::isolate(hist[[from]])
+    if (!length(st)) { shiny::showNotification(sprintf("Nothing to %s.", verb), duration = 2); return(invisible()) }
+    s <- st[[length(st)]]
+    hist[[to]] <- utils::tail(c(shiny::isolate(hist[[to]]), list(c(snapshot(), what = s$what))), 100)
+    hist[[from]] <- st[-length(st)]
+    rv$tbl$data <- s$data; rv$tbl$paired <- s$paired; rv$tbl$replicates <- s$replicates
+    shiny::updateCheckboxInput(session, "paired", value = isTRUE(s$paired))
+    shiny::updateCheckboxInput(session, "replicates", value = isTRUE(s$replicates))
+    refresh_grid(); rerun_last()
+    pw_log("INFO", verb, what = s$what)
+    shiny::showNotification(sprintf("%s: %s", tools::toTitleCase(verb), s$what), duration = 2)
+  }
+  shiny::observeEvent(input$pw_undo, { shiny::req(rv$tbl); restore("undo", "redo", "undo") })
+  shiny::observeEvent(input$pw_redo, { shiny::req(rv$tbl); restore("redo", "undo", "redo") })
+  undo_ui <- function() {
+    nu <- length(hist$undo); nr <- length(hist$redo)
+    key <- if (grepl("Mac", session$request$HTTP_USER_AGENT %||% "")) c("\u2318Z", "\u21E7\u2318Z") else c("Ctrl+Z", "Ctrl+Y")
+    btn <- function(id, icon, label, n, tip) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
+      title = tip, disabled = if (n == 0) NA, onclick = sprintf("Shiny.setInputValue('%s', Date.now(), {priority: 'event'})", id),
+      shiny::icon(icon), " ", label)
+    shiny::div(class = "pw-undo d-flex gap-1 mb-2",
+      btn("pw_undo", "rotate-left", "Undo", nu, sprintf("Undo (%s)%s", key[1], if (nu) paste0(": ", hist$undo[[nu]]$what) else "")),
+      btn("pw_redo", "rotate-right", "Redo", nr, sprintf("Redo (%s)%s", key[2], if (nr) paste0(": ", hist$redo[[nr]]$what) else "")))
+  }
+  output$undo_ui_data <- shiny::renderUI(undo_ui())
+  output$undo_ui_graph <- shiny::renderUI(undo_ui())
 
   # ---- guidance pop-ups -------------------------------------------------------
   show_next <- function(title, intro, steps, force = FALSE) {
@@ -102,6 +145,7 @@ app_server <- function(input, output, session) {
   load_table <- function(tbl, popup = TRUE, goal = NULL, graph = NULL) {
     pw_log("INFO", "table_loaded", shape = pw_table_shape(tbl), sample = popup)
     rv$tbl <- tbl; rv$result <- NULL; rv$preset_goal <- goal; rv$g_order <- NULL; rv$sel <- NULL; rv$last_run <- NULL; rv$preset_test <- NULL
+    hist$undo <- list(); hist$redo <- list(); rv$sel_point <- NULL   # new table: new history, no selection
     refresh_grid()
     shiny::updateCheckboxInput(session, "paired", value = isTRUE(tbl$paired))
     shiny::updateCheckboxInput(session, "replicates", value = isTRUE(tbl$replicates))
@@ -181,23 +225,26 @@ app_server <- function(input, output, session) {
   })
   shiny::observeEvent(input$replicates, {
     shiny::req(rv$tbl)
-    if (!identical(isTRUE(rv$tbl$replicates), isTRUE(input$replicates))) { rv$tbl$replicates <- isTRUE(input$replicates); rv$result <- NULL }
+    if (!identical(isTRUE(rv$tbl$replicates), isTRUE(input$replicates))) { remember("replicates setting"); rv$tbl$replicates <- isTRUE(input$replicates); rerun_last() }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$paired, {
     shiny::req(rv$tbl)
-    if (!identical(isTRUE(rv$tbl$paired), isTRUE(input$paired))) { rv$tbl$paired <- isTRUE(input$paired); rv$result <- NULL }
+    if (!identical(isTRUE(rv$tbl$paired), isTRUE(input$paired))) { remember("paired setting"); rv$tbl$paired <- isTRUE(input$paired); rerun_last() }
   }, ignoreInit = TRUE)
 
   output$grid <- rhandsontable::renderRHandsontable({
     grid_version(); main_grid_extra(); shiny::req(rv$tbl)
     d <- shiny::isolate(rv$tbl$data)
-    rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = 380, useTypes = TRUE) |>
+    rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = 380, useTypes = TRUE, undo = FALSE) |>
       rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE) |>
       rhandsontable::hot_cols(colWidths = 110)
   })
   shiny::observeEvent(input$grid, {
     d <- rhandsontable::hot_to_r(input$grid)
-    if (!same_data(d, rv$tbl$data)) { rv$tbl$data <- as.data.frame(d, check.names = FALSE); rv$result <- NULL; panel_extra(panel_extra() + 1) }
+    if (!same_data(d, rv$tbl$data)) {
+      remember("edit in the data table")
+      rv$tbl$data <- as.data.frame(d, check.names = FALSE); panel_extra(panel_extra() + 1); rerun_last()
+    }
   })
 
   output$colnames_ui <- shiny::renderUI({
@@ -211,22 +258,23 @@ app_server <- function(input, output, session) {
     nm <- vapply(seq_len(n), function(i) trimws(input[[paste0("cn_", i)]] %||% names(rv$tbl$data)[i]), "")
     nm[nm == ""] <- paste0("Column ", which(nm == ""))
     nm <- make.unique(nm, sep = " ")
-    names(rv$tbl$data) <- nm; rv$result <- NULL; refresh_grid()
+    if (identical(nm, names(rv$tbl$data))) return()
+    remember("rename columns"); names(rv$tbl$data) <- nm; rv$result <- NULL; refresh_grid()
   })
   shiny::observeEvent(input$add_col, {
     shiny::req(rv$tbl)
     nm <- make.unique(c(names(rv$tbl$data), switch(rv$tbl$type, column = "New group", xy = "Y", "New")), sep = " ")
-    rv$tbl$data[[nm[length(nm)]]] <- NA_real_; refresh_grid()
+    remember("add column"); rv$tbl$data[[nm[length(nm)]]] <- NA_real_; refresh_grid()
   })
   shiny::observeEvent(input$del_col, {
     shiny::req(rv$tbl, ncol(rv$tbl$data) > 2)
-    rv$tbl$data <- rv$tbl$data[-ncol(rv$tbl$data)]; rv$result <- NULL; refresh_grid()
+    remember("remove column"); rv$tbl$data <- rv$tbl$data[-ncol(rv$tbl$data)]; refresh_grid(); rerun_last()
   })
   shiny::observeEvent(input$add_rows, {
     shiny::req(rv$tbl)
     d <- rv$tbl$data
     extra <- d[rep(NA_integer_, 5), , drop = FALSE]; rownames(extra) <- NULL
-    rv$tbl$data <- rbind(d, extra); rownames(rv$tbl$data) <- NULL; refresh_grid()
+    remember("add rows"); rv$tbl$data <- rbind(d, extra); rownames(rv$tbl$data) <- NULL; refresh_grid()
   })
   shiny::observeEvent(input$import, {
     shiny::req(rv$tbl)
@@ -238,7 +286,7 @@ app_server <- function(input, output, session) {
     shiny::req(d)
     if (isTRUE(attr(d, "converted"))) shiny::showNotification("Your file had one group column and one value column, so it was rearranged into one column per group.", duration = 8)
     attr(d, "converted") <- NULL
-    rv$tbl$data <- d; rv$result <- NULL; refresh_grid()
+    remember("import file"); rv$tbl$data <- d; rv$result <- NULL; refresh_grid()
   })
 
   valid_msgs <- shiny::reactive({ shiny::req(rv$tbl); tryCatch(validate_table(rv$tbl), error = function(e) conditionMessage(e)) })
@@ -480,7 +528,18 @@ app_server <- function(input, output, session) {
   })
 
   # ---- interactive view: click a group to edit its values in the data panel --------------
-  output$iplot <- shiny::renderPlot(plot_obj(), res = 96, height = function() {
+  # where each raw point was drawn, and which table cell it came from
+  pmap <- shiny::reactive(tryCatch(point_map(rv$tbl, spec(), plot_obj()), error = function(e) NULL))
+
+  # select a point's cell in the data panel (the panel may be redrawing, so JS retries)
+  select_cell <- function(row, col, key) {
+    sc <- sel_rows_cols(key, rv$tbl)
+    r <- match(row, sc$rows); c <- match(col, sc$cols)
+    if (!is.na(r) && !is.na(c))
+      session$sendCustomMessage("pw-select-cell", list(id = "sel_grid", row = r - 1, col = c - 1, header = col))
+  }
+
+  output$iplot <- shiny::renderPlot(highlight_point(plot_obj(), pmap(), rv$sel_point, spec()), res = 96, height = function() {
     w <- session$clientData$output_iplot_width %||% 640; s <- spec()
     round(max(260, min(620, w * s$height / s$width)))
   })
@@ -531,7 +590,8 @@ app_server <- function(input, output, session) {
     tb <- shiny::isolate(rv$tbl); sc <- sel_rows_cols(key, tb)
     shiny::req(length(sc$rows) > 0)
     d <- tb$data[sc$rows, sc$cols, drop = FALSE]
-    h <- rhandsontable::rhandsontable(d, rowHeaders = sc$rows, stretchH = "all", height = min(520, 60 + 24 * nrow(d)), useTypes = TRUE) |>
+    h <- rhandsontable::rhandsontable(d, rowHeaders = sc$rows, stretchH = "all", height = min(520, 60 + 24 * nrow(d)), useTypes = TRUE,
+                                      selectCallback = TRUE, undo = FALSE) |>
       rhandsontable::hot_context_menu(allowRowEdit = FALSE, allowColEdit = FALSE)
     for (cn in sc$ro) h <- rhandsontable::hot_col(h, cn, readOnly = TRUE)
     h
@@ -551,6 +611,22 @@ app_server <- function(input, output, session) {
     shiny::req(tb, !is.null(ck$x), !is.null(ck$y))
     gt <- spec()$graph_type
     if (gt %in% c("roc", "estimation", "boot_dist")) return()
+    hit <- nearest_point(pmap(), ck$x, ck$y, c(ck$domain$left, ck$domain$right), c(ck$domain$bottom, ck$domain$top))
+    if (!is.null(hit)) {
+      d <- tb$data; txt <- function(v) trimws(as.character(v))
+      key <- switch(tb$type,
+        column = paste0("col:", hit$.col),
+        grouped = paste0("ab:", txt(d[[1]][hit$.row]), "||", txt(d[[2]][hit$.row])),
+        xy = if (isTRUE(tb$replicates)) "all" else paste0("ser:", hit$.col),
+        "all")
+      rv$sel_point <- list(row = hit$.row, col = hit$.col)
+      rv$sel <- key
+      shiny::updateSelectInput(session, "sel_choice", selected = key)
+      select_cell(hit$.row, hit$.col, key)
+      pw_log("INFO", "graph_click_point", kind = sub(":.*", "", key))
+      return()
+    }
+    rv$sel_point <- NULL
     key <- switch(tb$type,
       column = { lv <- ord_levels(levels(column_long(tb)$group), current_order()); i <- round(ck$x)
         if (i >= 1 && i <= length(lv)) paste0("col:", lv[i]) },
@@ -575,6 +651,15 @@ app_server <- function(input, output, session) {
     }
   })
 
+  # selecting a cell in the data panel rings the matching point in the interactive view
+  shiny::observeEvent(input$sel_grid_select, {
+    s <- input$sel_grid_select$select; shiny::req(rv$tbl, !is.null(s$r), !is.null(s$c))
+    sc <- sel_rows_cols(input$sel_choice %||% "all", rv$tbl)
+    r <- sc$rows[as.integer(s$r)]; cn <- sc$cols[as.integer(s$c)]
+    new <- if (length(r) && !is.na(r) && length(cn) && !cn %in% sc$ro) list(row = r, col = cn) else NULL
+    if (!identical(new, rv$sel_point)) rv$sel_point <- new
+  })
+
   # data panel edits -> table (+ re-run the last analysis)
   shiny::observeEvent(input$sel_grid, {
     shiny::req(rv$tbl)
@@ -584,12 +669,11 @@ app_server <- function(input, output, session) {
     if (nrow(d) != nrow(cur) || same_data(as.data.frame(d, check.names = FALSE), cur)) return()
     nd <- rv$tbl$data
     for (cn in setdiff(sc$cols, sc$ro)) nd[sc$rows, cn] <- d[[cn]]
+    remember("edit in the graph data panel")
     rv$tbl$data <- nd
     main_grid_extra(main_grid_extra() + 1)
     pw_log("INFO", "graph_panel_edit", shape = pw_table_shape(rv$tbl))
-    lr <- rv$last_run
-    rv$result <- if (!is.null(lr) && length(validate_table(rv$tbl)) == 0)
-      tryCatch(run_analysis(rv$tbl, lr$test, lr$opts), error = function(e) { pw_log_error(e, "rerun_after_edit"); NULL }) else NULL
+    rerun_last()
   })
 
   # Preview = an image drawn at the exact export size (in inches x 96 px). Using renderImage

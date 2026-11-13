@@ -69,6 +69,7 @@ ui_data <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 300, title = "Data table",
         shiny::uiOutput("data_type_badge"),
+        shiny::uiOutput("undo_ui_data"),
         shiny::uiOutput("paired_ui"),
         shiny::hr(),
         shiny::strong("Column names"),
@@ -252,6 +253,7 @@ ui_graph <- function() {
           shiny::div(class = "pw-plot-wrap", shiny::imageOutput("plot", height = "auto", inline = TRUE))),
         bslib::card(class = "pw-data-panel",
           bslib::card_header(shiny::icon("table"), " Data"),
+          shiny::uiOutput("undo_ui_graph"),
           shiny::uiOutput("sel_choice_ui"),
           rhandsontable::rHandsontableOutput("sel_grid"),
           shiny::uiOutput("sel_note")))

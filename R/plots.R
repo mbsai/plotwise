@@ -380,3 +380,49 @@ save_plot <- function(p, file, format = c("png", "tiff", "pdf", "svg"), width = 
     svg = ggplot2::ggsave(file, p, width = width, height = height, device = svglite::svglite))
   invisible(file)
 }
+
+# Point picking (interactive view) ------------------------------------------------------
+#' Where each raw data point was drawn (after jitter/dodge), with the table cell it came
+#' from. Returns data.frame(.row, .col, x, y) or NULL when the graph has no raw points
+#' (e.g. mean & error only, survival curves, PCA, dose-response means).
+point_map <- function(tbl, spec, p) {
+  spec <- utils::modifyList(default_spec(tbl$type), spec)
+  gt <- spec$graph_type
+  tb <- apply_order(tbl, spec$group_order)
+  long <- switch(tbl$type,
+    column = if (gt %in% c("dot", "bar", "box", "violin", "before_after")) {
+      if (gt == "before_after") tb$paired <- TRUE
+      column_long(tb) },
+    grouped = if (gt != "interaction") grouped_long(tb),
+    xy = if (gt == "scatter") xy_long(tb),
+    NULL)
+  if (is.null(long) || !nrow(long) || !inherits(p, "ggplot")) return(NULL)
+  b <- ggplot2::ggplot_build(p)
+  for (i in seq_along(p$layers)) {
+    if (!inherits(p$layers[[i]]$geom, "GeomPoint")) next
+    d <- b$data[[i]]
+    if (nrow(d) == nrow(long)) {
+      if (isTRUE(spec$y_log)) d$y <- 10^d$y
+      return(data.frame(.row = long$.row, .col = long$.col, x = d$x, y = d$y, check.names = FALSE))
+    }
+  }
+  NULL
+}
+
+#' Nearest drawn point to a click, if it is close enough (distance as a fraction of the
+#' plotting area). Returns the matching row of point_map() or NULL.
+nearest_point <- function(pm, x, y, xrange, yrange, tol = 0.03) {
+  if (is.null(pm) || !nrow(pm) || is.null(x) || is.null(y)) return(NULL)
+  d <- sqrt(((pm$x - x) / diff(xrange))^2 + ((pm$y - y) / diff(yrange))^2)
+  k <- which.min(d)
+  if (length(k) && is.finite(d[k]) && d[k] <= tol) pm[k, ] else NULL
+}
+
+#' Ring drawn around the selected point in the interactive view (not in exports)
+highlight_point <- function(p, pm, sel, spec) {
+  if (is.null(sel) || is.null(pm)) return(p)
+  hit <- pm[pm$.row == sel$row & pm$.col == sel$col, , drop = FALSE]
+  if (!nrow(hit)) return(p)
+  p + ggplot2::annotate("point", x = hit$x[1], y = hit$y[1], shape = 21, colour = "#E8590C", fill = NA,
+                        size = max(4, (spec$point_size %||% 2.5) * 2.6), stroke = 1.8)
+}

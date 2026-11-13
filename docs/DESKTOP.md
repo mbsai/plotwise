@@ -20,7 +20,7 @@ window.
 
 The R side is already written and tested:
 
-- `desktop/r/setup.R` checks for R ≥ 4.2. It looks for each required package, in a
+- `desktop/r/setup.R` checks for R ≥ 4.5. It looks for each required package, in a
   sufficient version, in both the user's normal library and a private Plotwise library.
   Only the missing packages are installed, into the private library, so the user's own R
   projects are never changed. It downloads binary packages: CRAN binaries on Windows and
@@ -33,6 +33,34 @@ The private library is kept per R minor version
 (`<app data>/Plotwise/R-library/4.5`), because packages built for one R version are not
 safe to use with another.
 
+## Which R versions
+
+Plotwise supports the **current and the previous R release**: R 4.6 and 4.5 as of November 2026.
+These are the versions for which CRAN builds ready-made Windows and macOS packages. The
+`r-compat` workflow tests them on every change and once a week:
+
+| R | Result (Nov 2026) |
+|---|---|
+| 4.6 (release) | passes on Windows, macOS and Linux |
+| 4.5 (previous release) | passes on Windows, macOS and Linux |
+| 4.4, 4.3, 4.2 | fail: `car` and `rstatix` need `lme4` and `pbkrtest`, which need the current `Matrix`, which needs R ≥ 4.4 (4.4 fails further down the same chain) |
+| 4.7 (development) | packages not yet built for it |
+
+**When an older R is found**, Plotwise does not use it. It says "R 4.x is installed, but
+Plotwise needs R 4.5 or newer" and, on Windows and macOS, offers to download the current
+installer from CRAN.
+- On Windows, the new version is installed next to the old one, and Plotwise uses the newest.
+- On macOS, the CRAN installer replaces the active R version.
+- Other R projects keep their own packages.
+
+**When R is upgraded later** (for example 4.5 → 4.6), Plotwise notices the new version and
+installs packages once more into a new private folder (`R-library/4.6`), because packages
+built for one R version must not be used with another. Plotwise asks before doing so.
+
+**When R 4.7 is released** (expected in spring 2027), nothing needs to change in Plotwise as
+long as the weekly check passes. If a future package needs a newer R, raise `MIN_R` in
+`desktop/r/setup.R` and `desktop/src-tauri/src/main.rs` together.
+
 ## Finding R
 
 | OS | Where to look |
@@ -42,7 +70,7 @@ safe to use with another.
 | macOS | `/Library/Frameworks/R.framework/Resources/bin/Rscript` (CRAN installer); `/opt/homebrew/bin/Rscript` and `/usr/local/bin/Rscript` (Homebrew) |
 | Linux | `/usr/bin/Rscript`, `/usr/local/bin/Rscript`, `/opt/R/*/bin/Rscript` (Posit builds) |
 
-If several versions are found, use the newest one that is ≥ 4.2. Let advanced users
+If several versions are found, use the newest one that is ≥ 4.5. Let advanced users
 choose a different one in Settings.
 
 ## Installing R when it is missing
@@ -104,7 +132,7 @@ problem reports are addressed to you.
 What the shell does now (`desktop/src-tauri/src/main.rs`):
 
 - It finds R (CRAN framework, Homebrew, PATH; on Windows Program Files and per-user folders;
-  on Linux /usr/bin and /opt/R) and uses the newest version that is at least 4.2.
+  on Linux /usr/bin and /opt/R) and uses the newest version that is at least 4.5.
 - If R is missing it offers to download the official installer from CRAN (macOS `.pkg` for
   the right chip, Windows `.exe`) and open it. On Linux it shows install instructions.
 - It checks the packages, asks before installing any (with a progress bar), and installs them
@@ -158,7 +186,7 @@ Platform notes:
     missing; it is built into Windows 11.
 - **Linux:**
   - R must be installed by the user. The app explains how, and points to CRAN's repository,
-    because Ubuntu 22.04's own R is version 4.1, older than the 4.2 Plotwise needs.
+    because the R in Ubuntu's standard repositories is older than the 4.5 Plotwise needs.
   - Packages come as binaries from Posit Package Manager. Most desktop systems already have
     the libraries these need, such as fontconfig and freetype.
 - The Windows-only Rust code is type-checked on macOS with

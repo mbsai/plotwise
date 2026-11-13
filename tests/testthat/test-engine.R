@@ -244,3 +244,18 @@ test_that("export resolution from 150 to 1200 dpi gives the expected pixel size"
   f <- tempfile(fileext = ".tiff"); save_plot(p, f, "tiff", 5, 4, 1200)
   expect_gt(file.size(f), 0)
 })
+
+test_that("every drawn point maps back to the table cell it came from", {
+  for (case in list(c("column", "dot"), c("column", "box"), c("grouped", "grouped_dot"), c("xy", "scatter"))) {
+    tb <- sample_table(case[1]); sp <- default_spec(case[1]); sp$graph_type <- case[2]
+    pm <- point_map(tb, sp, build_plot(tb, sp))
+    expect_false(is.null(pm))
+    cell <- mapply(function(r, cl) suppressWarnings(as.numeric(tb$data[r, cl])), pm$.row, pm$.col)
+    expect_equal(cell, pm$y)
+  }
+  sp <- default_spec("column"); sp$graph_type <- "mean_err"
+  expect_null(point_map(sample_table("column"), sp, build_plot(sample_table("column"), sp)))
+  pm <- data.frame(.row = 1:2, .col = c("A", "B"), x = c(1, 2), y = c(10, 20))
+  expect_equal(nearest_point(pm, 2.01, 19.8, c(0.4, 2.6), c(0, 30))$.col, "B")
+  expect_null(nearest_point(pm, 1.5, 15, c(0.4, 2.6), c(0, 30)))   # between points: no pick
+})

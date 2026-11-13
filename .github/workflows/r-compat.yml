@@ -20,14 +20,17 @@ jobs:
   r-version:
     name: R ${{ matrix.r }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.experimental == true }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04]
-        r: ["4.2", "4.3", "4.4", "oldrel", "release", "devel"]
+        # supported: the current and previous R release, on all three systems
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+        r: ["oldrel", "release"]
         include:
-          - { os: windows-latest, r: "oldrel" }
-          - { os: macos-latest, r: "oldrel" }
+          # early warning only: R-devel and the first unsupported version may fail
+          - { os: ubuntu-22.04, r: "devel", experimental: true }
+          - { os: ubuntu-22.04, r: "4.4", experimental: true }
     env:
       PW_LIB: ${{ github.workspace }}/pw-library
     steps:

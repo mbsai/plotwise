@@ -139,11 +139,14 @@ column_long <- function(tbl) {
   num <- vapply(d, function(v) suppressWarnings(as.numeric(v)), numeric(nrow(d)))
   if (is.null(dim(num))) num <- matrix(num, nrow = nrow(d))
   colnames(num) <- names(d)
-  if (isTRUE(tbl$paired)) num <- num[stats::complete.cases(num), , drop = FALSE]
+  orig <- seq_len(nrow(num))                       # row of the user's table
+  if (isTRUE(tbl$paired)) { keep <- stats::complete.cases(num); num <- num[keep, , drop = FALSE]; orig <- orig[keep] }
   long <- data.frame(
     subject = rep(seq_len(nrow(num)), times = ncol(num)),
     group = factor(rep(colnames(num), each = nrow(num)), levels = colnames(num)),
-    value = as.vector(num)
+    value = as.vector(num),
+    .row = rep(orig, times = ncol(num)),            # .row/.col: which table cell each value came from
+    .col = rep(colnames(num), each = nrow(num)), check.names = FALSE
   )
   long <- long[!is.na(long$value), , drop = FALSE]
   # drop groups that are completely empty
@@ -157,7 +160,8 @@ xy_long <- function(tbl) {
   x <- suppressWarnings(as.numeric(d[[1]]))
   ys <- d[-1]
   out <- do.call(rbind, lapply(names(ys), function(nm) {
-    data.frame(x = x, series = nm, y = suppressWarnings(as.numeric(ys[[nm]])))
+    data.frame(x = x, series = nm, y = suppressWarnings(as.numeric(ys[[nm]])),
+               .row = seq_along(x), .col = nm, check.names = FALSE)
   }))
   out <- out[!is.na(out$x) & !is.na(out$y), , drop = FALSE]
   lv <- names(ys)
@@ -212,7 +216,8 @@ grouped_long <- function(tbl) {
   v <- suppressWarnings(as.numeric(d[[3]]))
   keep <- !is.na(a) & a != "" & !is.na(b) & b != "" & !is.na(v)
   out <- data.frame(A = factor(a[keep], levels = ord_levels(unique(a[keep]), tbl$level_order)),
-                    B = factor(b[keep], levels = unique(b[keep])), value = v[keep])
+                    B = factor(b[keep], levels = unique(b[keep])), value = v[keep],
+                    .row = which(keep), .col = names(d)[3], check.names = FALSE)
   attr(out, "names_ab") <- names(d)[1:3]
   out
 }
