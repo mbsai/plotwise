@@ -60,7 +60,7 @@ Rscript -e "testthat::test_dir('tests/testthat')"
   Significance brackets come from the analysis automatically. You can adjust colours
   (including a colour-blind-safe palette), points, lines, axes, fonts, legend and size.
   The preview is drawn at the export size. Export to PNG, TIFF, PDF or SVG at
-  150, 300 or 600 dpi.
+  any resolution from 150 to 1200 dpi (slider; the pixel size is shown).
 - **Sample size & power**: follows Wan Nor Arifin's Sample Size Calculator
   (https://wnarifin.github.io/ssc_web.html) with the same formulas and rounding: single and two
   means (independent, paired, repeated measures), single, two and paired proportions (McNemar),

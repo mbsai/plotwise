@@ -232,3 +232,15 @@ test_that("decision map is complete and consistent with the test registry", {
 test_that("every sample-size design has examples", {
   expect_true(all(vapply(SS_DESIGNS, function(d) length(d$examples) >= 3, TRUE)))
 })
+
+test_that("export resolution from 150 to 1200 dpi gives the expected pixel size", {
+  p <- build_plot(sample_table("column"), default_spec("column"))
+  png_dims <- function(f) { con <- file(f, "rb"); on.exit(close(con)); h <- readBin(con, "raw", 24)
+    c(sum(as.integer(h[17:20]) * 256^(3:0)), sum(as.integer(h[21:24]) * 256^(3:0))) }
+  for (dpi in c(150, 600, 1200)) {
+    f <- tempfile(fileext = ".png"); save_plot(p, f, "png", 5, 4, dpi)
+    expect_equal(png_dims(f), c(5, 4) * dpi)
+  }
+  f <- tempfile(fileext = ".tiff"); save_plot(p, f, "tiff", 5, 4, 1200)
+  expect_gt(file.size(f), 0)
+})

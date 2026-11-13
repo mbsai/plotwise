@@ -226,7 +226,8 @@ graph_controls <- function() {
     bslib::accordion_panel("Size & export", icon = shiny::icon("download"),
       shiny::fluidRow(shiny::column(6, shiny::numericInput("g_width", "Width (in)", 5, 1, 20, 0.5)),
                       shiny::column(6, shiny::numericInput("g_height", "Height (in)", 4, 1, 20, 0.5))),
-      shiny::selectInput("g_dpi", "Resolution", c("300 dpi (most journals)" = 300, "600 dpi (line art)" = 600, "150 dpi (slides)" = 150)),
+      shiny::sliderInput("g_dpi", "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE),
+      shiny::uiOutput("dpi_note"),
       shiny::selectInput("g_format", "File type", c("PNG" = "png", "TIFF (journals)" = "tiff", "PDF (vector)" = "pdf", "SVG (vector, editable)" = "svg")),
       shiny::downloadButton("dl_plot", "Export graph", class = "btn-primary w-100")
     )

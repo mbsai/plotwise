@@ -460,7 +460,8 @@ app_server <- function(input, output, session) {
       ellipses = input$g_ellipses, point_labels = input$g_point_labels,
       km_ci = input$g_km_ci, km_censor = input$g_km_censor, km_risk = input$g_km_risk, km_median = input$g_km_median,
       km_percent = input$g_km_percent, dose_ec50 = input$g_dose_ec50,
-      width = max(1, input$g_width %||% 5), height = max(1, input$g_height %||% 4), dpi = as.numeric(input$g_dpi))
+      width = max(1, input$g_width %||% 5), height = max(1, input$g_height %||% 4),
+      dpi = min(1200, max(150, as.numeric(input$g_dpi %||% 300))))
     s <- Filter(Negate(is.null), s)
     s$group_order <- tryCatch(current_order(), error = function(e) NULL)
     s$x_title <- blank(input$g_x_title); s$y_title <- blank(input$g_y_title)
@@ -602,6 +603,18 @@ app_server <- function(input, output, session) {
          style = sprintf("width:%dpx;height:%dpx;max-width:none;", round(96 * s$width), round(96 * s$height)))
   }, deleteFile = TRUE)
 
+  # what the chosen resolution means in practice
+  output$dpi_note <- shiny::renderUI({
+    s <- spec(); fmt <- input$g_format %||% "png"
+    px <- c(round(s$width * s$dpi), round(s$height * s$dpi))
+    use <- if (s$dpi < 300) "screens and slides" else if (s$dpi < 600) "most journals (photos, colour figures)"
+           else if (s$dpi < 1000) "line art and fine detail" else "line art at the highest journal requirement (1000\u20131200 dpi)"
+    shiny::div(class = "small text-muted mb-2",
+      sprintf("%s \u00D7 %s pixels \u2014 suits %s.", format(px[1], big.mark = ","), format(px[2], big.mark = ","), use),
+      if (fmt %in% c("pdf", "svg")) shiny::div("PDF and SVG are vector formats: they stay sharp at any size, so dpi does not affect them."),
+      if (s$dpi >= 900 && fmt %in% c("png", "tiff")) shiny::div("Large file: exporting may take a few seconds."))
+  })
+
   output$plot_size_label <- shiny::renderUI({
     s <- spec()
     shiny::span(class = "small text-muted", sprintf("%s \u00D7 %s in \u00B7 %s dpi \u00B7 %s \u2014 preview shown at actual size",
@@ -639,6 +652,7 @@ app_server <- function(input, output, session) {
     for (k in c("title", "x_title", "y_title")) shiny::updateTextInput(session, paste0("g_", k), value = "")
     shiny::updateNumericInput(session, "g_y_min", value = NA); shiny::updateNumericInput(session, "g_y_max", value = NA)
     shiny::updateNumericInput(session, "g_width", value = 5); shiny::updateNumericInput(session, "g_height", value = 4)
+    shiny::updateSliderInput(session, "g_dpi", value = 300)
   })
   shiny::observeEvent(rv$tbl$type, {
     shiny::updateSelectInput(session, "g_legend_pos", selected = default_spec(rv$tbl$type)$legend_pos)
