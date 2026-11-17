@@ -16,6 +16,15 @@ wide_by <- function(value, group, levels = unique(as.character(group))) {
 }
 
 EXAMPLES <- list(
+  # ---- Nested -------------------------------------------------------------------------
+  oxide = list(type = "nested", label = "Oxide layer thickness: 9 readings per production lot, two sources", field = "Chemistry / materials",
+    what = "Oxide thickness on silicon wafers: 4 lots from each of two sources, 3 wafers per lot and 3 sites per wafer (9 readings per lot). The lot is the experimental unit; readings within a lot are sub-samples.",
+    source = "Littell RC, Milliken GA, Stroup WW, Wolfinger RD (1996) SAS System for Mixed Models. SAS Institute, p. 155; Pinheiro JC, Bates DM (2000) Mixed-Effects Models in S and S-PLUS. Springer, Appendix A.20. R dataset: nlme::Oxide.",
+    build = function() { d <- nlme::Oxide
+      tb <- list(type = "nested", paired = FALSE,
+                 data = stats::setNames(data.frame(paste("Source", d$Source), paste("Lot", d$Lot), d$Thickness), c("Source", "Lot", "Thickness (\u00C5)")))
+      tb$design <- list(value = "subsample", unit_name = "lot", sub_name = "reading", declared = TRUE); tb },
+    goal = "compare", for_tests = c("mixed_model")),
   # ---- Column -------------------------------------------------------------------------
   plantgrowth = list(type = "column", label = "Plant growth: control vs two treatments", field = "Biology",
     what = "Dried weight (g) of plants grown under a control and two different treatment conditions; 10 plants per group.",
@@ -123,6 +132,11 @@ EXAMPLES <- list(
       ex_tbl("multivariable", data.frame(Species = paste("I.", as.character(d$Species)), `Sepal length` = d$Sepal.Length,
         `Sepal width` = d$Sepal.Width, `Petal length` = d$Petal.Length, `Petal width` = d$Petal.Width, check.names = FALSE)) },
     goal = "pca", for_tests = c("pca")),
+  metabolites = list(type = "multivariable", label = "Metabolite panel: 40 metabolites, control vs treated (simulated)", field = "Biochemistry",
+    what = "Concentrations (\u00B5M) of 40 metabolites in 8 control and 8 treated samples; 8 metabolites truly change (4 up, 4 down). Simulated teaching data for volcano plots and heatmaps.",
+    source = "Simulated by Plotwise with log-normal noise. Not real measurements: use it to learn the workflow.",
+    build = function() ex_tbl("multivariable", omics_example()),
+    goal = "volcano", graph = "volcano", for_tests = c("volcano")),
   crabs = list(type = "multivariable", label = "Rock crabs: body measurements of two species and both sexes", field = "Biology",
     what = "Five body measurements (mm) of 200 Leptograpsus crabs: blue and orange forms, males and females (50 each).",
     source = "Campbell NA, Mahon RJ (1974) A multivariate study of variation in two species of rock crab of genus Leptograpsus. Aust J Zool 22:417-425. R dataset: MASS::crabs.",
@@ -137,11 +151,20 @@ examples_for_type <- function(type) names(EXAMPLES)[vapply(EXAMPLES, function(e)
 
 #' Build an example table, remembering where it came from
 example_table <- function(id) {
-  e <- EXAMPLES[[id]]; tb <- e$build(); tb$example <- id; tb
+  e <- EXAMPLES[[id]]; tb <- e$build(); tb$example <- id
+  if (is.null(tb$design) && !is.null(EXAMPLE_UNITS[[id]]))
+    tb$design <- list(value = "unit", unit_name = EXAMPLE_UNITS[[id]], sub_name = "measurement", declared = TRUE)
+  tb
 }
+
+#' What one value is in each example (from the dataset's documentation): every value comes
+#' from a different, independently treated unit, so the design is declared for the user.
+EXAMPLE_UNITS <- list(plantgrowth = "plant", sleep = "patient", insectsprays = "plot", chickwts = "chick", chick_growth = "chick",
+                      pima = "woman", trees = "tree", puromycin = "reaction", toothgrowth = "guinea pig", warpbreaks = "loom",
+                      birthwt = "mother", lung = "patient", aml = "patient", iris = "flower", crabs = "crab", metabolites = "sample")
 
 #' Best example for an analysis (decision map); falls back to the first of the table type
 example_for_test <- function(test, type) {
-  hit <- names(EXAMPLES)[vapply(EXAMPLES, function(e) test %in% e$for_tests, TRUE)]
+  hit <- names(EXAMPLES)[vapply(EXAMPLES, function(e) test %in% e$for_tests && e$type == type, TRUE)]
   if (length(hit)) hit[1] else examples_for_type(type)[1]
 }

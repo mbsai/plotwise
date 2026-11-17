@@ -29,7 +29,9 @@ TESTS <- list(
   km_logrank      = list(label = "Kaplan-Meier + log-rank (Mantel-Cox) test", family = "survival", kind = "survival"),
   km_gehan        = list(label = "Kaplan-Meier + Gehan-Breslow-Wilcoxon test", family = "survival", kind = "survival"),
   reverse_km      = list(label = "Median follow-up (reverse Kaplan-Meier)", family = "survival", kind = "survival"),
-  pca             = list(label = "Principal component analysis (PCA)", family = "multivariable", kind = "multivariate")
+  pca             = list(label = "Principal component analysis (PCA)", family = "multivariable", kind = "multivariate"),
+  mixed_model     = list(label = "Linear mixed model (random intercept per unit)", family = "nested", kind = "parametric"),
+  volcano         = list(label = "Volcano analysis: every variable compared between two groups, with false discovery rate", family = "multivariable", kind = "multiple")
 )
 
 #' Goals offered for each table type, in plain words.
@@ -46,10 +48,18 @@ GOALS <- list(
   survival = c("Compare survival between groups (Kaplan-Meier)" = "km",
                "How long were subjects or samples followed? (reverse Kaplan-Meier)" = "followup"),
   contingency = c("Is the outcome associated with the group?" = "association"),
-  multivariable = c("Find patterns / reduce many variables (PCA)" = "pca")
+  nested = c("Compare groups (one value per experimental unit)" = "compare",
+             "Just describe my data" = "describe"),
+  multivariable = c("Find patterns / reduce many variables (PCA)" = "pca",
+                    "Which variables differ between two groups? (volcano plot)" = "volcano")
 )
 
 tests_for_type <- function(type) {
+  if (type == "nested") {   # unit-level versions of the group comparisons, plus the mixed model
+    ids <- c("describe", "welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "anova", "welch_anova", "kruskal",
+             "rm_anova", "friedman", "mixed_model")
+    return(stats::setNames(ids, vapply(TESTS[ids], `[[`, "", "label")))
+  }
   ids <- names(TESTS)[vapply(TESTS, function(t) t$family == type, logical(1))]
   stats::setNames(ids, vapply(TESTS[ids], `[[`, "", "label"))
 }
@@ -126,7 +136,51 @@ column_checks <- function(tbl) {
 # Main entry point -------------------------------------------------------------------
 
 #' @return list(test, reasons, checks, alternatives)
+#' Recommend a test. Every recommendation for data with a grouping or pairing structure starts
+#' with the independence check (what one value is), then the type-specific checks.
 advise <- function(tbl, goal) {
+  if (tbl$type == "nested") return(advise_nested(tbl, goal))
+  a <- advise_core(tbl, goal)
+  if (tbl$type %in% INDEPENDENCE_TYPES) a$checks <- rbind(independence_check(tbl), a$checks)
+  a
+}
+
+INDEPENDENCE_TYPES <- c("column", "grouped", "xy", "multivariable")
+INDEPENDENCE_LARGE_N <- 20L   # Plotwise convention: many values per group hint at sub-samples
+
+#' Traffic light: are the values independent experimental units? (Lazic et al. 2018)
+independence_check <- function(tbl) {
+  d <- table_design(tbl)
+  lab <- "Independence (experimental unit)"
+  if (tbl$type == "nested") {
+    counts <- nested_counts(tbl)
+    ok <- min(counts$Units) >= NESTED_MIN_UNITS
+    return(check_row(lab, sprintf("%s: %s", paste(counts$Group, collapse = " / "),
+                       paste(mapply(function(u, s) n_units_phrase(u, s, d), counts$Units, counts$`Sub-samples`), collapse = " / ")),
+                     if (ok) "ok" else "bad",
+                     if (ok) sprintf("Tests use one value per %s, so n is the number of %s, not of %s.", d$unit_name, plural_word(2, d$unit_name), plural_word(2, d$sub_name))
+                     else sprintf("Fewer than %d %s in a group: results are descriptive only.", NESTED_MIN_UNITS, plural_word(NESTED_MIN_UNITS, d$unit_name))))
+  }
+  if (isTRUE(d$from_nested))
+    return(check_row(lab, sprintf("one value per %s", d$unit_name), "ok",
+                     sprintf("Each value is the mean of one %s's %s.", d$unit_name, plural_word(2, d$sub_name))))
+  if (isTRUE(d$declared) && d$value == "unit")
+    return(check_row(lab, sprintf("each value = one %s", d$unit_name), "ok",
+                     sprintf("You said each value comes from a different, independently treated %s.", d$unit_name)))
+  if (isTRUE(d$declared) && d$value == "subsample")
+    return(check_row(lab, "sub-samples declared", "bad",
+                     "Several values come from the same unit. Use a Nested table (Group, Unit, Value) so Plotwise can analyse one value per unit."))
+  n <- tryCatch(switch(tbl$type, column = max(table(column_long(tbl)$group)), grouped = max(table(interaction(grouped_long(tbl)$A, grouped_long(tbl)$B))),
+                       xy = nrow(xy_long(tbl)), multivariable = { s <- multivariable_split(tbl); if (is.null(s$group)) nrow(s$numeric) else max(table(s$group)) }),
+                error = function(e) NA)
+  big <- is.finite(n) && n >= INDEPENDENCE_LARGE_N && tbl$type %in% c("column", "grouped")
+  check_row(lab, "not stated", "warn",
+            paste(if (big) sprintf("Up to %d values per group. If these are cells, wells, fields of view or repeated readings from a few animals or cultures, they are not independent and n is overstated (pseudoreplication). ", n)
+                  else "",
+                  "Tests assume each value comes from a different, independently treated unit (animal, culture, patient, batch). If several values come from the same unit, use a Nested table."))
+}
+
+advise_core <- function(tbl, goal) {
   reasons <- character()
   checks <- NULL
   alt <- character()
@@ -318,6 +372,26 @@ advise <- function(tbl, goal) {
     return(list(test = t, reasons = reasons, checks = checks, alternatives = setdiff(c("chisq", "fisher"), t)))
   }
 
+  if (tbl$type == "multivariable" && goal == "volcano") {
+    s <- multivariable_split(tbl)
+    if (is.null(s$group)) stop("A volcano plot compares two groups: add a text column with the group of each sample (e.g. Control / Treated).")
+    ng <- table(s$group); pos <- all(as.matrix(s$numeric) > 0)
+    checks <- rbind(
+      check_row("Groups", paste(sprintf("%s: n=%d", names(ng), ng), collapse = ", "),
+                if (length(ng) == 2 && min(ng) >= 3) "ok" else if (length(ng) > 2) "warn" else "bad",
+                if (length(ng) > 2) "More than two groups: choose the two to compare below (the first is the reference)."
+                else if (min(ng) < 3) "Fewer than 3 samples in a group: per-variable tests are unreliable." else "Two groups to compare."),
+      check_row("Multiple testing", sprintf("%d variables", ncol(s$numeric)), "ok",
+                "Testing many variables produces false positives by chance; p values are adjusted (Benjamini-Hochberg false discovery rate)."),
+      check_row("Scale", if (pos) "all values positive" else "zero or negative values", "ok",
+                if (pos) "Fold changes are computed on log2 values (ratios), which suits concentrations, intensities and expression."
+                else "Differences are used instead of fold changes."))
+    return(list(test = "volcano", checks = checks, alternatives = character(),
+                reasons = c("Each variable is compared between the two groups (Welch's t test on log2 values by default).",
+                            "Because many variables are tested, p values are adjusted to control the false discovery rate (Benjamini & Hochberg 1995).",
+                            "The volcano plot shows the size of each change (fold change) against its evidence (\u2212log10 p).",
+                            "Each row must be an independent sample: technical repeats of one sample should be averaged first.")))
+  }
   if (tbl$type == "multivariable") {
     s <- multivariable_split(tbl)
     p <- ncol(s$numeric); n <- nrow(s$numeric)
@@ -333,4 +407,24 @@ advise <- function(tbl, goal) {
                             "The scores plot shows whether samples (and groups) cluster; the loadings show which variables drive each component.")))
   }
   stop("Unknown table type")
+}
+
+#' Nested (sub-sampled) data: advise on the unit means, and say so.
+advise_nested <- function(tbl, goal) {
+  design <- table_design(tbl)
+  ct <- units_to_column(tbl)
+  unit_row <- independence_check(tbl)
+  if (goal == "describe") return(list(test = "describe", checks = unit_row, alternatives = character(),
+    reasons = sprintf("Each group is summarised by the means of its %s.", plural_word(2, design$unit_name))))
+  a <- suppressWarnings(advise_core(ct, "compare"))     # tiny groups make the variance check warn; the unit row covers that
+  a$checks <- rbind(unit_row, a$checks)
+  a$alternatives <- unique(c(setdiff(a$alternatives, "boot_diff"), "mixed_model"))
+  a$reasons <- c(sprintf("Several %s were measured in each %s. They are not independent, so Plotwise first averages them: one value per %s (Lazic 2010).",
+                         plural_word(2, design$sub_name), design$unit_name, design$unit_name),
+                 if (ct$structure != "independent") sprintf("The same %s appear in more than one group, so the comparison is paired / repeated measures by %s.", plural_word(2, design$unit_name), design$unit_name),
+                 a$reasons,
+                 sprintf("Alternative: a linear mixed model uses every %s with a random intercept per %s; it gives similar answers and copes better with very unequal numbers of %s per %s.",
+                         design$sub_name, design$unit_name, plural_word(2, design$sub_name), design$unit_name))
+  if (a$test == "boot_diff") a$test <- "welch_t"
+  a
 }

@@ -126,6 +126,22 @@ REFS <- list(
   abadie2022     = "Abadie A, Spiess J. Robust post-matching inference. J Am Stat Assoc. 2022;117:983-995.",
   ho2011         = "Ho DE, Imai K, King G, Stuart EA. MatchIt: nonparametric preprocessing for parametric causal inference. J Stat Softw. 2011;42(8):1-28.",
   strobe2007     = "von Elm E, Altman DG, Egger M, Pocock SJ, G\u00F8tzsche PC, Vandenbroucke JP. The Strengthening the Reporting of Observational Studies in Epidemiology (STROBE) statement: guidelines for reporting observational studies. Lancet. 2007;370:1453-1457.",
+  # Experimental units, pseudoreplication and nested data
+  hurlbert1984   = "Hurlbert SH. Pseudoreplication and the design of ecological field experiments. Ecol Monogr. 1984;54(2):187-211.",
+  lazic2010      = "Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neurosci. 2010;11:5.",
+  festing2002    = "Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.",
+  lazic2018      = "Lazic SE, Clarke-Williams CJ, Munaf\u00F2 MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.",
+  aarts2014      = "Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S. A solution to dependency: using multilevel analysis to accommodate nested data. Nat Neurosci. 2014;17:491-496.",
+  pinheiro_bates = "Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.",
+  nlme_pkg       = "Pinheiro J, Bates D, R Core Team. nlme: Linear and Nonlinear Mixed Effects Models. R package. https://CRAN.R-project.org/package=nlme",
+  lang_altman2015 = "Lang TA, Altman DG. Basic statistical reporting for articles published in biomedical journals: the \"Statistical Analyses and Methods in the Published Literature\" or the SAMPL Guidelines. Int J Nurs Stud. 2015;52(1):5-9.",
+  benjamini1995  = "Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.",
+  cui2003        = "Cui X, Churchill GA. Statistical tests for differential expression in cDNA microarray experiments. Genome Biol. 2003;4(4):210.",
+  eisen1998      = "Eisen MB, Spellman PT, Brown PO, Botstein D. Cluster analysis and display of genome-wide expression patterns. Proc Natl Acad Sci U S A. 1998;95(25):14863-14868.",
+  # Graphs
+  lord2020       = "Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.",
+  goedhart2021   = "Goedhart J. SuperPlotsOfData: a web app for the transparent display and quantitative comparison of continuous data from different conditions. Mol Biol Cell. 2021;32(6):470-474.",
+  cleveland1985  = "Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.",
   r_core         = "R Core Team. R: A Language and Environment for Statistical Computing. Vienna: R Foundation for Statistical Computing. https://www.R-project.org/"
 )
 
@@ -157,6 +173,8 @@ TEST_REFS <- list(
   dose_response = c("motulsky_fit"),
   roc = c("hanley", "delong", "youden", "hosmer", "proc"),
   pca = c("jolliffe", "kaiser"),
+  volcano = c("benjamini1995", "cui2003", "welch", "mann_whitney"),
+  mixed_model = c("aarts2014", "pinheiro_bates", "nlme_pkg", "lazic2010", "hurlbert1984"),
   boot_diff = c("efron1979", "efron1987", "efron_tib", "davison", "hesterberg", "phipson", "ho2019", "boot_pkg"),
   boot_cor = c("efron1979", "efron1987", "efron_tib", "davison", "phipson", "boot_pkg")
 )
@@ -191,7 +209,13 @@ GLOSSARY_REFS <- list(
   "PCA" = c("jolliffe"),
   "Bootstrap" = c("efron_tib", "hesterberg"),
   "Permutation test" = c("phipson", "davison"),
-  "Estimation plot" = c("ho2019")
+  "Estimation plot" = c("ho2019"),
+  "Experimental unit" = c("festing2002", "lazic2018"),
+  "Pseudoreplication" = c("hurlbert1984", "lazic2010", "lazic2018"),
+  "SuperPlot" = c("lord2020", "goedhart2021"),
+  "Axis break" = c("cleveland1985"),
+  "False discovery rate" = c("benjamini1995"),
+  "Heatmap" = c("eisen1998")
 )
 
 #' Thresholds and rules of thumb used by the app, with where each one comes from.
@@ -224,6 +248,7 @@ RULES_OF_THUMB <- data.frame(
     "qPCR: a sample counts as positive only if its Cq is \u2265 5 cycles earlier than the negative control",
     "qPCR reference genes: geNorm M < 0.5 and CV < 0.25 (similar samples), M < 1 and CV < 0.5 (heterogeneous samples)",
     "qPCR: flag technical replicates more than 0.5 cycles apart (SD of Cq)",
+    "Nested data: analyse one value per experimental unit (unit means) by default; fewer than 3 units in a group gives descriptive output only",
     "Propensity score matching: caliper 0.2 SD of the logit of the propensity score",
     "Propensity score matching: covariate balance when |SMD| < 0.1; variance ratio 0.5\u20132; |SMD| > 0.25 = poor balance",
     "Batch correction: ComBat needs \u2265 2 samples per batch to adjust variances; it borrows strength across variables, so with < 10 variables a linear model is as good"),
@@ -254,6 +279,7 @@ RULES_OF_THUMB <- data.frame(
     "MIQE 2.0 (Bustin et al. 2025)",
     "Hellemans et al. 2007 (qbase); Vandesompele et al. 2002",
     "Plotwise convention (adjustable on the qPCR page)",
+    "Lazic 2010; Lazic et al. 2018 (unit means); the 3-unit minimum is a Plotwise convention",
     "Austin 2011 (Pharm Stat)",
     "Austin 2009; Rubin 2001; Stuart 2010",
     "Johnson et al. 2007; the 10-variable guide is a Plotwise convention"),
@@ -265,5 +291,7 @@ cite <- function(keys) unname(unlist(REFS[keys[keys %in% names(REFS)]]))
 #' Plain-text reference list for a result (used on screen and in Excel export)
 result_refs <- function(res) {
   keys <- TEST_REFS[[res$test]] %||% character()
+  if (!is.null(res$unit_info)) keys <- c(keys, "lazic2010", "lazic2018")
+  if (!is.null(res$override)) keys <- c(keys, "hurlbert1984", "lazic2010")
   cite(unique(c(keys, "r_core")))
 }

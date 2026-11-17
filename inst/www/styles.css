@@ -111,3 +111,6 @@ body { background: #F6F8FB; }
 .pw-plan-body dt { color: #6B7A90; font-weight: 600; }
 .pw-plan-body dd { margin: 0; }
 @media (max-width: 700px) { .pw-plan-body { grid-template-columns: 1fr; } }
+.pw-design { border: 1px solid #DCE5F7; border-radius: 8px; background: #F6F9FE; padding: .5rem .6rem; }
+.pw-design .form-group { margin-bottom: .4rem; }
+.pw-design .radio label { font-size: .85rem; }

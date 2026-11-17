@@ -52,6 +52,7 @@ p_stars <- function(p) {
 
 #' Number of decimals actually typed in the raw data (capped at 4)
 data_decimals <- function(tbl) {
+  if (!is.null(tbl$data_dec)) return(tbl$data_dec)      # e.g. unit means: keep the raw data's precision
   v <- unlist(lapply(tbl$data, function(col) suppressWarnings(as.numeric(col))), use.names = FALSE)
   v <- v[is.finite(v)]
   if (!length(v)) return(1L)

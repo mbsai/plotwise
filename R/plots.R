@@ -41,8 +41,12 @@ GRAPH_TYPES <- list(
                "Follow-up curve (reverse Kaplan-Meier)" = "reverse_km"),
   contingency = c("Grouped bars (counts)" = "grouped_bar", "Stacked bars (counts)" = "stacked_bar",
                   "Stacked bars (percent)" = "percent_bar"),
+  nested = c("SuperPlot (every sub-sample + unit means)" = "superplot", "Scatter dot plot of unit means" = "dot",
+             "Bar graph of unit means with points" = "bar", "Box & whiskers of unit means" = "box"),
   multivariable = c("PCA scores plot" = "pca_scores", "PCA biplot (scores + loadings)" = "pca_biplot",
-                    "Scree plot (variance explained)" = "pca_scree", "PC1 loadings" = "pca_loadings")
+                    "Scree plot (variance explained)" = "pca_scree", "PC1 loadings" = "pca_loadings",
+                    "Volcano plot (two groups, every variable)" = "volcano", "Heatmap with clustering" = "heatmap",
+                    "Correlation heatmap (variables)" = "corr_heatmap")
 )
 
 default_spec <- function(type) {
@@ -62,6 +66,8 @@ default_spec <- function(type) {
     ellipses = TRUE, point_labels = FALSE,
     km_ci = FALSE, km_censor = TRUE, km_risk = TRUE, km_median = FALSE, km_percent = TRUE,
     dose_ec50 = TRUE,
+    volcano_labels = 10, hm_scale = "row", hm_dist = "euclidean", hm_link = "average", hm_cluster = TRUE, hm_cor = "pearson", hm_palette = "diverging",
+    y_break = FALSE, y_break_from = NA_real_, y_break_to = NA_real_, y_break_upper = 0.35,
     width = 5, height = 4, dpi = 300
   )
 }
@@ -88,6 +94,7 @@ colour_groups <- function(tbl) {
     contingency = colnames(contingency_matrix(tbl)),
     grouped = levels(grouped_long(tbl)$B),
     survival = levels(survival_long(tbl)$group),
+    nested = levels(nested_long(tbl)$group),
     multivariable = { g <- multivariable_split(tbl)$group; if (is.null(g)) "Points" else levels(g) })
 }
 
@@ -100,6 +107,7 @@ order_groups <- function(tbl) {
     contingency = list(items = rownames(contingency_matrix(tbl)), label = "Order of bars (rows)"),
     xy = list(items = levels(xy_long(tbl)$series), label = "Order of data sets (legend)"),
     survival = list(items = levels(survival_long(tbl)$group), label = "Order of groups (legend)"),
+    nested = list(items = levels(nested_long(tbl)$group), label = "Order of groups on the X axis"),
     multivariable = { g <- multivariable_split(tbl)$group; list(items = if (is.null(g)) character() else levels(g), label = "Order of groups (legend)") })
 }
 
@@ -128,14 +136,21 @@ build_plot <- function(tbl, spec, result = NULL) {
   if (length(cg)) spec$color_map <- stats::setNames(palette_colors(spec$palette, length(cg), spec$colors), cg)
   tbl <- apply_order(tbl, spec$group_order)
   if (identical(spec$graph_type, "estimation")) return(plot_estimation(tbl, spec, result))   # themes its own panels
+  if (identical(spec$graph_type, "heatmap")) return(plot_heatmap(tbl, spec))                  # themes its own panels
+  if (identical(spec$graph_type, "corr_heatmap")) return(plot_corr_heatmap(tbl, spec))
   p <- if (identical(spec$graph_type, "boot_dist")) plot_boot_dist(spec, result) else switch(tbl$type,
     column = plot_column(tbl, spec, result),
+    nested = if (spec$graph_type == "superplot") plot_superplot(tbl, spec, result) else {
+               ct <- units_to_column(tbl); ct$data <- ct$data[ord_levels(names(ct$data), spec$group_order)]
+               plot_column(ct, spec, result) },
     xy = if (spec$graph_type == "dose_curve") plot_dose(tbl, spec, result) else plot_xy(tbl, spec),
     grouped = plot_grouped(tbl, spec, result),
     contingency = plot_contingency(tbl, spec),
     survival = return(plot_survival(tbl, spec, result)),   # themes its own panels
-    multivariable = plot_pca(tbl, spec, result))
-  apply_theme(p, spec)
+    multivariable = if (identical(spec$graph_type, "volcano")) plot_volcano(tbl, spec, result) else plot_pca(tbl, spec, result))
+  p <- apply_theme(p, spec)
+  if (isTRUE(spec$y_break) && axis_break_ok(tbl, spec)) p <- axis_break(p, spec$y_break_from, spec$y_break_to, spec$y_break_upper %||% 0.35)
+  p
 }
 
 plot_column <- function(tbl, spec, result) {
@@ -395,8 +410,9 @@ point_map <- function(tbl, spec, p) {
       column_long(tb) },
     grouped = if (gt != "interaction") grouped_long(tb),
     xy = if (gt == "scatter") xy_long(tb),
+    nested = if (gt == "superplot") nested_long(tb),
     NULL)
-  if (is.null(long) || !nrow(long) || !inherits(p, "ggplot")) return(NULL)
+  if (is.null(long) || !nrow(long) || !inherits(p, "ggplot") || inherits(p, "patchwork")) return(NULL)
   b <- ggplot2::ggplot_build(p)
   for (i in seq_along(p$layers)) {
     if (!inherits(p$layers[[i]]$geom, "GeomPoint")) next
@@ -420,9 +436,97 @@ nearest_point <- function(pm, x, y, xrange, yrange, tol = 0.03) {
 
 #' Ring drawn around the selected point in the interactive view (not in exports)
 highlight_point <- function(p, pm, sel, spec) {
-  if (is.null(sel) || is.null(pm)) return(p)
+  if (is.null(sel) || is.null(pm) || inherits(p, "patchwork")) return(p)
   hit <- pm[pm$.row == sel$row & pm$.col == sel$col, , drop = FALSE]
   if (!nrow(hit)) return(p)
   p + ggplot2::annotate("point", x = hit$x[1], y = hit$y[1], shape = 21, colour = "#E8590C", fill = NA,
                         size = max(4, (spec$point_size %||% 2.5) * 2.6), stroke = 1.8)
+}
+
+# SuperPlot (nested data) -------------------------------------------------------------------------
+#' SuperPlot (Lord et al. 2020): every sub-sample as a small point coloured by its unit, each
+#' unit's mean as a large point in the same colour, and the summary (mean or median with the
+#' chosen error bar) computed from the unit means, so the error bar and brackets reflect n =
+#' units. When the same units are in every group, their means are joined by lines.
+plot_superplot <- function(tbl, spec, result) {
+  design <- table_design(tbl)
+  l <- nested_long(tbl); a <- aggregate_to_units(l); st <- nested_structure(l)
+  lv <- levels(l$group)
+  if (st == "independent") {      # colour = position of the unit within its group (no pairing implied, no legend)
+    a$key <- factor(stats::ave(seq_len(nrow(a)), a$group, FUN = seq_along))
+  } else a$key <- factor(a$unit, levels = levels(l$unit))
+  l$key <- a$key[match(paste(l$group, l$unit, sep = "\r"), paste(a$group, a$unit, sep = "\r"))]
+  keys <- levels(a$key)
+  base <- if (spec$palette == "Viridis" || length(keys) > 8) grDevices::hcl.colors(length(keys), "Dark 3") else palette_colors(spec$palette, length(keys))
+  ucol <- stats::setNames(base, keys)
+  sm <- do.call(rbind, lapply(lv, function(g) { b <- err_bounds(a$value[a$group == g], spec$center, spec$error)
+    data.frame(group = g, center = b[["center"]], lo = b[["lo"]], hi = b[["hi"]]) }))
+  sm$group <- factor(sm$group, levels = lv); a$group <- factor(a$group, levels = lv)
+  p <- ggplot2::ggplot(l, ggplot2::aes(x = group, y = value)) +
+    ggplot2::geom_point(ggplot2::aes(colour = key), position = ggplot2::position_jitter(width = max(spec$jitter, 0.05) * 1.6, height = 0, seed = 1),
+                        size = spec$point_size * 0.55, alpha = min(1, spec$point_alpha * 0.6), shape = 16)
+  if (st != "independent")
+    p <- p + ggplot2::geom_line(data = a, ggplot2::aes(x = group, y = value, group = unit, colour = key), linewidth = spec$line_width * 0.8, alpha = 0.7)
+  if (spec$error != "none")
+    p <- p + ggplot2::geom_errorbar(data = sm, inherit.aes = FALSE, ggplot2::aes(x = group, ymin = lo, ymax = hi), width = spec$err_width, linewidth = spec$line_width)
+  p <- p + ggplot2::geom_errorbar(data = sm, inherit.aes = FALSE, ggplot2::aes(x = group, ymin = center, ymax = center),
+                                  width = spec$err_width * 2.2, linewidth = spec$line_width * 1.4) +
+    ggplot2::geom_point(data = a, ggplot2::aes(x = group, y = value, fill = key), shape = 21, colour = "black",
+                        size = spec$point_size * 1.7, stroke = spec$line_width * 0.9,
+                        position = ggplot2::position_jitter(width = if (st == "independent") max(spec$jitter, 0.05) * 0.6 else 0, height = 0, seed = 2)) +
+    ggplot2::scale_colour_manual(values = ucol, aesthetics = c("colour", "fill"),
+                                 guide = if (st == "independent") "none" else ggplot2::guide_legend(title = tools::toTitleCase(design$unit_name)))
+  ytop <- max(c(l$value, sm$hi), na.rm = TRUE); ybot <- min(c(l$value, sm$lo), na.rm = TRUE)
+  if (isTRUE(spec$sig_show) && !is.null(result) && !is.null(result$posthoc) && !is.null(result$unit_info))
+    p <- add_brackets(p, result$posthoc, lv, ytop, ybot, spec)
+  err_txt <- if (spec$error == "none") "" else sprintf("; line and error bar: %s of the %s means",
+    if (spec$center == "median") "median with interquartile range" else tolower(ERROR_LABELS[[spec$error]]), design$unit_name)
+  p <- p + ggplot2::labs(x = spec$x_title %||% "", y = spec$y_title %||% attr(l, "names_guv")[3] %||% "Value",
+                         caption = paste(strwrap(sprintf("Small points: %s; large points: %s means%s (n = %s).", plural_word(2, design$sub_name), design$unit_name, err_txt,
+                                                         plural_word(2, design$unit_name)), width = max(40, round(spec$width * 13))), collapse = "\n"))
+  y_scale(p, spec)
+}
+
+# Axis break --------------------------------------------------------------------------------
+#' Can this graph take a y-axis break? (linear y axis, one panel, categories or numbers on x)
+axis_break_ok <- function(tbl, spec) {
+  tbl$type %in% c("column", "nested", "grouped", "xy") && !isTRUE(spec$y_log) &&
+    !spec$graph_type %in% c("roc", "estimation", "boot_dist", "pca_scores", "pca_biplot", "pca_scree", "pca_loadings", "volcano", "heatmap", "corr_heatmap")
+}
+
+#' Suggest where to break: the largest gap between consecutive sorted values (if it covers at
+#' least 30% of the range), as c(from, to) with a little margin on each side.
+suggest_axis_break <- function(tbl) {
+  v <- switch(tbl$type, column = column_long(tbl)$value, nested = nested_long(tbl)$value, grouped = grouped_long(tbl)$value, xy = xy_long(tbl)$y, NULL)
+  v <- sort(unique(v[is.finite(v)])); if (length(v) < 3) return(NULL)
+  g <- diff(v); k <- which.max(g)
+  if (g[k] < 0.3 * diff(range(c(0, v)))) return(NULL)
+  pad <- 0.1 * g[k]
+  signif(c(v[k] + pad, v[k + 1] - pad), 2)
+}
+
+#' Break the y axis between `from` and `to`: the plot is drawn twice, the lower part up to
+#' `from` and the upper part from `to`, stacked with patchwork and marked with diagonal ticks.
+#' Bars in the lower part stop at the break, so their length no longer matches the value:
+#' Cleveland (1985) advises a clear, full break and a log scale where possible.
+axis_break <- function(p, from, to, upper = 0.35) {
+  b <- ggplot2::ggplot_build(p)
+  yr <- b$layout$panel_params[[1]]$y.range %||% b$layout$panel_params[[1]]$y$continuous_range
+  if (is.null(yr) || !is.finite(from) || !is.finite(to) || from >= to || from <= yr[1] || to >= yr[2])
+    stop(sprintf("The break must lie inside the y axis (%s to %s), with 'from' below 'to'.", format(signif(yr[1], 4)), format(signif(yr[2], 4))), call. = FALSE)
+  # two short diagonal strokes at the axis line, on the panel side (panels stay clipped so bars stop at the break)
+  mark <- function(y, top) ggplot2::annotation_custom(grid::segmentsGrob(x0 = grid::unit(c(0, 0), "pt"), x1 = grid::unit(c(9, 9), "pt"),
+                                                                         y0 = grid::unit(if (top) c(-9, -5) else c(1, 5), "pt"),
+                                                                         y1 = grid::unit(if (top) c(-5, -1) else c(5, 9), "pt"),
+                                                                         gp = grid::gpar(lwd = 1.6)),
+                                                      xmin = -Inf, xmax = -Inf, ymin = y, ymax = y)
+  lo <- p + ggplot2::coord_cartesian(ylim = c(yr[1], from), expand = FALSE) + mark(from, TRUE) +
+    ggplot2::labs(title = NULL) + ggplot2::theme(plot.margin = ggplot2::margin(4, 5.5, 5.5, 5.5))
+  hi <- p + ggplot2::coord_cartesian(ylim = c(to, yr[2] + 0.03 * diff(yr)), expand = FALSE) + mark(to, FALSE) +
+    ggplot2::labs(caption = NULL, x = NULL) +
+    ggplot2::theme(axis.line.x = ggplot2::element_blank(), axis.text.x = ggplot2::element_blank(),
+                   axis.ticks.x = ggplot2::element_blank(), axis.title.x = ggplot2::element_blank(),
+                   plot.margin = ggplot2::margin(5.5, 5.5, 4, 5.5))
+  patchwork::wrap_plots(hi, lo, ncol = 1, heights = c(upper, 1 - upper), guides = "collect") +
+    patchwork::plot_layout(axis_titles = "collect")
 }

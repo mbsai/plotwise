@@ -183,6 +183,21 @@ references under **Method & references** on every result, on the Sample size pag
 - Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
 - Kaiser HF. The application of electronic computers to factor analysis. Educ Psychol Meas. 1960;20:141-151.
 
+**Volcano analysis: every variable compared between two groups, with false discovery rate**
+
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.
+- Cui X, Churchill GA. Statistical tests for differential expression in cDNA microarray experiments. Genome Biol. 2003;4(4):210.
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Mann HB, Whitney DR. On a test of whether one of two random variables is stochastically larger than the other. Ann Math Stat. 1947;18:50-60.
+
+**Linear mixed model (random intercept per unit)**
+
+- Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S. A solution to dependency: using multilevel analysis to accommodate nested data. Nat Neurosci. 2014;17:491-496.
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+- Pinheiro J, Bates D, R Core Team. nlme: Linear and Nonlinear Mixed Effects Models. R package. https://CRAN.R-project.org/package=nlme
+- Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neurosci. 2010;11:5.
+- Hurlbert SH. Pseudoreplication and the design of ecological field experiments. Ecol Monogr. 1984;54(2):187-211.
+
 **Bootstrap confidence intervals for the difference + permutation test**
 
 - Efron B. Bootstrap methods: another look at the jackknife. Ann Stat. 1979;7:1-26.
@@ -450,6 +465,34 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 
 - Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A. Moving beyond P values: data analysis with estimation graphics. Nat Methods. 2019;16:565-566.
 
+**Experimental unit**
+
+- Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+
+**Pseudoreplication**
+
+- Hurlbert SH. Pseudoreplication and the design of ecological field experiments. Ecol Monogr. 1984;54(2):187-211.
+- Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neurosci. 2010;11:5.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+
+**SuperPlot**
+
+- Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.
+- Goedhart J. SuperPlotsOfData: a web app for the transparent display and quantitative comparison of continuous data from different conditions. Mol Biol Cell. 2021;32(6):470-474.
+
+**Axis break**
+
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+
+**False discovery rate**
+
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.
+
+**Heatmap**
+
+- Eisen MB, Spellman PT, Brown PO, Botstein D. Cluster analysis and display of genome-wide expression patterns. Proc Natl Acad Sci U S A. 1998;95(25):14863-14868.
+
 ## Thresholds and rules of thumb
 
 'Plotwise convention' marks pragmatic defaults that have no single authoritative source.
@@ -482,6 +525,7 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 | qPCR: a sample counts as positive only if its Cq is ≥ 5 cycles earlier than the negative control | MIQE 2.0 (Bustin et al. 2025) |
 | qPCR reference genes: geNorm M < 0.5 and CV < 0.25 (similar samples), M < 1 and CV < 0.5 (heterogeneous samples) | Hellemans et al. 2007 (qbase); Vandesompele et al. 2002 |
 | qPCR: flag technical replicates more than 0.5 cycles apart (SD of Cq) | Plotwise convention (adjustable on the qPCR page) |
+| Nested data: analyse one value per experimental unit (unit means) by default; fewer than 3 units in a group gives descriptive output only | Lazic 2010; Lazic et al. 2018 (unit means); the 3-unit minimum is a Plotwise convention |
 | Propensity score matching: caliper 0.2 SD of the logit of the propensity score | Austin 2011 (Pharm Stat) |
 | Propensity score matching: covariate balance when |SMD| < 0.1; variance ratio 0.5–2; |SMD| > 0.25 = poor balance | Austin 2009; Rubin 2001; Stuart 2010 |
 | Batch correction: ComBat needs ≥ 2 samples per batch to adjust variances; it borrows strength across variables, so with < 10 variables a linear model is as good | Johnson et al. 2007; the 10-variable guide is a Plotwise convention |
@@ -489,6 +533,10 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 ## Example datasets
 
 The examples on the Start page are real, published data that ship with R (packages datasets, MASS, survival).
+
+**Oxide layer thickness: 9 readings per production lot, two sources** (Chemistry / materials)
+
+- Littell RC, Milliken GA, Stroup WW, Wolfinger RD (1996) SAS System for Mixed Models. SAS Institute, p. 155; Pinheiro JC, Bates DM (2000) Mixed-Effects Models in S and S-PLUS. Springer, Appendix A.20. R dataset: nlme::Oxide.
 
 **Plant growth: control vs two treatments** (Biology)
 
@@ -545,6 +593,10 @@ The examples on the Start page are real, published data that ship with R (packag
 **Iris flowers: four measurements of three species** (Biology)
 
 - Anderson E (1935) The irises of the Gaspe Peninsula. Bull Am Iris Soc 59:2-5; Fisher RA (1936) The use of multiple measurements in taxonomic problems. Ann Eugen 7:179-188. R dataset: iris.
+
+**Metabolite panel: 40 metabolites, control vs treated (simulated)** (Biochemistry)
+
+- Simulated by Plotwise with log-normal noise. Not real measurements: use it to learn the workflow.
 
 **Rock crabs: body measurements of two species and both sexes** (Biology)
 

@@ -50,16 +50,16 @@ without changing the statistics.
 
 | Area | v0.1 (this scaffold) | Later |
 |---|---|---|
-| Tables | Column, XY, Grouped, Contingency, Survival, Multivariable | Nested |
+| Tables | Column, XY, Grouped, Contingency, Survival, Multivariable, Nested (Group / Unit / Value; v0.2) | |
 | Descriptives | n, mean, SD, SEM, 95% CI, median, IQR, min/max | Frequency distributions |
 | Normality | Shapiro–Wilk, Q-Q plot | D'Agostino, KS |
 | 2 groups | Welch / Student t, paired t, Mann–Whitney, Wilcoxon, bootstrap CI + permutation test | Trimmed means |
-| 3+ groups | One-way ANOVA + Tukey, Welch ANOVA + Games–Howell, Kruskal–Wallis + Dunn, RM ANOVA, Friedman, two-way ANOVA | Two-way repeated measures, mixed models |
+| 3+ groups | One-way ANOVA + Tukey, Welch ANOVA + Games–Howell, Kruskal–Wallis + Dunn, RM ANOVA, Friedman, two-way ANOVA; nested data: tests on unit means, or a linear mixed model (nlme, random intercept per unit) | Two-way repeated measures |
 | Relationships | Pearson, Spearman, simple linear regression, dose-response (4PL, EC50/IC50) | Other nonlinear models, multiple regression, logistic regression |
 | Survival | Kaplan-Meier, log-rank, Gehan-Breslow-Wilcoxon, Cox HR, reverse KM follow-up | Multivariable Cox, log-rank for trend |
 | Diagnostics | ROC, AUC (DeLong), Youden cut-off | Comparing two ROC curves |
 | Categorical | Chi-square, Fisher, OR/RR (2×2) | McNemar, trend tests |
-| Multivariate | PCA (scores, loadings, scree, biplot) | Clustering, heatmaps |
+| Multivariate | PCA (scores, loadings, scree, biplot); volcano analysis (per-variable Welch or Mann-Whitney, Benjamini-Hochberg FDR); clustered heatmap and correlation heatmap | |
 | Planning | Arifin's sample size calculator (21 designs: means, proportions, correlation, diagnostic accuracy, regression EPV, reliability, animal resource equation) + ANOVA and log-rank survival; power for a given n | Non-inferiority, cluster designs |
 | Graphs | Dot, bar+points, box, violin, scatter+fit, stacked/grouped bar, PCA plots; significance brackets; full styling; PNG/TIFF/PDF/SVG export | Multi-panel layouts, templates library |
 | Project | Session only | Save/open `.plotwise` (zip of data + specs + results as JSON) |
@@ -79,3 +79,48 @@ Options, in order of preference:
 
 The UI only talks to the engine through function calls, so packaging does not change any
 app code.
+
+## Unit-aware analysis (v0.2, in progress)
+
+Every table has a `design` (`R/nested.R`): what one value is (an independent experimental unit, or one of
+several sub-samples from a unit), and what a unit and a sub-sample are called. Sub-sampled data use the
+Nested table (Group, Unit, Value). By default each analysis runs on one value per unit (the unit mean),
+so n counts units. A unit measured in more than one group makes the design paired/repeated measures,
+and unpaired tests are routed to their paired versions. Fewer than 3 units in a group gives descriptive
+output only. A linear mixed model with a random intercept per unit (nlme) is optional. A test on the raw
+sub-samples needs a written reason, which is stored with the result.
+
+Every advice for Column, Grouped, XY and Nested tables starts with an independence traffic light
+(ok when the unit is declared, warning when it is not stated, stronger wording when there are 20+ values
+per group). Results on nested data report n as units with sub-samples ("n = 4 lots, 36 readings") and
+list each unit's mean. An override is written at the start of the report sentence. The decision map asks
+how many values were recorded per unit before choosing a test.
+
+Nested data are drawn as a SuperPlot by default (Lord et al. 2020): every sub-sample as a small point
+coloured by its unit, unit means as large points, the summary and error bar from the unit means, and
+brackets from the unit-level test; units measured in every group are joined by lines. Clicking a point
+selects its row in the data panel. Column, Nested, Grouped and XY graphs can break the Y axis (two stacked
+panels via patchwork, with a suggested gap and a note on the distortion; Cleveland 1985).
+
+The interface asks for the design on the Data page (what one value is; what a unit and a measurement are
+called). If it was never answered, the first Run asks before analysing. Declaring sub-samples on a Column
+table converts it to a Nested table. For Nested tables the Analyze page offers the analysis level: unit
+means (default), mixed model, or every sub-sample as independent, which opens a dialog that requires a
+written reason; the reason is stored and printed with the result. Undo/redo covers design changes.
+
+Every result can be exported as an analysis record (`R/record.R`): an R script with the analysed data
+embedded that reproduces the result with the same R calls (for the bootstrap and 4PL fits, Plotwise's own
+functions are included in the script), the data as CSV, the rule trail (table type, design, advisor rules,
+user's choice, routing, override, every check, alpha), software versions, and a methods paragraph covering
+the SAMPL items (Lang & Altman 2015). `tests/testthat/test-record.R` runs each script with Rscript and
+requires the same p value (bit for bit) and effect size for every test type, nested data and overrides.
+
+Multivariable tables also offer a volcano analysis (every variable compared between two chosen groups,
+Welch or Mann-Whitney on log2 or original values, Benjamini-Hochberg FDR by default; `R/omics.R`), a
+clustered heatmap (z-scores per variable, Euclidean or correlation distance, dendrograms, group bar) and a
+correlation heatmap. The volcano analysis has an analysis-record template like every other test.
+
+Planned next: documentation, CI check and release (7).
+
+Later (not yet planned in detail): link a saved study plan (planned test and sample size) to the
+analysis and flag deviations.

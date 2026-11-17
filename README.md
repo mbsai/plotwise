@@ -12,8 +12,8 @@ Requires R ≥ 4.5 (the current and previous R release; see "Which R versions" i
 
 ```r
 install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales",
-                   "car", "rstatix", "emmeans", "survival", "patchwork", "pROC",
-                   "readxl", "writexl", "svglite"))
+                   "car", "rstatix", "emmeans", "survival", "boot", "patchwork", "pROC",
+                   "readxl", "writexl", "svglite", "htmltools", "nlme", "MASS"))
 ```
 
 Then, from this folder:
@@ -28,13 +28,60 @@ Run the tests:
 Rscript -e "testthat::test_dir('tests/testthat')"
 ```
 
-## What it does now (v0.1)
+## Counting the right n: unit-aware analysis
 
-- **Start**: pick a table type (Column, XY, Grouped, Contingency, Survival, Multivariable), or answer two
+Plotwise asks what one value in your table is before it runs a test: one independent experimental
+unit (an animal, patient, plant, culture or batch), or one of several measurements from the same unit
+(cells from one animal, wells from one culture, repeated readings). Counting sub-samples as if they
+were independent, called pseudoreplication, makes n too large and p values too small (Hurlbert 1984;
+Lazic 2010; Lazic et al. 2018). How Plotwise handles it:
+
+- **Design declaration**: the Data page asks the question. If it was never answered, the first Run asks
+  before any test. The built-in examples declare their unit.
+- **Nested table**: one row per measurement, with Group, Unit and Value columns. Declaring sub-samples
+  on a Column table converts it.
+- **One value per unit by default**: Nested tables are analysed on the mean of each unit. If the same
+  units appear in every group, the paired or repeated-measures test is used instead. With fewer than
+  3 units in a group, the output is descriptive only.
+- **Mixed model**: an optional linear mixed model with a random intercept per unit (`nlme`).
+- **Override**: testing raw sub-samples as if independent needs a written reason, which is printed
+  at the start of the report sentence and stored in the analysis record.
+- **Traffic lights and reporting**: an independence check leads the traffic lights for Column, Grouped,
+  XY, Multivariable and Nested tables. Results report n as units with sub-samples, e.g.
+  "n = 4 lots, 36 readings".
+- **SuperPlot** (Lord et al. 2020): the default graph for nested data, showing every sub-sample coloured
+  by its unit, the unit means, and the summary and brackets calculated from the unit means.
+- **Decision map**: asks how many values were recorded per unit before suggesting a test.
+
+`tests/testthat/test-nested.R` covers this:
+- results match the same tests run directly on unit means;
+- the mixed model matches `nlme` and `lme4` + Kenward-Roger;
+- a units-in-both-groups design is routed to the paired test;
+- a simulation with no true effect shows that pseudoreplication inflates false positives while the
+  unit-level test stays near 5%.
+
+## Reproducible analysis record
+
+Every result can be exported:
+- an **R script** that contains the analysed data and reproduces the result with the same R
+  functions the app uses;
+- the **data** as CSV;
+- the **rule trail**: table type, declared design, the advisor's rules, any test you chose instead,
+  routing, overrides and every assumption check;
+- the **software versions**;
+- a **methods paragraph** covering the SAMPL reporting items (Lang & Altman 2015).
+
+`tests/testthat/test-record.R` runs the script for every test type with `Rscript`. The p value must be
+identical to the app's and the effect size must agree to 1e-12.
+
+## What it does now (v0.2)
+
+- **Start**: pick a table type (Column, XY, Grouped, Contingency, Survival, Nested, Multivariable), or answer two
   questions and let the app pick one. Sample data is provided for each type.
-- **Examples**: 15 real, published datasets that ship with R (e.g. PlantGrowth, sleep, iris,
-  ToothGrowth, Puromycin, MASS::birthwt, survival::lung), each shown with its field,
-  description and original source. The decision map picks a fitting example for each analysis.
+- **Examples**: 16 real, published datasets that ship with R (e.g. PlantGrowth, sleep, iris,
+  ToothGrowth, Puromycin, MASS::birthwt, survival::lung, and nlme::Oxide for nested data), each
+  shown with its field, description and original source. One simulated metabolite panel, labelled
+  as simulated, is included for volcano plots and heatmaps. The decision map picks a fitting example for each analysis.
 - **Data**: an editable grid that accepts paste from Excel, plus CSV/Excel import. A
   long-format group/value file is converted to one column per group. A "paired" toggle
   and live validation messages are included.
@@ -63,7 +110,11 @@ Rscript -e "testthat::test_dir('tests/testthat')"
   Significance brackets come from the analysis automatically. You can adjust colours
   (including a colour-blind-safe palette), points, lines, axes, fonts, legend and size.
   The preview is drawn at the export size. Export to PNG, TIFF, PDF or SVG at
-  any resolution from 150 to 1200 dpi (slider; the pixel size is shown).
+  any resolution from 150 to 1200 dpi (slider; the pixel size is shown). The Y axis can be broken
+  (two stacked panels), with a suggested gap and a warning about distorted bar lengths. Multivariable
+  tables also offer a **volcano analysis**: every variable is compared between two groups (Welch or
+  Mann-Whitney, on log2 values when possible) with Benjamini-Hochberg false discovery rate. There is
+  also a **clustered heatmap** (z-scores, dendrograms, group bar) and a **correlation heatmap**.
 - **Sample size & power**: follows Wan Nor Arifin's Sample Size Calculator
   (https://wnarifin.github.io/ssc_web.html) with the same formulas and rounding: single and two
   means (independent, paired, repeated measures), single, two and paired proportions (McNemar),
@@ -137,6 +188,9 @@ Rscript -e "testthat::test_dir('tests/testthat')"
 
 ```
 R/tables.R     table types, sample data, conversions, validation
+R/nested.R     experimental units: design, nested tables, unit means, routing, mixed model, override
+R/record.R     analysis record: reproducible R script, rule trail, versions, SAMPL methods
+R/omics.R      volcano analysis, clustered and correlation heatmaps
 R/advisor.R    test registry + recommendation rules
 R/analyses.R   run_analysis(): every test, interpretation text
 R/twoway.R     two-way ANOVA + grouped plots
@@ -153,6 +207,7 @@ R/guidance.R   next-step rules + glossary
 R/references.R citations for every test, glossary term and rule of thumb
 R/app_ui.R, R/app_server.R   Shiny front end
 R/app_modules.R               Modules pages: propensity score matching, qPCR, batch correction
+R/app_design.R                design questions, analysis level and override dialog
 inst/www/      CSS + JS
 docs/DESIGN.md architecture, roadmap, desktop packaging plan
 ```

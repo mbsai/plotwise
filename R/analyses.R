@@ -43,9 +43,23 @@ new_result <- function(test, ...) {
 #' @param opts list: alpha, mu (one-sample hypothetical value), scale (PCA)
 run_analysis <- function(tbl, test, opts = list()) {
   alpha <- opts$alpha %||% 0.05
+  if (identical(tbl$type, "nested")) {
+    options(plotwise.data_dec = data_decimals(list(data = tbl$data[3])))
+    res <- run_nested(tbl, test, opts)
+    res$alpha <- alpha
+    if (!is.na(res$p)) res$significant <- res$p < alpha
+    res$checks <- tryCatch(advise(tbl, goal_for_test(test))$checks, error = function(e) NULL)
+    return(res)
+  }
+  dz <- table_design(tbl)
+  if (isTRUE(dz$declared) && identical(dz$value, "subsample") && !identical(test, "describe")) {
+    reason <- trimws(opts$override_reason %||% "")
+    if (!nzchar(reason)) stop(sprintf("You said several values come from the same %s. Convert this table to a Nested table (Group, Unit, Value) so each %s counts once, or give a reason to analyse the values as if they were independent.",
+                                       dz$unit_name, dz$unit_name), call. = FALSE)
+  }
   options(plotwise.data_dec = data_decimals(tbl))
   res <- if (test == "boot_diff") run_boot(tbl, opts, alpha) else if (test == "boot_cor") run_boot_cor(tbl, opts, alpha) else
-    if (test == "roc") run_roc(tbl, alpha) else if (test == "dose_response") run_dose(tbl, opts, alpha) else switch(TESTS[[test]]$family,
+    if (test == "roc") run_roc(tbl, alpha) else if (test == "volcano") run_volcano(tbl, opts, alpha) else if (test == "dose_response") run_dose(tbl, opts, alpha) else switch(TESTS[[test]]$family,
     column = run_column(tbl, test, opts, alpha),
     xy = run_xy(tbl, test, alpha),
     grouped = run_twoway(tbl, test, alpha),
@@ -56,6 +70,14 @@ run_analysis <- function(tbl, test, opts = list()) {
   res$alpha <- alpha
   if (!is.na(res$p)) res$significant <- res$p < alpha
   res$checks <- tryCatch(advise(tbl, goal_for_test(test))$checks, error = function(e) NULL)
+  if (isTRUE(dz$declared) && identical(dz$value, "subsample") && test != "describe") {
+    n <- nrow(column_long(tbl))
+    res$override <- list(reason = trimws(opts$override_reason), level = "subsample", n_values = n, n_units = NA_integer_)
+    res$summary <- c(sprintf("Warning: these %d %s are analysed as independent although you said several come from the same %s (pseudoreplication). Reason given: \"%s\".",
+                             n, plural_word(n, dz$sub_name), dz$unit_name, trimws(opts$override_reason)), res$summary)
+    res$report <- paste(sprintf("[Caution: this analysis treats %d %s as independent observations although several come from the same %s (pseudoreplication; reason given: \"%s\").]",
+                                n, plural_word(n, dz$sub_name), dz$unit_name, trimws(opts$override_reason)), res$report)
+  }
   if (test == "boot_cor") {
     l <- xy_long(tbl)
     res$checks <- rbind(res$checks, boot_conditions(split(l$y, l$series), unit = "series (XY pairs)"))
@@ -66,7 +88,7 @@ run_analysis <- function(tbl, test, opts = list()) {
 goal_for_test <- function(test) {
   switch(test, describe = "describe", one_sample_t = , one_sample_wilcox = "one_sample",
          pearson = , spearman = "correlation", linreg = "regression",
-         chisq = , fisher = "association", pca = "pca", roc = "roc", dose_response = "dose_response", boot_diff = "estimate", boot_cor = "correlation",
+         chisq = , fisher = "association", pca = "pca", volcano = "volcano", roc = "roc", dose_response = "dose_response", boot_diff = "estimate", boot_cor = "correlation",
          twoway_anova = , twoway_log = "twoway", km_logrank = , km_gehan = "km", reverse_km = "followup", "compare")
 }
 

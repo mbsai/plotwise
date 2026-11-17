@@ -29,7 +29,8 @@ test_that("Tukey pairs map correctly even with dashes in names", {
 test_that("every test runs on suitable sample data", {
   for (ty in names(TABLE_TYPES)) for (t in tests_for_type(ty)) {
     tb <- sample_table(ty)
-    if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc")) tb$data <- tb$data[1:2]
+    if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc")) {
+      if (ty == "nested") tb$data <- tb$data[tb$data[[1]] != "Het", ] else tb$data <- tb$data[1:2] }
     if (t == "dose_response") tb <- sample_table("dose")
     expect_no_error(run_analysis(tb, t, list(mu = 100)))
   }
@@ -225,7 +226,7 @@ test_that("decision map is complete and consistent with the test registry", {
   for (n in Filter(function(n) isTRUE(n$leaf) && !isTRUE(n$power), DTREE)) {
     expect_true(n$test %in% names(TESTS)); expect_true(n$type %in% names(TABLE_TYPES))
     expect_true(n$goal %in% GOALS[[n$type]])
-    expect_equal(TESTS[[n$test]]$family, n$type)
+    expect_true(n$test %in% tests_for_type(n$type) || TESTS[[n$test]]$family == n$type)   # e.g. t test on unit means of a Nested table
   }
 })
 

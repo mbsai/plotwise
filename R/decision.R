@@ -20,9 +20,15 @@ DTREE <- list(
     opt("How many samples do I need?", "L_ss", "plan before you start"))),
 
   cmp_what = list(q = "What did you measure in each sample?", opts = list(
-    opt("A number", "num_factors", "e.g. concentration, mass, yield, expression level"),
+    opt("A number", "units", "e.g. concentration, mass, yield, expression level"),
     opt("A category or yes/no result (counts)", "L_counts", "e.g. germinated or not, contaminated or clean"),
     opt("The time until something happens", "L_km", "e.g. days until death, hours until failure"))),
+
+  units = list(q = "How many values did you record from each independent unit?",
+    help = "The unit is what was independently assigned to a group: an animal, a culture dish, a patient, a production batch. Cells, wells, fields of view and repeated readings of the same unit are sub-samples, not extra units.",
+    opts = list(
+      opt("One value per unit", "num_factors", "e.g. one body weight per mouse, one yield per plot"),
+      opt("Several values per unit", "L_nested", "e.g. 30 cells per mouse, 3 wells per culture, 9 readings per batch"))),
 
   num_factors = list(q = "How are your groups defined?", opts = list(
     opt("By one factor", "num_k", "e.g. treatment: control / drug A / drug B"),
@@ -93,6 +99,10 @@ DTREE <- list(
                     "Repeated measures on the same samples; no normality needed.", "Taste scores of three formulations by the same panel.", "rm_anova"),
   L_twoway = leaf("twoway_anova", "grouped", "twoway", "Tests the effect of each factor and whether they interact (the effect of one depends on the other).",
                   "Residuals roughly normal (or use log values); independent samples.", "Enzyme activity of two strains at three temperatures.", "twoway_log"),
+  L_nested = c(leaf("welch_t", "nested", "compare",
+                    "Averages the sub-samples of each unit, then compares the unit means with the usual test (t test, ANOVA, or their paired versions when the same units are in every group). n is the number of units. A linear mixed model, which uses every sub-sample with a random effect per unit, is the alternative.",
+                    "At least 3 units per group for a test; the Unit column says which unit each value came from.", "Neurite length of 30 cells from each of 4 mice per genotype.", "mixed_model"),
+                 list(label = "Compare unit means (n = number of units)")),
   L_counts = leaf("fisher", "contingency", "association", "Tests whether the proportions differ between groups. Fisher's exact test for 2×2 tables or small counts, chi-square otherwise.",
                   "Each sample counted once; enter counts, not percentages.", "Seeds that germinated / did not, treated vs untreated.", "chisq"),
   L_km = leaf("km_logrank", "survival", "km", "Kaplan-Meier curves show survival over time, correctly using samples whose event was not seen (censored); the log-rank test compares the groups.",
@@ -120,7 +130,7 @@ DTREE <- list(
 dt_label <- function(id) {
   n <- DTREE[[id]]
   if (isTRUE(n$power)) return("Sample size calculator")
-  if (isTRUE(n$leaf)) TESTS[[n$test]]$label else n$q
+  if (isTRUE(n$leaf)) n$label %||% TESTS[[n$test]]$label else n$q
 }
 
 #' Full map as nested lists (each question with its answers and where they lead)

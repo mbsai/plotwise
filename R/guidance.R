@@ -3,6 +3,10 @@
 #   go_data, go_analyze, go_graph, go_power, run:<test_id>, graph:<graph_type>, export
 
 next_steps_after_data <- function(tbl) {
+  if (tbl$type == "nested") return(list(
+    list(id = "go_analyze", label = "Analyze one value per unit", why = sprintf("Plotwise averages the %s of each %s, so n is the number of %s.",
+         plural_word(2, table_design(tbl)$sub_name), table_design(tbl)$unit_name, plural_word(2, table_design(tbl)$unit_name))),
+    list(id = "go_graph", label = "Make a graph first", why = "See every unit and its sub-samples before testing.")))
   steps <- list(list(id = "go_analyze", label = "Analyze my data",
                      why = "Get a recommended test, chosen by checking your data's assumptions."),
                 list(id = "go_graph", label = "Make a graph first",
@@ -32,6 +36,15 @@ next_steps_after_analysis <- function(res) {
   if (sig && !is.null(res$power_hint))
     s <- c(s, list(list(id = "go_power", label = "Plan a follow-up study",
                         why = "Use the observed effect to calculate sample size for a confirmatory study.")))
+  if (!is.null(res$unit_info))
+    s[[1]] <- list(id = "graph:superplot", label = "Show a SuperPlot",
+                   why = "Every sub-sample and every unit mean, with the summary and brackets from the unit means.")
+  if (!is.null(res$unit_info) && res$test != "mixed_model" && !isTRUE(res$unit_info$descriptive_only))
+    s <- c(s, list(list(id = "run:mixed_model", label = "Check with a mixed model",
+                        why = "Uses every sub-sample with a random effect per unit. It should agree with the unit-mean analysis; if not, units may have very different numbers of sub-samples.")))
+  if (!is.null(res$override))
+    s <- c(list(list(id = "run:mixed_model", label = "Use a mixed model instead",
+                     why = "Accounts for sub-samples coming from the same unit, so the p value is not inflated.")), s)
   if (res$test == "linreg")
     s <- c(s, list(list(id = "go_graph", label = "Check the fit on the graph", why = "The scatter plot shows the fitted line with its 95% confidence band.")))
   if (res$test == "pca")
@@ -55,7 +68,7 @@ next_steps_after_analysis <- function(res) {
                         why = "Raw data on top; each difference with its bootstrap distribution and 95% CI below."),
                    list(id = "graph:boot_dist", label = "See the bootstrap distribution",
                         why = "A histogram of the thousands of resampled estimates, with the 95% CI marked.")))
-  if (res$test %in% c("mann_whitney", "kruskal", "welch_t", "anova", "welch_anova"))
+  if (res$test %in% c("mann_whitney", "kruskal", "welch_t", "anova", "welch_anova") && is.null(res$unit_info))
     s <- c(s, list(list(id = "run:boot_diff", label = "Estimate the difference with a bootstrap CI",
                         why = "Adds a confidence interval for the size of each difference, without assuming normality.")))
   if (res$test == "roc")
@@ -92,5 +105,11 @@ GLOSSARY <- list(
   "Bootstrap" = "Resampling your own data with replacement thousands of times and recalculating the result each time. The spread of those results gives a confidence interval without assuming a normal distribution. It is unreliable with very small samples (fewer than about 10 per group).",
   "Permutation test" = "Shuffles the group labels thousands of times to see how often a difference as big as yours appears by chance alone. The p value needs no normality assumption.",
   "Estimation plot" = "A graph showing the raw data and, below it, the size of each difference with its confidence interval. It focuses attention on how big an effect is, not just whether p < 0.05.",
+  "Experimental unit" = "The smallest thing that was independently assigned to a group: an animal, a culture dish, a patient, a production lot. n is the number of experimental units, not the number of cells, wells or readings taken from them.",
+  "SuperPlot" = "A graph for nested data: every sub-sample (e.g. cell) is a small point coloured by its unit (e.g. animal), each unit's mean is a large point, and the summary and error bar are calculated from the unit means. It shows both the spread within units and the true n.",
+  "False discovery rate" = "When many variables are tested, some will look significant by chance. The false discovery rate (FDR) is the expected share of 'significant' results that are false. Benjamini-Hochberg adjusted p values keep it at the chosen level (e.g. 5%).",
+  "Heatmap" = "A grid of colours, one row per variable and one column per sample. Values are usually standardised per variable (z-scores) and rows and columns reordered by clustering, so similar samples and variables sit together.",
+  "Axis break" = "A gap in the Y axis that lets a few very large values share a graph with small ones. It makes bar lengths misleading, so use it sparingly, mark it clearly, and consider a logarithmic axis instead.",
+  "Pseudoreplication" = "Counting several measurements from the same experimental unit (cells from one animal, wells from one culture) as if they were independent. It makes n look larger than it is and p values too small. Fix it by analysing one value per unit (the unit mean) or with a mixed model.",
   "PCA" = "Principal Component Analysis turns many correlated variables into a few uncorrelated 'components' that capture most of the variation, so you can see patterns in a 2-D plot."
 )

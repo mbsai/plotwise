@@ -37,7 +37,7 @@ app_server <- function(input, output, session) {
   report_link <- function() shiny::actionLink("report_problem_notif", "Report this problem")
 
   rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL, g_order = NULL, sel = NULL, sel_point = NULL,
-                              dt_path = "start", preset_test = NULL)
+                              dt_path = "start", preset_test = NULL, override_reason = NULL, run_after_reason = FALSE)
   grid_version <- shiny::reactiveVal(0)
   refresh_grid <- function() grid_version(grid_version() + 1)
   # The Data-page grid and the Graph-page data panel edit the same table. Each one is
@@ -50,7 +50,7 @@ app_server <- function(input, output, session) {
   # paired/replicates) first saves the previous table. Undo/Redo step through those copies.
   # Loading a different table starts a fresh history. Up to 100 steps are kept.
   hist <- shiny::reactiveValues(undo = list(), redo = list())
-  snapshot <- function() shiny::isolate(list(data = rv$tbl$data, paired = rv$tbl$paired, replicates = rv$tbl$replicates))
+  snapshot <- function() shiny::isolate(list(data = rv$tbl$data, paired = rv$tbl$paired, replicates = rv$tbl$replicates, design = rv$tbl$design))
   remember <- function(what) {
     hist$undo <- utils::tail(c(hist$undo, list(c(snapshot(), what = what))), 100)
     hist$redo <- list()
@@ -66,7 +66,7 @@ app_server <- function(input, output, session) {
     s <- st[[length(st)]]
     hist[[to]] <- utils::tail(c(shiny::isolate(hist[[to]]), list(c(snapshot(), what = s$what))), 100)
     hist[[from]] <- st[-length(st)]
-    rv$tbl$data <- s$data; rv$tbl$paired <- s$paired; rv$tbl$replicates <- s$replicates
+    rv$tbl$data <- s$data; rv$tbl$paired <- s$paired; rv$tbl$replicates <- s$replicates; rv$tbl$design <- s$design
     shiny::updateCheckboxInput(session, "paired", value = isTRUE(s$paired))
     shiny::updateCheckboxInput(session, "replicates", value = isTRUE(s$replicates))
     refresh_grid(); rerun_last()
@@ -148,6 +148,8 @@ app_server <- function(input, output, session) {
     pw_log("INFO", "table_loaded", shape = pw_table_shape(tbl), sample = popup)
     rv$tbl <- tbl; rv$result <- NULL; rv$preset_goal <- goal; rv$g_order <- NULL; rv$sel <- NULL; rv$last_run <- NULL; rv$preset_test <- NULL
     hist$undo <- list(); hist$redo <- list(); rv$sel_point <- NULL   # new table: new history, no selection
+    rv$override_reason <- NULL; rv$run_after_reason <- FALSE
+    if (tbl$type == "nested") shiny::updateRadioButtons(session, "nest_level", selected = "unit")
     refresh_grid()
     shiny::updateCheckboxInput(session, "paired", value = isTRUE(tbl$paired))
     shiny::updateCheckboxInput(session, "replicates", value = isTRUE(tbl$replicates))
@@ -333,7 +335,15 @@ app_server <- function(input, output, session) {
   })
 
   output$data_summary <- shiny::renderUI({
-    shiny::req(table_ok(), rv$tbl$type == "column")
+    shiny::req(table_ok(), rv$tbl$type %in% c("column", "nested"))
+    if (rv$tbl$type == "nested") {
+      d <- table_design(rv$tbl); cn <- nested_counts(rv$tbl)
+      names(cn) <- c("Group", tools::toTitleCase(plural_word(2, d$unit_name)), tools::toTitleCase(plural_word(2, d$sub_name)),
+                     sprintf("%s per %s", tools::toTitleCase(plural_word(2, d$sub_name)), d$unit_name))
+      return(bslib::card(bslib::card_header("Quick look: units and sub-samples"), shiny::HTML(knitr_table(cn)),
+        shiny::p(class = "small text-muted mb-0", sprintf("n for tests = number of %s (%s).", plural_word(2, d$unit_name), nested_structure(nested_long(rv$tbl)) |>
+          switch(independent = "each in one group", crossed = "the same ones in every group: paired", partial = "some in several groups")))))
+    }
     desc <- describe_groups(column_long(rv$tbl))
     bslib::card(bslib::card_header("Quick look"),
       shiny::HTML(knitr_table(display_df(desc[, c("Group", "n", "Mean", "SD", "SEM", "Median", "Min", "Max")]))))
@@ -389,11 +399,18 @@ app_server <- function(input, output, session) {
   shiny::observeEvent(input$run, {
     shiny::req(rv$tbl, table_ok())
     test <- if (is.null(input$test_choice) || input$test_choice == "auto") advice()$test else input$test_choice
+    extra <- dz$prepare_run(test)
+    if (is.null(extra)) return()          # a design or override dialog is open
+    if (!is.null(extra$test)) test <- extra$test
+    extra$test <- NULL
     opts <- list(alpha = as.numeric(input$alpha), mu = input$mu %||% 0, x_scale = input$dr_scale %||% "auto",
                  fix_bottom = input$dr_fix_bottom %||% NA, fix_top = input$dr_fix_top %||% NA,
                  boot_stat = input$boot_stat %||% "auto", boot_R = as.integer(input$boot_R %||% 2000),
                  seed = if (isTRUE(input$boot_seed > 0)) as.integer(input$boot_seed) else 2024L,
-                 cor_method = input$cor_method %||% "pearson")
+                 cor_method = input$cor_method %||% "pearson",
+                 vol_groups = input$vol_groups, vol_transform = input$vol_transform, vol_method = input$vol_method,
+                 vol_adjust = input$vol_adjust, vol_q = input$vol_q, vol_fc = input$vol_fc)
+    opts <- c(opts, extra)
     res <- tryCatch(shiny::withProgress(message = if (startsWith(test, "boot")) "Resampling your data\u2026" else "Analysing\u2026",
                                         run_analysis(rv$tbl, test, opts)),
                     error = function(e) {
@@ -402,7 +419,7 @@ app_server <- function(input, output, session) {
     shiny::req(res)
     pw_log("INFO", "analysis_run", test = test, shape = pw_table_shape(rv$tbl))
     rv$result <- res
-    rv$last_run <- list(test = test, opts = opts)
+    rv$last_run <- list(test = test, opts = opts, advice = tryCatch(advice(), error = function(e) NULL))
     g <- switch(test, roc = "roc", boot_diff = if (nlevels(column_long(rv$tbl)$group) >= 2) "estimation" else NULL, boot_cor = "boot_dist", dose_response = "dose_curve", reverse_km = "reverse_km", km_logrank = , km_gehan = "km",
                 twoway_anova = , twoway_log = if (isTRUE(res$extra$p_interaction < res$alpha)) "interaction" else NULL, NULL)
     if (!is.null(g)) shiny::updateSelectInput(session, "g_graph_type", selected = g)
@@ -443,6 +460,14 @@ app_server <- function(input, output, session) {
           shiny::tags$button(class = "btn btn-sm btn-outline-secondary", onclick = "pwCopy('pw-report')",
                              shiny::icon("copy"), " Copy"),
           shiny::downloadButton("dl_results", "Results to Excel", class = "btn-sm btn-outline-secondary")),
+        shiny::tags$details(class = "pw-method mt-3", open = NA, shiny::tags$summary(shiny::icon("file-code"), " Methods paragraph & reproducible analysis"),
+          shiny::div(class = "pw-report small mt-2", id = "pw-methods", shiny::textOutput("methods_text", inline = TRUE)),
+          shiny::div(class = "d-flex flex-wrap gap-1 mt-1",
+            shiny::tags$button(class = "btn btn-sm btn-outline-secondary", onclick = "pwCopy('pw-methods')", shiny::icon("copy"), " Copy methods"),
+            shiny::downloadButton("dl_script", "R script", class = "btn-sm btn-outline-primary"),
+            shiny::downloadButton("dl_rdata", "Data (CSV)", class = "btn-sm btn-outline-secondary"),
+            shiny::downloadButton("dl_record", "Analysis record", class = "btn-sm btn-outline-secondary")),
+          shiny::p(class = "small text-muted mt-1 mb-0", "The R script contains the data and reproduces this result exactly with the same R functions (run it with Rscript or in RStudio). The record lists the rules that chose the test, every check, any override, and the software versions. The methods paragraph covers the SAMPL reporting items.")),
         shiny::tags$details(class = "pw-method mt-3", shiny::tags$summary(shiny::icon("book"), " Method & references (cite these in your methods section)"),
           shiny::p(class = "small mt-2", sprintf("Analysis: %s, performed in Plotwise using R.", r$label)),
           shiny::tags$ol(class = "pw-refs", lapply(result_refs(r), shiny::tags$li)))
@@ -465,6 +490,40 @@ app_server <- function(input, output, session) {
     )
   })
 
+  # heatmaps with many variables need more height (one row per variable)
+  shiny::observeEvent(input$g_graph_type, {
+    shiny::req(rv$tbl, rv$tbl$type == "multivariable", input$g_graph_type %in% c("heatmap", "corr_heatmap"))
+    k <- tryCatch(ncol(multivariable_split(rv$tbl)$numeric), error = function(e) 0)
+    h <- min(12, round(if (input$g_graph_type == "heatmap") 2.2 + 0.16 * k else 1.5 + 0.3 * k, 1))
+    if (k > 12 && (input$g_height %||% 4) < h) {
+      shiny::updateNumericInput(session, "g_height", value = h)
+      if (input$g_graph_type == "corr_heatmap") shiny::updateNumericInput(session, "g_width", value = h + 1)
+      shiny::showNotification(sprintf("Graph size increased to fit %d variables (Size & export).", k), duration = 4)
+    }
+  }, ignoreInit = TRUE)
+
+  # volcano: which two groups (multivariable tables)
+  shiny::observeEvent(list(rv$tbl, input$goal), {
+    shiny::req(rv$tbl, rv$tbl$type == "multivariable", identical(input$goal, "volcano"))
+    g <- tryCatch(levels(multivariable_split(rv$tbl)$group), error = function(e) NULL); shiny::req(length(g) >= 2)
+    cur <- shiny::isolate(input$vol_groups)
+    shiny::updateSelectizeInput(session, "vol_groups", choices = g, selected = if (length(cur) == 2 && all(cur %in% g)) cur else g[1:2])
+  })
+  shiny::observeEvent(rv$result, { if (identical(rv$result$test, "volcano")) shiny::updateSelectInput(session, "g_graph_type", selected = "volcano") })
+
+  # ---- analysis record: R script, data, rule trail, methods (SAMPL) ----------------------
+  output$methods_text <- shiny::renderText({ rec <- record(); if (is.null(rec)) "" else rec$methods })
+  record <- shiny::reactive({
+    r <- rv$result; lr <- rv$last_run; shiny::req(r, lr, rv$tbl)
+    tryCatch(analysis_record(rv$tbl, lr$test, lr$opts, r, lr$advice), error = function(e) { pw_log_error(e, "record_failed", test = lr$test); NULL })
+  })
+  output$dl_script <- shiny::downloadHandler(filename = function() sprintf("plotwise_%s.R", rv$result$test),
+    content = function(file) { rec <- record(); shiny::req(rec); pw_log("INFO", "record_export", what = "script", test = rv$result$test); writeLines(rec$script, file) })
+  output$dl_rdata <- shiny::downloadHandler(filename = function() "plotwise_data.csv",
+    content = function(file) { rec <- record(); shiny::req(rec); utils::write.csv(rec$data, file, row.names = FALSE) })
+  output$dl_record <- shiny::downloadHandler(filename = function() sprintf("plotwise_%s_record.txt", rv$result$test),
+    content = function(file) { rec <- record(); shiny::req(rec); pw_log("INFO", "record_export", what = "record", test = rv$result$test); writeLines(record_text(rec), file) })
+
   output$dl_results <- shiny::downloadHandler(
     filename = function() paste0("plotwise_", rv$result$test, ".xlsx"),
     content = function(file) {
@@ -476,6 +535,9 @@ app_server <- function(input, output, session) {
       if (!is.null(r$extra$ratios)) sheets$`Odds and risk` <- r$extra$ratios
       if (!is.null(r$extra$loadings)) sheets$Loadings <- r$extra$loadings
       sheets$References <- data.frame(Reference = result_refs(r))
+      rec <- tryCatch(record(), error = function(e) NULL)
+      if (!is.null(rec)) { sheets$`Methods (SAMPL)` <- data.frame(Methods = rec$methods); sheets$`Rule trail` <- rec$trail; sheets$Software <- rec$versions
+                           sheets$`Analysed data` <- rec$data }
       for (nm in names(r$extra$tables)) sheets[[substr(gsub("[^A-Za-z0-9 ()-]", "", nm), 1, 31)]] <- r$extra$tables[[nm]]
       writexl::write_xlsx(Filter(Negate(is.null), sheets), file)
     })
@@ -541,6 +603,10 @@ app_server <- function(input, output, session) {
       ellipses = input$g_ellipses, point_labels = input$g_point_labels,
       km_ci = input$g_km_ci, km_censor = input$g_km_censor, km_risk = input$g_km_risk, km_median = input$g_km_median,
       km_percent = input$g_km_percent, dose_ec50 = input$g_dose_ec50,
+      volcano_labels = input$g_volcano_labels, hm_scale = input$g_hm_scale, hm_dist = input$g_hm_dist, hm_link = input$g_hm_link,
+      hm_cluster = input$g_hm_cluster, hm_cor = input$g_hm_cor, hm_palette = input$g_hm_palette,
+      y_break = input$g_y_break, y_break_from = input$g_y_break_from %||% NA, y_break_to = input$g_y_break_to %||% NA,
+      y_break_upper = input$g_y_break_upper,
       width = max(1, input$g_width %||% 5), height = max(1, input$g_height %||% 4),
       dpi = min(1200, max(150, as.numeric(input$g_dpi %||% 300))))
     s <- Filter(Negate(is.null), s)
@@ -558,6 +624,20 @@ app_server <- function(input, output, session) {
       pw_log_error(e, "plot_failed", graph = spec()$graph_type, shape = pw_table_shape(rv$tbl))
       ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = paste("Cannot draw this graph:\n", conditionMessage(e))) + ggplot2::theme_void()
     })
+  })
+
+  # ---- y-axis break: suggest a gap, explain the trade-off ------------------------------------
+  shiny::observeEvent(input$g_y_break, {
+    if (!isTRUE(input$g_y_break) || !is.na(input$g_y_break_from %||% NA)) return()
+    sg <- tryCatch(suggest_axis_break(rv$tbl), error = function(e) NULL)
+    if (!is.null(sg)) { shiny::updateNumericInput(session, "g_y_break_from", value = sg[1]); shiny::updateNumericInput(session, "g_y_break_to", value = sg[2]) }
+  })
+  output$y_break_note <- shiny::renderUI({
+    s <- spec(); shiny::req(rv$tbl)
+    msg <- if (!axis_break_ok(rv$tbl, s)) "Not available for this graph type or with a logarithmic axis."
+      else if (s$graph_type %in% c("bar", "grouped_bar")) "With a break, bar lengths are no longer proportional to the values. Show the points too, and consider a logarithmic axis instead (Cleveland 1985)."
+      else "Use a break only to show a few much larger values; say so in the legend (Cleveland 1985)."
+    shiny::p(class = "small text-muted mb-1", msg)
   })
 
   # ---- interactive view: click a group to edit its values in the data panel --------------
@@ -589,7 +669,9 @@ app_server <- function(input, output, session) {
       contingency = { r <- as.character(d[[1]]); r <- r[!is.na(r) & r != ""]; stats::setNames(paste0("row:", r), r) },
       xy = stats::setNames(paste0("ser:", names(d)[-1]), names(d)[-1]),
       survival = { g <- levels(survival_long(tb)$group); stats::setNames(paste0("grp:", g), g) },
-      multivariable = { g <- multivariable_split(tb)$group; if (is.null(g)) character() else stats::setNames(paste0("grp:", levels(g)), levels(g)) })
+      multivariable = { g <- multivariable_split(tb)$group; if (is.null(g)) character() else stats::setNames(paste0("grp:", levels(g)), levels(g)) },
+      nested = { l <- nested_long(tb); g <- levels(l$group); u <- unique(paste0(as.character(l$group), "||", as.character(l$unit)))
+        c(stats::setNames(paste0("grp:", g), paste0(g, " (all)")), stats::setNames(paste0("unit:", u), sub("||", " \u00B7 ", u, fixed = TRUE))) })
     c("All data" = "all", ch)
   })
 
@@ -605,7 +687,9 @@ app_server <- function(input, output, session) {
         list(rows = which(txt(d[[1]]) == ab[1] & txt(d[[2]]) == ab[2]), cols = names(d)[1:3], ro = names(d)[1:2]) },
       row = list(rows = which(txt(d[[1]]) == val), cols = names(d), ro = names(d)[1]),
       ser = list(rows = all_rows, cols = c(names(d)[1], val), ro = character()),
-      grp = { gcol <- if (tb$type == "survival") names(d)[3] else multivariable_split(tb)$group_name
+      unit = { gu <- strsplit(val, "||", fixed = TRUE)[[1]]
+        list(rows = which(txt(d[[1]]) == gu[1] & txt(d[[2]]) == gu[2]), cols = names(d)[1:3], ro = names(d)[1:2]) },
+      grp = { gcol <- if (tb$type == "survival") names(d)[3] else if (tb$type == "nested") names(d)[1] else multivariable_split(tb)$group_name
         list(rows = which(txt(d[[gcol]]) == val), cols = names(d), ro = gcol) },
       list(rows = all_rows, cols = names(d), ro = character()))
   }
@@ -631,7 +715,7 @@ app_server <- function(input, output, session) {
   })
 
   output$sel_note <- shiny::renderUI({
-    clickable <- !is.null(rv$tbl) && rv$tbl$type %in% c("column", "grouped", "contingency", "xy") &&
+    clickable <- !is.null(rv$tbl) && rv$tbl$type %in% c("column", "grouped", "contingency", "xy", "nested") &&
       !isTRUE(input$g_graph_type %in% c("roc", "estimation", "boot_dist", "before_after"))
     shiny::p(class = "small text-muted mt-2",
       if (clickable) "Click a group (or point) in the interactive view to show its values here. " else "Choose which values to show above. ",
@@ -651,6 +735,7 @@ app_server <- function(input, output, session) {
         column = paste0("col:", hit$.col),
         grouped = paste0("ab:", txt(d[[1]][hit$.row]), "||", txt(d[[2]][hit$.row])),
         xy = if (isTRUE(tb$replicates)) "all" else paste0("ser:", hit$.col),
+        nested = paste0("unit:", txt(d[[1]][hit$.row]), "||", txt(d[[2]][hit$.row])),
         "all")
       rv$sel_point <- list(row = hit$.row, col = hit$.col)
       rv$sel <- key
@@ -668,6 +753,8 @@ app_server <- function(input, output, session) {
           if (gt == "interaction") paste0("a:", a[i]) else {
             j <- round((ck$x - i) / (0.8 / length(b)) + (length(b) + 1) / 2)
             j <- min(max(j, 1), length(b)); paste0("ab:", a[i], "||", b[j]) } } },
+      nested = { lv <- levels(nested_long(apply_order(tb, current_order()))$group); i <- round(ck$x)
+        if (i >= 1 && i <= length(lv)) paste0("grp:", lv[i]) },
       contingency = { lv <- rownames(contingency_matrix(apply_order(tb, current_order()))); i <- round(ck$x)
         if (i >= 1 && i <= length(lv)) paste0("row:", lv[i]) },
       xy = { l <- xy_long(tb); if (nrow(l)) {
@@ -762,12 +849,13 @@ app_server <- function(input, output, session) {
     for (k in c("point_size", "point_alpha", "jitter", "bar_width", "bar_alpha", "line_width", "err_width", "base_size", "x_angle", "sig_size",
                 "gap_title_x", "gap_title_y", "gap_ticks", "gap_legend"))
       shiny::updateSliderInput(session, paste0("g_", k), value = d[[k]])
-    for (k in c("show_points", "bold_titles", "y_log", "y_from_zero", "sig_show", "sig_hide_ns", "fit_line", "fit_ci", "ellipses", "point_labels"))
+    for (k in c("show_points", "bold_titles", "y_log", "y_from_zero", "sig_show", "sig_hide_ns", "fit_line", "fit_ci", "ellipses", "point_labels", "y_break"))
       shiny::updateCheckboxInput(session, paste0("g_", k), value = d[[k]])
     for (k in c("palette", "theme", "font_family", "legend_pos")) shiny::updateSelectInput(session, paste0("g_", k), selected = d[[k]])
     shiny::updateSelectInput(session, "g_point_shape", selected = d$point_shape)
     for (k in c("title", "x_title", "y_title")) shiny::updateTextInput(session, paste0("g_", k), value = "")
     shiny::updateNumericInput(session, "g_y_min", value = NA); shiny::updateNumericInput(session, "g_y_max", value = NA)
+    shiny::updateNumericInput(session, "g_y_break_from", value = NA); shiny::updateNumericInput(session, "g_y_break_to", value = NA)
     shiny::updateNumericInput(session, "g_width", value = 5); shiny::updateNumericInput(session, "g_height", value = 4)
     shiny::updateSliderInput(session, "g_dpi", value = 300)
   })
@@ -838,7 +926,7 @@ app_server <- function(input, output, session) {
       shiny::p(n$why), shiny::p(class = "small text-muted", "Example: ", n$example),
       shiny::actionButton("dt_use_power", "Open the sample size calculator", class = "btn-primary"))
     else shiny::tagList(
-      shiny::div(class = "pw-reco mt-1", shiny::icon("circle-check"), " ", shiny::strong(TESTS[[n$test]]$label)),
+      shiny::div(class = "pw-reco mt-1", shiny::icon("circle-check"), " ", shiny::strong(n$label %||% TESTS[[n$test]]$label)),
       shiny::tags$dl(class = "pw-dt-leafinfo mt-2",
         shiny::tags$dt("Why"), shiny::tags$dd(n$why),
         shiny::tags$dt("Data layout"), shiny::tags$dd(sprintf("%s table: %s", TABLE_TYPES[[n$type]]$label, TABLE_TYPES[[n$type]]$what)),
@@ -862,14 +950,14 @@ app_server <- function(input, output, session) {
     n <- DTREE[[utils::tail(rv$dt_path, 1)]]; shiny::req(isTRUE(n$leaf), !is.null(n$test))
     ex <- if (sample) example_for_test(n$test, n$type)
     tb <- if (!sample) empty_table(n$type) else example_table(ex)
-    if (n$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc") && sample && ncol(tb$data) > 2) tb$data <- tb$data[1:2]
+    if (n$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc") && sample && n$type == "column" && ncol(tb$data) > 2) tb$data <- tb$data[1:2]
     if (n$test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman")) tb$paired <- TRUE
     pw_log("INFO", "decision_map_used", test = n$test, sample = sample)
     load_table(tb, popup = FALSE, goal = n$goal, graph = if (n$test == "roc") "roc" else if (n$test == "dose_response") "dose_curve" else NULL)
     rv$preset_test <- n$test
     if (sample) apply_presets(EXAMPLES[[ex]])
     bslib::nav_select("nav", if (sample) "analyze" else "data")
-    shiny::showNotification(sprintf("Set up for %s. %s", TESTS[[n$test]]$label,
+    shiny::showNotification(sprintf("Set up for %s. %s", n$label %||% TESTS[[n$test]]$label,
                                     if (sample) "Click 'Run analysis' to see the result." else "Enter your data, then go to Analyze."), duration = 6)
   }
   shiny::observeEvent(input$dt_use_sample, dt_use(TRUE))
@@ -1028,6 +1116,9 @@ app_server <- function(input, output, session) {
     ggplot2::ggsave(f, p, width = w / 96, height = h / 96, dpi = 96 * pr, device = "png", bg = "white")
     list(src = f, contentType = "image/png", alt = "Power curve", style = sprintf("width:100%%;height:auto;aspect-ratio:%d/%d;", w, h))
   }, deleteFile = TRUE)
+
+  # ---- experimental design: declaration, analysis level, override -------------------------
+  dz <- design_server(input, output, session, rv, list(load_table = load_table, remember = remember, rerun_last = rerun_last))
 
   # ---- specialised modules (qPCR, batch correction) --------------------------------------
   modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl)))

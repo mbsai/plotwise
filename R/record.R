@@ -1,0 +1,349 @@
+# Analysis record ----------------------------------------------------------------------------
+# Every analysis can be exported as something a reviewer can rerun and a methods section can
+# quote (brief: work package 2):
+#   * an R script that reproduces the result from the data, with the same package calls the
+#     app uses (the data are embedded, so the script runs on its own);
+#   * R and package versions;
+#   * the rule trail: which advisor rule fired, every assumption check, any override;
+#   * a methods paragraph covering the SAMPL items (Lang & Altman 2015): test, sidedness,
+#     alpha, software and versions, n per group with the unit defined, effect size with CI,
+#     assumption checks and the multiple-comparison method.
+# The tests run each script with Rscript and compare its p value and effect size to the app's.
+
+RECORD_PACKAGES <- list(
+  welch_anova = "rstatix", kruskal = "rstatix", rm_anova = "rstatix", friedman = "rstatix",
+  twoway_anova = c("car", "emmeans"), twoway_log = c("car", "emmeans"),
+  km_logrank = "survival", km_gehan = "survival", reverse_km = "survival",
+  roc = "pROC", volcano = character(), boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
+
+#' One number that summarises the effect, for the reproduction check (NA when there is none)
+record_effect <- function(res) {
+  if (!is.null(res$effect$value)) return(unname(res$effect$value))
+  switch(res$test,
+    mixed_model = res$main$Difference %||% res$main$F,
+    pearson = , spearman = res$main[[if (res$test == "pearson") "r" else "rho"]][1],
+    linreg = res$main$Slope[1],
+    dose_response = res$main$LogEC50[1],
+    boot_diff = res$main[[2]][1],
+    boot_cor = res$main$r[1],
+    volcano = res$main[[res$extra$fc_name]][1],
+    twoway_anova = , twoway_log = res$main$F[3],
+    km_logrank = , km_gehan = res$extra$tables$`Hazard ratios (Cox)`$`Hazard ratio`[1],
+    NA_real_)
+}
+
+#' Data frame -> CSV text that reads back to exactly the same numbers
+exact_csv <- function(d) {
+  d <- as.data.frame(d, check.names = FALSE)
+  txt <- which(!vapply(d, is.numeric, TRUE))          # only text columns are quoted
+  for (nm in names(d)) if (is.numeric(d[[nm]])) {
+    v <- d[[nm]]; s <- format(v, digits = 15, trim = TRUE, scientific = FALSE)
+    bad <- function(s) any(is.finite(v) & suppressWarnings(as.numeric(s)) != v, na.rm = TRUE)
+    if (bad(s)) s <- formatC(v, digits = 17, format = "g")
+    if (bad(s)) s <- sprintf("%a", v)                       # hexadecimal: always exact
+    s[is.na(v)] <- "NA"; d[[nm]] <- s
+  }
+  con <- textConnection("out", "w", local = TRUE)
+  utils::write.csv(d, con, row.names = FALSE, quote = if (length(txt)) txt else FALSE); close(con)
+  paste(out, collapse = "\n")
+}
+
+q <- function(x) paste(deparse(x, width.cutoff = 500L), collapse = "")
+fn_src <- function(name) paste0(name, " <- ", paste(deparse(get(name), width.cutoff = 500L), collapse = "\n"))
+
+#' The analysis-ready data exported with the record, and how to read it in the script.
+record_data <- function(tbl, test, opts = list(), res = NULL) {
+  if (tbl$type == "nested") {
+    l <- nested_long(tbl)
+    return(list(data = data.frame(group = as.character(l$group), unit = as.character(l$unit), value = l$value),
+                note = "one row per sub-sample: group, unit and value", levels = levels(l$group)))
+  }
+  if (test %in% c("dose_response")) {
+    pr <- dose_prep(tbl, opts$x_scale %||% "auto")
+    return(list(data = data.frame(lx = pr$data$lx, y = pr$data$y, series = as.character(pr$data$series)),
+                note = sprintf("one row per point; lx = %s, y = response", if (pr$scale == "conc") "log10(concentration)" else "X as entered (already log)"),
+                levels = levels(pr$data$series)))
+  }
+  switch(TESTS[[test]]$family,
+    column = { tb <- tbl; if (test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman")) tb$paired <- TRUE
+      l <- column_long(tb)
+      list(data = data.frame(group = as.character(l$group), value = l$value, subject = l$subject),
+           note = "one row per value: group, value and subject (row of the table; used to pair values)", levels = levels(l$group)) },
+    xy = { l <- xy_long(tbl); list(data = data.frame(x = l$x, y = l$y, series = as.character(l$series)), note = "one row per XY pair", levels = levels(l$series)) },
+    grouped = { l <- grouped_long(tbl); list(data = data.frame(A = as.character(l$A), B = as.character(l$B), value = l$value),
+                                             note = "one row per value: factor A, factor B and value", levels = list(A = levels(l$A), B = levels(l$B))) },
+    contingency = { m <- contingency_matrix(tbl); list(data = cbind(data.frame(group = rownames(m)), as.data.frame(m, check.names = FALSE)),
+                                                       note = "counts: one row per group, one column per outcome", levels = rownames(m)) },
+    survival = { l <- survival_long(tbl); list(data = data.frame(time = l$time, event = l$event, group = as.character(l$group)),
+                                               note = "one row per subject: time, event (1 = event, 0 = censored) and group", levels = levels(l$group)) },
+    multivariable = { s <- multivariable_split(tbl); d <- s$numeric; if (!is.null(s$group)) d <- cbind(group = as.character(s$group), d)
+      list(data = d, note = "one row per sample; numeric variables", levels = if (is.null(s$group)) NULL else levels(s$group)) })
+}
+
+#' R code for the analysis itself (after the data have been read into `d`)
+record_code <- function(tbl, test, opts, res, rd) {
+  alpha <- opts$alpha %||% 0.05
+  lv <- q(rd$levels)
+  col_prep <- function(paired) c(
+    sprintf("d$group <- factor(d$group, levels = %s)", lv),
+    "long <- d",
+    if (paired) "g <- lapply(split(long, long$group), function(x) x$value[order(x$subject)])   # pairs matched by subject"
+    else "g <- split(long$value, long$group)",
+    "a <- g[[1]]; b <- g[[2]]   # comparisons are second group minus first")
+  ui <- res$unit_info
+  nested_prep <- NULL
+  if (tbl$type == "nested" && !identical(ui$level, "mixed") && is.null(res$override)) {
+    st <- ui$structure
+    nested_prep <- c(
+      sprintf("d$group <- factor(d$group, levels = %s)", lv),
+      sprintf("# One value per %s: the mean of its %s (avoids pseudoreplication)", table_design(tbl)$unit_name, plural_word(2, table_design(tbl)$sub_name)),
+      "u <- aggregate(value ~ group + unit, data = d, FUN = mean)",
+      "u <- u[order(u$group, match(u$unit, unique(d$unit))), ]   # groups in order, units in data order",
+      if (st == "independent") c("long <- data.frame(group = u$group, value = u$value)", "g <- split(long$value, long$group)")
+      else c(sprintf("# the same units are in every group: keep units measured in all %d groups and pair by unit", length(rd$levels)),
+             "keep <- names(which(table(u$unit) == nlevels(u$group)))",
+             "u <- u[u$unit %in% keep, ]",
+             "long <- data.frame(group = u$group, value = u$value, subject = factor(u$unit))",
+             "g <- lapply(split(long, long$group), function(x) x$value[order(x$subject)])"),
+      "a <- g[[1]]; if (length(g) > 1) b <- g[[2]]")
+  }
+  if (tbl$type == "nested" && !is.null(res$override))
+    nested_prep <- c(sprintf("d$group <- factor(d$group, levels = %s)", lv),
+                     sprintf("# OVERRIDE recorded by the user: every %s treated as independent. Reason: %s", table_design(tbl)$sub_name, res$override$reason),
+                     "long <- d", "g <- split(long$value, long$group)", "a <- g[[1]]; b <- g[[2]]")
+  prep <- function(paired = FALSE) if (!is.null(nested_prep)) nested_prep else col_prep(paired)
+  t <- res$test
+  switch(t,
+    describe = c(prep(), "summary_table <- do.call(rbind, lapply(g, function(x) c(n = length(x), mean = mean(x), sd = sd(x), median = median(x))))",
+                 "print(summary_table)", "p <- NA; effect <- NA"),
+    one_sample_t = c(prep(), sprintf("mu <- %s", q(opts$mu %||% 0)), "x <- g[[1]]", "tt <- t.test(x, mu = mu)", "print(tt)",
+                     "p <- tt$p.value", "effect <- (mean(x) - mu) / sd(x)   # Cohen's d"),
+    one_sample_wilcox = c(prep(), sprintf("mu <- %s", q(opts$mu %||% 0)), "x <- g[[1]]", "wt <- suppressWarnings(wilcox.test(x, mu = mu))", "print(wt)",
+                          "p <- wt$p.value", "effect <- NA"),
+    welch_t = , student_t = c(prep(), sprintf("tt <- t.test(b, a, var.equal = %s)", t == "student_t"), "print(tt)",
+                              "sp <- sqrt(((length(a) - 1) * var(a) + (length(b) - 1) * var(b)) / (length(a) + length(b) - 2))",
+                              "p <- tt$p.value", "effect <- (mean(b) - mean(a)) / sp   # Cohen's d (pooled SD)"),
+    mann_whitney = c(prep(), "wt <- suppressWarnings(wilcox.test(b, a, conf.int = TRUE, exact = NULL))", "print(wt)",
+                     "p <- wt$p.value", "effect <- abs(qnorm(p / 2)) / sqrt(length(a) + length(b))   # r = |z| / sqrt(N)"),
+    paired_t = c(prep(TRUE), "tt <- t.test(b, a, paired = TRUE)", "print(tt)", "p <- tt$p.value", "effect <- mean(b - a) / sd(b - a)   # Cohen's dz"),
+    wilcoxon_paired = c(prep(TRUE), "wt <- suppressWarnings(wilcox.test(b, a, paired = TRUE))", "print(wt)", "p <- wt$p.value",
+                        "effect <- abs(qnorm(p / 2)) / sqrt(length(a))   # r = |z| / sqrt(pairs)"),
+    anova = c(prep(), "fit <- aov(value ~ group, data = long)", "tab <- summary(fit)[[1]]", "print(tab)", "print(TukeyHSD(fit))",
+              "p <- tab$`Pr(>F)`[1]", "effect <- tab$`Sum Sq`[1] / sum(tab$`Sum Sq`)   # eta squared"),
+    welch_anova = c(prep(), "ow <- oneway.test(value ~ group, data = long, var.equal = FALSE)", "print(ow)",
+                    "print(rstatix::games_howell_test(long, value ~ group))", "p <- ow$p.value", "effect <- NA"),
+    kruskal = c(prep(), "kt <- kruskal.test(value ~ group, data = long)", "print(kt)",
+                "print(rstatix::dunn_test(long, value ~ group, p.adjust.method = \"holm\"))",
+                "p <- kt$p.value", "k <- nlevels(long$group); N <- nrow(long)",
+                "effect <- max(0, (unname(kt$statistic) - k + 1) / (N - k))   # eta squared [H]"),
+    rm_anova = c(prep(TRUE), if (is.null(nested_prep)) "long$subject <- factor(long$subject)",
+                 "at <- rstatix::anova_test(long, dv = value, wid = subject, within = group)",
+                 "tab <- rstatix::get_anova_table(at, correction = \"auto\")", "print(tab)",
+                 "print(rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = \"holm\"))",
+                 "p <- tab$p[1]", "effect <- tab$ges[1]   # generalised eta squared"),
+    friedman = c(prep(TRUE), if (is.null(nested_prep)) "long$subject <- factor(long$subject)",
+                 "ft <- friedman.test(value ~ group | subject, data = long)", "print(ft)",
+                 "p <- ft$p.value", "effect <- unname(ft$statistic) / (nlevels(long$subject) * (nlevels(long$group) - 1))   # Kendall's W"),
+    mixed_model = { r <- res$extra$random
+      c(sprintf("d$group <- factor(d$group, levels = %s)", lv), "d$unit <- factor(d$unit, levels = unique(d$unit))",
+        sprintf("fit <- nlme::lme(value ~ group, random = %s, data = d, method = \"REML\")", r),
+        "print(summary(fit))", "av <- nlme::anova.lme(fit)", "print(av)",
+        if (length(rd$levels) > 2) "print(summary(pairs(emmeans::emmeans(fit, \"group\", mode = \"containment\"), adjust = \"tukey\"), infer = TRUE))",
+        "p <- av[\"group\", \"p-value\"]",
+        if (length(rd$levels) == 2) "effect <- unname(nlme::fixef(fit)[2])   # difference (second group - first)" else "effect <- av[\"group\", \"F-value\"]") },
+    pearson = , spearman = c(sprintf("d$series <- factor(d$series, levels = %s)", lv), "p <- NA; effect <- NA",
+      "for (s in levels(d$series)) {", "  x <- d[d$series == s, ]", "  if (nrow(x) < 3) next",
+      sprintf("  ct <- suppressWarnings(cor.test(x$x, x$y, method = \"%s\", exact = FALSE))", t), "  cat(s, \":\\n\"); print(ct)",
+      "  if (is.na(p)) { p <- ct$p.value; effect <- unname(ct$estimate) }", "}"),
+    linreg = c(sprintf("d$series <- factor(d$series, levels = %s)", lv), "p <- NA; effect <- NA",
+      "for (s in levels(d$series)) {", "  x <- d[d$series == s, ]", "  if (nrow(x) < 3) next",
+      "  fit <- lm(y ~ x, data = x)", "  cat(s, \":\\n\"); print(summary(fit)); print(confint(fit))",
+      "  if (is.na(p)) { p <- summary(fit)$coefficients[2, 4]; effect <- unname(coef(fit)[2]) }", "}"),
+    chisq = c("m <- as.matrix(d[-1]); rownames(m) <- d$group", "ct <- suppressWarnings(chisq.test(m, correct = FALSE))", "print(ct)",
+              "p <- ct$p.value", "effect <- sqrt(unname(ct$statistic) / (sum(m) * (min(dim(m)) - 1)))   # Cramer's V"),
+    fisher = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
+               "ft <- tryCatch(fisher.test(m), error = function(e) fisher.test(m, simulate.p.value = TRUE, B = 1e5))", "print(ft)",
+               "p <- ft$p.value", "effect <- NA"),
+    twoway_anova = , twoway_log = c(
+      sprintf("d$A <- factor(d$A, levels = %s); d$B <- factor(d$B, levels = %s)", q(rd$levels$A), q(rd$levels$B)),
+      if (t == "twoway_log") "d$value <- log10(d$value)   # analysed on the log10 scale",
+      "fit <- lm(value ~ A * B, data = d, contrasts = list(A = \"contr.sum\", B = \"contr.sum\"))",
+      "av <- car::Anova(fit, type = 3)   # Type III sums of squares", "print(av)",
+      "print(summary(emmeans::contrast(emmeans::emmeans(fit, ~ B | A), \"pairwise\"), by = NULL, adjust = \"sidak\", infer = TRUE))",
+      "p <- min(av[c(\"A\", \"B\", \"A:B\"), \"Pr(>F)\"])   # smallest of the three p values, as reported by Plotwise",
+      "effect <- av[\"A:B\", \"F value\"]   # interaction F"),
+    km_logrank = , km_gehan = c(sprintf("d$group <- factor(d$group, levels = %s)", lv),
+      sprintf("sd <- survival::survdiff(survival::Surv(time, event) ~ group, data = d, rho = %d)   # rho = 0: log-rank; 1: Gehan-Breslow-Wilcoxon", as.integer(t == "km_gehan")),
+      "print(sd)", "print(survival::survfit(survival::Surv(time, event) ~ group, data = d))",
+      "cx <- survival::coxph(survival::Surv(time, event) ~ group, data = d)", "print(summary(cx))",
+      "p <- pchisq(sd$chisq, nlevels(d$group) - 1, lower.tail = FALSE)", "effect <- unname(exp(coef(cx))[1])   # hazard ratio"),
+    reverse_km = c("fit <- survival::survfit(survival::Surv(time, 1 - event) ~ 1, data = d)   # reverse Kaplan-Meier", "print(fit)",
+                   "p <- NA; effect <- NA"),
+    roc = c(sprintf("d$group <- factor(d$group, levels = %s)", lv), "g <- split(d$value, d$group)   # first group = negatives, second = positives",
+            "r <- pROC::roc(controls = g[[1]], cases = g[[2]], direction = \"auto\", quiet = TRUE)", "print(r)",
+            "print(pROC::ci.auc(r, method = \"delong\"))",
+            "print(pROC::coords(r, \"best\", best.method = \"youden\", ret = c(\"threshold\", \"sensitivity\", \"specificity\"), transpose = FALSE))",
+            "p <- suppressWarnings(wilcox.test(g[[2]], g[[1]])$p.value)   # tests AUC = 0.5", "effect <- as.numeric(pROC::auc(r))"),
+    pca = c("X <- d[vapply(d, is.numeric, TRUE)]", "X <- X[vapply(X, function(v) sd(v) > 0, TRUE)]",
+            sprintf("pc <- prcomp(X, center = TRUE, scale. = %s)", isTRUE(opts$scale %||% TRUE)), "print(summary(pc))", "print(pc$rotation)",
+            "p <- NA; effect <- summary(pc)$importance[2, 1]   # proportion of variance, PC1"),
+    volcano = { e <- res$extra
+      c(sprintf("groups <- %s   # reference group first", q(e$groups)),
+        "num <- d[vapply(d, is.numeric, TRUE)]",
+        "keep <- d$group %in% groups",
+        "X <- as.matrix(num[keep, ]); grp <- factor(d$group[keep], levels = groups)",
+        if (e$transform == "log2") "Y <- log2(X)   # fold changes on the log2 scale" else "Y <- X",
+        "a <- Y[grp == groups[1], , drop = FALSE]; b <- Y[grp == groups[2], , drop = FALSE]",
+        sprintf("fc <- colMeans(b) - colMeans(a)   # %s", e$fc_name),
+        "p_raw <- vapply(seq_len(ncol(Y)), function(j) {",
+        "  if (sd(Y[, j]) == 0) return(NA_real_)",
+        if (e$method == "mann_whitney") "  suppressWarnings(wilcox.test(b[, j], a[, j])$p.value)" else "  t.test(b[, j], a[, j])$p.value   # Welch's t test",
+        "}, 0)",
+        sprintf("p_adj <- p.adjust(p_raw, \"%s\")", e$adjust),
+        sprintf("result <- ifelse(!is.na(p_adj) & p_adj <= %s & abs(fc) >= %s, ifelse(fc > 0, \"Up\", \"Down\"), \"Not significant\")", e$q, e$fc),
+        "tab <- data.frame(variable = colnames(Y), fc = fc, p = p_raw, p_adj = p_adj, result = result)",
+        "tab <- tab[order(tab$p), ]; print(tab, row.names = FALSE)",
+        "p <- min(p_adj, na.rm = TRUE)   # smallest adjusted p", "effect <- tab$fc[1]   # fold change of the top variable") },
+    boot_diff = c(prep(isTRUE(tbl$paired) && tbl$type == "column"),
+      "# Plotwise's bootstrap functions (identical to the app's code)", sprintf("BOOT_PERMS <- %d", BOOT_PERMS),
+      fn_src("boot_stat_fun"), fn_src("boot_summary"), fn_src("perm_p"), fn_src("boot_pair"),
+      sprintf("R <- %dL; seed <- %dL; conf <- %s; stat <- %s; paired <- %s", as.integer(opts$boot_R %||% 2000), as.integer(opts$seed %||% 2024),
+              q(1 - alpha), q(res$extra$stat %||% "mean"), isTRUE(tbl$paired)),
+      "lv <- names(g); k <- length(g)",
+      "pairs <- if (k == 2) matrix(lv, nrow = 2) else utils::combn(lv, 2)",
+      "res <- lapply(seq_len(ncol(pairs)), function(j) boot_pair(g[[pairs[1, j]]], g[[pairs[2, j]]], paired, stat, R, seed + 100 * j, conf))",
+      "pv <- vapply(res, `[[`, 0, \"p\"); padj <- if (k > 2) p.adjust(pv, \"holm\") else pv",
+      "print(data.frame(comparison = paste(pairs[2, ], \"-\", pairs[1, ]), estimate = vapply(res, `[[`, 0, \"est\"), lower = vapply(res, `[[`, 0, \"lo\"), upper = vapply(res, `[[`, 0, \"hi\"), p = padj))",
+      "p <- if (k == 2) pv[1] else min(padj)", "effect <- res[[1]]$est"),
+    boot_cor = c(sprintf("d$series <- factor(d$series, levels = %s)", lv),
+      "# Plotwise's bootstrap function (identical to the app's code)", sprintf("BOOT_PERMS <- %d", BOOT_PERMS), fn_src("boot_summary"),
+      sprintf("R <- %dL; seed <- %dL; conf <- %s; method <- %s", as.integer(opts$boot_R %||% 2000), as.integer(opts$seed %||% 2024), q(1 - alpha), q(opts$cor_method %||% "pearson")),
+      "p <- NA; effect <- NA",
+      "for (s in levels(d$series)) {", "  x <- d[d$series == s, c(\"x\", \"y\")]", sprintf("  if (nrow(x) < %d) next", BOOT_MIN_N),
+      "  set.seed(seed)",
+      "  bt <- boot::boot(x, function(z, i) { zi <- z[i, ]; c(cor(zi$x, zi$y, method = method), coef(lm(y ~ x, data = zi))[2]) }, R = R)",
+      "  rs <- boot_summary(bt, 1, conf)", "  set.seed(seed + 1)",
+      "  perms <- vapply(seq_len(BOOT_PERMS), function(j) cor(x$x, sample(x$y), method = method), 0)",
+      "  ps <- (sum(abs(perms) >= abs(rs$est) - 1e-12) + 1) / (BOOT_PERMS + 1)",
+      "  cat(s, \": r =\", rs$est, \" CI\", rs$lo, rs$hi, \" permutation p =\", ps, \"\\n\")",
+      "  if (is.na(p)) { p <- ps; effect <- rs$est }", "}"),
+    dose_response = c(sprintf("d$series <- factor(d$series, levels = %s)", lv),
+      "# Plotwise's four-parameter logistic fit (identical to the app's code)", fn_src("fp4"), fn_src("fit_4pl"),
+      sprintf("fix_bottom <- %s; fix_top <- %s", q(opts$fix_bottom %||% NA), q(opts$fix_top %||% NA)),
+      "fits <- list()",
+      "for (s in levels(d$series)) { x <- d[d$series == s, ]; if (length(unique(x$lx)) < 4) next",
+      "  f <- fit_4pl(x$lx, x$y, fix_bottom, fix_top); if (is.null(f)) next; fits[[s]] <- f; cat(s, \":\\n\"); print(summary(f)) }",
+      "p <- NA",
+      "if (length(fits) >= 2 && is.na(fix_bottom) && is.na(fix_top)) {",
+      "  dd <- d[d$series %in% names(fits), ]; dd$s <- as.integer(droplevels(dd$series)); co <- do.call(rbind, lapply(fits, coef))",
+      "  g2 <- nls(y ~ bottom[s] + (top[s] - bottom[s]) / (1 + 10^((logec50 - lx) * hill[s])), data = dd,",
+      "            start = list(bottom = co[, \"bottom\"], top = co[, \"top\"], hill = co[, \"hill\"], logec50 = mean(co[, \"logec50\"])), control = nls.control(maxiter = 500))",
+      "  rss_sep <- sum(vapply(fits, deviance, 0)); df_sep <- sum(vapply(fits, df.residual, 0))",
+      "  Fv <- ((deviance(g2) - rss_sep) / (df.residual(g2) - df_sep)) / (rss_sep / df_sep)",
+      "  p <- pf(Fv, df.residual(g2) - df_sep, df_sep, lower.tail = FALSE) }",
+      "effect <- unname(coef(fits[[1]])[\"logec50\"])   # LogEC50 of the first series"),
+    stop("No script template for ", t))
+}
+
+#' Full analysis record. advice = advise(tbl, goal) at the time of the run (optional).
+analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
+  rd <- record_data(tbl, if (res$test %in% c("describe", "mixed_model") && tbl$type == "nested") "describe" else res$test, opts, res)
+  pk <- unique(c(RECORD_PACKAGES[[res$test]] %||% character(), if (tbl$type == "nested" && res$test != "mixed_model") RECORD_PACKAGES[[res$test]]))
+  ver <- data.frame(Software = c("Plotwise", "R", pk), Version = c(pw_version(), paste(R.version$major, R.version$minor, sep = "."),
+                    vapply(pk, function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "not installed"), "")), row.names = NULL)
+  code <- record_code(tbl, test, opts, res, rd)
+  script <- c(
+    "# Plotwise analysis record: reproducible R script",
+    sprintf("# Created %s with Plotwise %s, %s", format(Sys.time(), "%Y-%m-%d %H:%M"), pw_version(), R.version.string),
+    sprintf("# Analysis: %s", res$label),
+    if (!is.null(pk) && length(pk)) sprintf("# Packages: %s", paste(sprintf("%s %s", ver$Software[-(1:2)], ver$Version[-(1:2)]), collapse = ", ")),
+    sprintf("# Data (embedded below; also exported as plotwise_data.csv): %s", rd$note),
+    "# Run with: Rscript this_file.R", "",
+    sprintf("d <- read.csv(text = r\"---(%s)---\", check.names = FALSE, stringsAsFactors = FALSE,\n              colClasses = %s)", exact_csv(rd$data),
+            q(vapply(rd$data, function(v) if (is.numeric(v)) "numeric" else "character", ""))),
+    "", code, "",
+    "# The numbers Plotwise reported (for checking):",
+    "cat(sprintf(\"p value: %.6g   effect size: %.6g\\n\", p, effect))",
+    "cat(sprintf(\"PLOTWISE_P=%a\\nPLOTWISE_EFFECT=%a\\n\", p, effect))   # exact (hexadecimal) values")
+  list(script = paste(script, collapse = "\n"), data = rd$data, versions = ver, trail = record_trail(tbl, test, opts, res, advice),
+       methods = record_methods(tbl, res, ver, opts), p = res$p, effect = record_effect(res))
+}
+
+#' Which rules fired, what was checked, what the user changed
+record_trail <- function(tbl, test, opts, res, advice = NULL) {
+  row <- function(step, detail) data.frame(Step = step, Detail = detail, stringsAsFactors = FALSE)
+  d <- table_design(tbl)
+  out <- list(row("Table type", sprintf("%s table", TABLE_TYPES[[tbl$type]]$label)),
+              row("Experimental design", if (!isTRUE(d$declared) && tbl$type != "nested") "Not declared"
+                  else if (tbl$type == "nested" || d$value == "subsample") sprintf("Several %s per %s (nested); unit = %s", plural_word(2, d$sub_name), d$unit_name, d$unit_name)
+                  else sprintf("Each value = one independent %s", d$unit_name)))
+  if (!is.null(advice)) {
+    out <- c(out, list(row("Recommended by the advisor", TESTS[[advice$test]]$label)),
+             lapply(advice$reasons, function(r) row("Advisor rule", r)))
+    if (!identical(advice$test, res$test) && is.null(res$unit_info$routed_from))
+      out <- c(out, list(row("Test chosen by the user", sprintf("%s (instead of the recommendation)", res$label))))
+  }
+  out <- c(out, list(row("Test run", res$label)))
+  ui <- res$unit_info
+  if (!is.null(ui)) {
+    out <- c(out, list(row("Analysis level", switch(ui$level, unit = sprintf("One value per %s (unit means)", d$unit_name), mixed = "Linear mixed model (random intercept per unit)",
+                                                     subsample = "Every sub-sample as independent (override)"))))
+    if (!is.null(ui$routed_from)) out <- c(out, list(row("Routing", sprintf("%s replaced by %s because the same units are in every group", TESTS[[ui$routed_from]]$label, res$label))))
+    if (isTRUE(ui$descriptive_only)) out <- c(out, list(row("Descriptive only", sprintf("Fewer than %d units in a group: no test", NESTED_MIN_UNITS))))
+    if (length(ui$dropped_units)) out <- c(out, list(row("Units left out", paste(ui$dropped_units, collapse = ", "))))
+  }
+  if (!is.null(res$override)) out <- c(out, list(row("OVERRIDE", sprintf("Sub-samples analysed as independent. Reason given: \"%s\"", res$override$reason))))
+  if (!is.null(res$checks) && nrow(res$checks))
+    out <- c(out, lapply(seq_len(nrow(res$checks)), function(i) row(sprintf("Check: %s", res$checks$check[i]),
+                                                                    sprintf("%s [%s] %s", res$checks$result[i], toupper(res$checks$status[i]), res$checks$detail[i]))))
+  out <- c(out, list(row("Significance level", sprintf("alpha = %s, two-sided", opts$alpha %||% 0.05))))
+  do.call(rbind, out)
+}
+
+#' Methods paragraph covering the SAMPL items
+record_methods <- function(tbl, res, ver, opts = list()) {
+  d <- table_design(tbl); alpha <- opts$alpha %||% 0.05
+  sw <- sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), ver$Version[2],
+                if (nrow(ver) > 2) paste0("; packages ", paste(sprintf("%s %s", ver$Software[-(1:2)], ver$Version[-(1:2)]), collapse = ", ")) else "")
+  unit <- if (tbl$type == "nested") {
+    cn <- nested_counts(tbl)
+    sprintf("The experimental unit was the %s; several %s were measured per %s. %s",
+            d$unit_name, plural_word(2, d$sub_name), d$unit_name,
+            if (identical(res$unit_info$level, "unit")) sprintf("To avoid pseudoreplication, the %s of each %s were averaged and n refers to %s (%s).", plural_word(2, d$sub_name), d$unit_name,
+                                                            plural_word(2, d$unit_name), paste(sprintf("%s: %d %s, %d %s", cn$Group, cn$Units, vapply(cn$Units, plural_word, "", d$unit_name), cn$`Sub-samples`, vapply(cn$`Sub-samples`, plural_word, "", d$sub_name)), collapse = "; "))
+            else if (identical(res$unit_info$level, "mixed")) sprintf("All %s were analysed with a random intercept per %s (%s).", plural_word(2, d$sub_name), d$unit_name,
+                                                                      paste(sprintf("%s: %d %s, %d %s", cn$Group, cn$Units, vapply(cn$Units, plural_word, "", d$unit_name), cn$`Sub-samples`, vapply(cn$`Sub-samples`, plural_word, "", d$sub_name)), collapse = "; "))
+            else sprintf("[The %s were analysed as independent observations (override; reason: %s).]", plural_word(2, d$sub_name), res$override$reason))
+  } else if (isTRUE(d$declared)) {
+    ns <- if (!is.null(res$descriptives$n)) paste(sprintf("%s n = %d", res$descriptives$Group %||% res$descriptives[[1]], as.integer(res$descriptives$n)), collapse = "; ") else NULL
+    sprintf("The experimental unit was the %s; each value came from a different %s%s.", d$unit_name, d$unit_name, if (!is.null(ns)) sprintf(" (%s)", ns) else "")
+  } else "[State the experimental unit and n per group.]"
+  checks <- if (!is.null(res$checks) && nrow(res$checks)) {
+    cc <- res$checks[!grepl("^Independence", res$checks$check), , drop = FALSE]
+    if (nrow(cc)) sprintf("Assumptions were checked as follows: %s.", paste(sprintf("%s (%s)", tolower_first(cc$check), cc$result), collapse = "; ")) else ""
+  } else ""
+  eff <- if (!is.null(res$effect$value)) {
+    ci <- if (all(c("CI lower", "CI upper") %in% names(res$main))) sprintf(" The %s was %s (95%% CI %s to %s).", names(res$main)[2], fmt_num(res$main[[2]][1]),
+                                                                          fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
+    sprintf("The effect size is reported as %s.%s", res$effect$name, ci)
+  } else if (!is.null(res$main$Difference) && !is.null(res$main$`CI lower`)) sprintf("The estimated difference was %s (95%% CI %s to %s).", fmt_num(res$main$Difference[1]), fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
+  mc <- res$extra$posthoc_name %||% (if (!is.null(res$posthoc) && nrow(res$posthoc) > 1) "Tukey-adjusted pairwise comparisons" else NULL)
+  paste(c(unit,
+          if (is.na(res$p)) sprintf("Data were summarised descriptively (%s); no hypothesis test was performed.", res$label)
+          else sprintf("Groups were compared with %s; all tests were two-sided with a significance level of %s.", tolower_first(res$label), alpha),
+          if (!is.null(mc) && !is.na(res$p)) sprintf("Multiple comparisons: %s.", mc),
+          checks, eff,
+          "Data are presented as mean \u00B1 SD unless stated otherwise.", sw,
+          "The analysis can be reproduced with the exported R script and data."), collapse = " ") |> gsub(pattern = "  +", replacement = " ")
+}
+tolower_first <- function(x) paste0(tolower(substr(x, 1, 1)), substring(x, 2))
+
+#' Plain-text record (methods, rule trail, versions) for download
+record_text <- function(rec) {
+  paste(c("PLOTWISE ANALYSIS RECORD", strrep("=", 24), "",
+          "METHODS (SAMPL items)", strwrap(rec$methods, 90), "",
+          "RULE TRAIL", sprintf("- %s: %s", rec$trail$Step, rec$trail$Detail), "",
+          "SOFTWARE", sprintf("- %s %s", rec$versions$Software, rec$versions$Version), "",
+          sprintf("RESULT: p = %s; effect = %s", format(rec$p, digits = 6), format(rec$effect, digits = 6)), "",
+          "Files: plotwise_analysis.R (reproduces the result; data embedded) and plotwise_data.csv (the analysed data)."), collapse = "\n")
+}

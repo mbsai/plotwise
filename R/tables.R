@@ -38,6 +38,13 @@ TABLE_TYPES <- list(
     example = "Days until death of insects on two diets; hours until material failure; patient survival",
     goals = "Kaplan-Meier curves, log-rank test, hazard ratio, median follow-up"
   ),
+  nested = list(
+    label = "Nested",
+    icon = "\u2237",
+    what = "Several measurements from each experimental unit: one row per measurement with Group, Unit (e.g. animal, culture, lot) and Value.",
+    example = "Neurite length of 30 cells from each of 4 mice per genotype; 3 wells per culture",
+    goals = "Compare groups with one value per unit (no pseudoreplication), or a mixed model"
+  ),
   multivariable = list(
     label = "Multivariable",
     icon = "☷",
@@ -95,6 +102,13 @@ sample_table <- function(type) {
       `No disease` = c(68, 132),
       check.names = FALSE
     )),
+    nested = list(type = "nested", paired = FALSE,
+      design = list(value = "subsample", unit_name = "mouse", sub_name = "cell", declared = TRUE), data = {
+      geno <- rep(c("Wild-type", "Het", "Knockout"), each = 4)
+      mice <- sprintf("%s mouse %d", c("WT", "Het", "KO")[match(geno, c("Wild-type", "Het", "Knockout"))], rep(1:4, 3))
+      do.call(rbind, lapply(seq_along(mice), function(i) { n <- sample(8:14, 1); m <- 50 - 6 * (geno[i] == "Knockout") - 2 * (geno[i] == "Het") + rnorm(1, 0, 4)
+        stats::setNames(data.frame(geno[i], mice[i], round(rnorm(n, m, 9), 1)), c("Genotype", "Mouse", "Neurite length (\u00B5m)")) }))
+    }),
     multivariable = list(type = "multivariable", paired = FALSE, data = {
       n <- 30
       grp <- rep(c("Healthy", "Diabetic", "Obese"), each = 10)
@@ -124,6 +138,7 @@ empty_table <- function(type) {
     grouped = data.frame(`Factor 1` = rep("", 12), `Factor 2` = rep("", 12), Value = rep(NA_real_, 12),
                          check.names = FALSE),
     survival = data.frame(Time = rep(NA_real_, 12), Event = rep(NA_real_, 12), Group = rep("", 12)),
+    nested = data.frame(Group = rep("", 12), Unit = rep("", 12), Value = rep(NA_real_, 12)),
     multivariable = data.frame(Group = rep("", 10), Var1 = rep(NA_real_, 10),
                                Var2 = rep(NA_real_, 10), Var3 = rep(NA_real_, 10))
   )
@@ -272,6 +287,15 @@ validate_table <- function(tbl) {
       if (any(l$time < 0)) msgs <- c(msgs, "Times must be zero or positive.")
       if (any(!l$event %in% c(0, 1))) msgs <- c(msgs, "The Event column must contain only 1 (event happened) or 0 (censored).")
       else if (sum(l$event) < 1) msgs <- c(msgs, "No events (1s) yet: at least one event is needed to estimate survival.")
+    },
+    nested = {
+      if (ncol(tbl$data) < 3) return("Need three columns: Group, Unit and Value.")
+      l <- nested_long(tbl)
+      vals <- is.finite(suppressWarnings(as.numeric(tbl$data[[3]]))); no_unit <- trimws(as.character(tbl$data[[2]])) %in% c("", NA)
+      if (!nrow(l)) return(if (any(vals & no_unit)) "Fill in the Unit column: which animal, culture or sample each value came from." else "Enter some values to get started.")
+      if (nlevels(l$group) < 1) msgs <- c(msgs, "Enter the group of each value.")
+      miss_u <- sum(vals & no_unit)
+      if (miss_u) msgs <- c(msgs, sprintf("%d value(s) have no Unit and are left out. Fill in which unit each value came from.", miss_u))
     },
     multivariable = {
       s <- multivariable_split(tbl)
