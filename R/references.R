@@ -91,6 +91,41 @@ REFS <- list(
   nejm2019       = "Harrington D, D'Agostino RB Sr, Gatsonis C, et al. New guidelines for statistical reporting in the Journal. N Engl J Med. 2019;381:285-286.",
   graphpad_p     = "GraphPad Software. How to report P values in journals (FAQ 1885). https://www.graphpad.com/support/faq/how-to-report-p-values-in-journals",
   wong_colour    = "Wong B. Points of view: Color blindness. Nat Methods. 2011;8:441.",
+  # qPCR (MIQE 2.0 module)
+  bustin2025     = "Bustin SA, Ruijter JM, van den Hoff MJB, Kubista M, Pfaffl MW, Shipley GL, et al. MIQE 2.0: revision of the Minimum Information for Publication of Quantitative Real-Time PCR Experiments guidelines. Clin Chem. 2025;71(6):634-651. doi:10.1093/clinchem/hvaf043",
+  bustin2009     = "Bustin SA, Benes V, Garson JA, Hellemans J, Huggett J, Kubista M, et al. The MIQE guidelines: minimum information for publication of quantitative real-time PCR experiments. Clin Chem. 2009;55:611-622.",
+  hellemans2007  = "Hellemans J, Mortier G, De Paepe A, Speleman F, Vandesompele J. qBase relative quantification framework and software for management and automated analysis of real-time quantitative PCR data. Genome Biol. 2007;8:R19.",
+  vandesompele2002 = "Vandesompele J, De Preter K, Pattyn F, Poppe B, Van Roy N, De Paepe A, Speleman F. Accurate normalization of real-time quantitative RT-PCR data by geometric averaging of multiple internal control genes. Genome Biol. 2002;3:research0034.",
+  ruijter2021    = "Ruijter JM, Barnewall RJ, Marsh IB, Szentirmay AN, Quinn JC, van Houdt R, et al. Efficiency correction is required for accurate quantitative PCR analysis and reporting. Clin Chem. 2021;67:829-842.",
+  ruiz2021       = "Ruiz-Villalba A, Ruijter JM, van den Hoff MJB. Use and misuse of Cq in qPCR data analysis and reporting. Life. 2021;11:496.",
+  pfaffl2001     = "Pfaffl MW. A new mathematical model for relative quantification in real-time RT-PCR. Nucleic Acids Res. 2001;29:e45.",
+  livak2001      = "Livak KJ, Schmittgen TD. Analysis of relative gene expression data using real-time quantitative PCR and the 2(-Delta Delta C(T)) method. Methods. 2001;25:402-408.",
+  forootan2017   = "Forootan A, Sj\u00F6back R, Bj\u00F6rkman J, Sj\u00F6green B, Linz L, Kubista M. Methods to determine limit of detection and limit of quantification in quantitative real-time PCR (qPCR). Biomol Detect Quantif. 2017;12:1-6.",
+  taylor2019     = "Taylor SC, Nadeau K, Abbasi M, Lachance C, Nguyen M, Fenrich J. The ultimate qPCR experiment: producing publication quality, reproducible data the first time. Trends Biotechnol. 2019;37:761-774.",
+  lefever2009    = "Lefever S, Hellemans J, Pattyn F, Przybylski DR, Taylor C, Geurts R, et al. RDML: structured language and reporting guidelines for real-time quantitative PCR data. Nucleic Acids Res. 2009;37:2065-2069.",
+  untergasser2023 = "Untergasser A, Hellemans J, Pfaffl MW, Ruijter JM, van den Hoff MJB. Disclosing quantitative RT-PCR raw data during manuscript submission: a call for action. Mol Oncol. 2023;17:1713-1717.",
+  dunnett1955    = "Dunnett CW. A multiple comparison procedure for comparing several treatments with a control. J Am Stat Assoc. 1955;50:1096-1121.",
+  draper_smith   = "Draper NR, Smith H. Applied Regression Analysis. 3rd ed. New York: Wiley; 1998.",
+  # Batch correction
+  johnson2007    = "Johnson WE, Li C, Rabinovic A. Adjusting batch effects in microarray expression data using empirical Bayes methods. Biostatistics. 2007;8:118-127.",
+  leek2010       = "Leek JT, Scharpf RB, Bravo HC, Simcha D, Langmead B, Johnson WE, et al. Tackling the widespread and critical impact of batch effects in high-throughput data. Nat Rev Genet. 2010;11:733-739.",
+  nygaard2016    = "Nygaard V, R\u00F8dland EA, Hovig E. Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. Biostatistics. 2016;17:29-39.",
+  yu2023         = "Yu Y, Zhang N, Mai Y, Ren L, Chen Q, Cao Z, et al. Correcting batch effects in large-scale multiomics studies using a reference-material-based ratio method. Genome Biol. 2023;24:201.",
+  ritchie2015    = "Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Res. 2015;43:e47.",
+  # Propensity score matching
+  rosenbaum1983  = "Rosenbaum PR, Rubin DB. The central role of the propensity score in observational studies for causal effects. Biometrika. 1983;70:41-55.",
+  austin2011     = "Austin PC. An introduction to propensity score methods for reducing the effects of confounding in observational studies. Multivariate Behav Res. 2011;46:399-424.",
+  austin2011cal  = "Austin PC. Optimal caliper widths for propensity-score matching when estimating differences in means and differences in proportions in observational studies. Pharm Stat. 2011;10:150-161.",
+  austin2009     = "Austin PC. Balance diagnostics for comparing the distribution of baseline covariates between treatment groups in propensity-score matched samples. Stat Med. 2009;28:3083-3107.",
+  stuart2010     = "Stuart EA. Matching methods for causal inference: a review and a look forward. Stat Sci. 2010;25:1-21.",
+  rubin2001      = "Rubin DB. Using propensity scores to help design observational studies: application to the tobacco litigation. Health Serv Outcomes Res Methodol. 2001;2:169-188.",
+  rosenbaum1989  = "Rosenbaum PR. Optimal matching for observational studies. J Am Stat Assoc. 1989;84:1024-1032.",
+  hansen2006     = "Hansen BB, Klopfer SO. Optimal full matching and related designs via network flows. J Comput Graph Stat. 2006;15:609-627.",
+  rubin_thomas2000 = "Rubin DB, Thomas N. Combining propensity score matching with additional adjustments for prognostic covariates. J Am Stat Assoc. 2000;95:573-585.",
+  kuhn1955       = "Kuhn HW. The Hungarian method for the assignment problem. Naval Res Logist Q. 1955;2:83-97.",
+  abadie2022     = "Abadie A, Spiess J. Robust post-matching inference. J Am Stat Assoc. 2022;117:983-995.",
+  ho2011         = "Ho DE, Imai K, King G, Stuart EA. MatchIt: nonparametric preprocessing for parametric causal inference. J Stat Softw. 2011;42(8):1-28.",
+  strobe2007     = "von Elm E, Altman DG, Egger M, Pocock SJ, G\u00F8tzsche PC, Vandenbroucke JP. The Strengthening the Reporting of Observational Studies in Epidemiology (STROBE) statement: guidelines for reporting observational studies. Lancet. 2007;370:1453-1457.",
   r_core         = "R Core Team. R: A Language and Environment for Statistical Computing. Vienna: R Foundation for Statistical Computing. https://www.R-project.org/"
 )
 
@@ -124,6 +159,14 @@ TEST_REFS <- list(
   pca = c("jolliffe", "kaiser"),
   boot_diff = c("efron1979", "efron1987", "efron_tib", "davison", "hesterberg", "phipson", "ho2019", "boot_pkg"),
   boot_cor = c("efron1979", "efron1987", "efron_tib", "davison", "phipson", "boot_pkg")
+)
+
+#' References for the specialised modules (qPCR, batch correction).
+MODULE_REFS <- list(
+  "qPCR relative quantification (MIQE 2.0)" = c("bustin2025", "bustin2009", "hellemans2007", "vandesompele2002", "ruijter2021", "ruiz2021", "pfaffl2001", "livak2001", "dunnett1955", "lefever2009", "untergasser2023"),
+  "qPCR standard curves, LOD and LOQ" = c("bustin2025", "forootan2017", "taylor2019", "draper_smith"),
+  "Batch correction" = c("johnson2007", "leek2010", "nygaard2016", "ritchie2015", "yu2023"),
+  "Propensity score matching" = c("rosenbaum1983", "austin2011", "austin2011cal", "austin2009", "stuart2010", "rubin2001", "abadie2022", "ho2011", "rosenbaum1989", "hansen2006", "rubin_thomas2000", "kuhn1955", "strobe2007")
 )
 
 #' References for the test-choice rules (advisor) and planning tools.
@@ -174,7 +217,16 @@ RULES_OF_THUMB <- data.frame(
     "Bootstrap sample size: < 5 per group not allowed; 5\u20139 rough only; 10\u201334 usable; \u2265 35 reliable",
     "Means, SDs, medians and CIs: one more decimal place than the raw data",
     "Test statistics, correlations and effect sizes: 2 decimals",
-    "p values: exact to 2\u20133 decimals; below 0.001 written as < .001 (APA) / <0.001 (NEJM); never 'p = 0.000'"),
+    "p values: exact to 2\u20133 decimals; below 0.001 written as < .001 (APA) / <0.001 (NEJM); never 'p = 0.000'",
+    "qPCR: efficiency from a dilution series of \u2265 4\u20135 orders of magnitude with \u2265 3 replicate wells per level; report it with a 95% CI",
+    "qPCR: flag efficiencies outside 90\u2013110% (slope steeper than \u22123.32 = above 100%) and standard curves with R\u00B2 < 0.98",
+    "qPCR LOD = lowest standard detected in \u2265 95% of replicates; LLOQ = lowest standard with CV of back-calculated quantity \u2264 35%",
+    "qPCR: a sample counts as positive only if its Cq is \u2265 5 cycles earlier than the negative control",
+    "qPCR reference genes: geNorm M < 0.5 and CV < 0.25 (similar samples), M < 1 and CV < 0.5 (heterogeneous samples)",
+    "qPCR: flag technical replicates more than 0.5 cycles apart (SD of Cq)",
+    "Propensity score matching: caliper 0.2 SD of the logit of the propensity score",
+    "Propensity score matching: covariate balance when |SMD| < 0.1; variance ratio 0.5\u20132; |SMD| > 0.25 = poor balance",
+    "Batch correction: ComBat needs \u2265 2 samples per batch to adjust variances; it borrows strength across variables, so with < 10 variables a linear model is as good"),
   Source = c(
     "Convention; see ASA statement (Wasserstein & Lazar 2016)",
     "Common practice (Motulsky 2018); debated — Rochon et al. 2012 show it is acceptable overall but formally imperfect",
@@ -195,7 +247,16 @@ RULES_OF_THUMB <- data.frame(
     "Plotwise convention based on Hesterberg 2015 (percentile intervals too narrow in small samples; better than t from n \u2248 35 in his skewed example) and Davison & Hinkley 1997",
     "Widely used journal convention (no formal consensus); avoid spurious precision (Cole 2015)",
     "APA 7th ed. (2020)",
-    "APA 7th ed. (2020); NEJM guidelines (Harrington et al. 2019; as summarised by GraphPad FAQ 1885)"),
+    "APA 7th ed. (2020); NEJM guidelines (Harrington et al. 2019; as summarised by GraphPad FAQ 1885)",
+    "MIQE 2.0 (Bustin et al. 2025)",
+    "Common practice (Taylor et al. 2019); the slope\u2013efficiency relation is from MIQE 2.0. R\u00B2 cut-off: Plotwise convention",
+    "Forootan et al. 2017; MIQE 2.0 notes the LOD cannot be below 3 copies",
+    "MIQE 2.0 (Bustin et al. 2025)",
+    "Hellemans et al. 2007 (qbase); Vandesompele et al. 2002",
+    "Plotwise convention (adjustable on the qPCR page)",
+    "Austin 2011 (Pharm Stat)",
+    "Austin 2009; Rubin 2001; Stuart 2010",
+    "Johnson et al. 2007; the 10-variable guide is a Plotwise convention"),
   stringsAsFactors = FALSE
 )
 

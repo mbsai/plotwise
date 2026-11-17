@@ -73,8 +73,10 @@ app_server <- function(input, output, session) {
     pw_log("INFO", verb, what = s$what)
     shiny::showNotification(sprintf("%s: %s", tools::toTitleCase(verb), s$what), duration = 2)
   }
-  shiny::observeEvent(input$pw_undo, { shiny::req(rv$tbl); restore("undo", "redo", "undo") })
-  shiny::observeEvent(input$pw_redo, { shiny::req(rv$tbl); restore("redo", "undo", "redo") })
+  # the qPCR and batch pages keep their own history (see modules_server)
+  on_module_page <- function() isTRUE(input$nav %in% c("qpcr", "batch", "psm"))
+  shiny::observeEvent(input$pw_undo, { if (on_module_page()) return(); shiny::req(rv$tbl); restore("undo", "redo", "undo") })
+  shiny::observeEvent(input$pw_redo, { if (on_module_page()) return(); shiny::req(rv$tbl); restore("redo", "undo", "redo") })
   undo_ui <- function() {
     nu <- length(hist$undo); nr <- length(hist$redo)
     key <- if (grepl("Mac", session$request$HTTP_USER_AGENT %||% "")) c("\u2318Z", "\u21E7\u2318Z") else c("Ctrl+Z", "Ctrl+Y")
@@ -1026,6 +1028,9 @@ app_server <- function(input, output, session) {
     ggplot2::ggsave(f, p, width = w / 96, height = h / 96, dpi = 96 * pr, device = "png", bg = "white")
     list(src = f, contentType = "image/png", alt = "Power curve", style = sprintf("width:100%%;height:auto;aspect-ratio:%d/%d;", w, h))
   }, deleteFile = TRUE)
+
+  # ---- specialised modules (qPCR, batch correction) --------------------------------------
+  modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl)))
 }
 
 # small helpers for rendering tables/checks -------------------------------------------

@@ -77,3 +77,13 @@ document.addEventListener("keydown", function (e) {
   e.preventDefault(); e.stopPropagation();
   window.pwShortcut(action);
 }, true);
+
+// Pages inside the "Modules" menu can be opened from buttons (e.g. "Open sample-size calculator").
+// Bootstrap then shows the page but leaves the dropdown open; close it.
+$(document).on("shown.bs.tab", ".navbar .dropdown-item", function () {
+  setTimeout(function () {
+    document.querySelectorAll(".navbar .dropdown-menu.show, .navbar .dropdown-toggle.show").forEach(function (e) {
+      e.classList.remove("show"); if (e.setAttribute) e.setAttribute("aria-expanded", "false");
+    });
+  }, 50);
+});

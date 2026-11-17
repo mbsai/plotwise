@@ -1,0 +1,1077 @@
+# Specialised modules: qPCR (MIQE 2.0) and batch correction -----------------------------------
+# Each module is a self-contained page with its own data grid, settings, results, graphs and
+# exports. They hand data to the main Data/Graph/Analyze pages when the general tools fit
+# better (e.g. "Open in graph editor").
+
+# ---- shared helpers -------------------------------------------------------------------------
+#' Format a data frame for display: numbers to `digits`, p values in the chosen style.
+mod_fmt <- function(df, digits = list(), p_cols = c("p", "p value")) {
+  if (is.null(df) || !nrow(df)) return(df)
+  for (nm in names(df)) {
+    v <- df[[nm]]; if (!is.numeric(v)) next
+    df[[nm]] <- if (nm %in% p_cols) ifelse(is.na(v), "", fmt_p(v))
+      else { d <- digits[[nm]] %||% 2
+        ifelse(is.na(v), "", formatC(v, format = if (d == "g") "g" else "f", digits = if (d == "g") 3 else d, big.mark = ",")) }
+  }
+  df
+}
+mod_table <- function(df, ...) shiny::HTML(knitr_table(mod_fmt(df, ...)))
+
+notes_ui <- function(notes) {
+  if (is.null(notes) || !nrow(notes)) return(shiny::div(class = "pw-check ok", shiny::icon("circle-check"), shiny::div("No problems found.")))
+  ic <- c(danger = "circle-xmark", warning = "circle-exclamation", info = "circle-info")
+  cl <- c(danger = "bad", warning = "warn", info = "info")
+  ord <- order(match(notes$level, c("danger", "warning", "info")))
+  shiny::div(class = "pw-checks", lapply(ord, function(i)
+    shiny::div(class = paste("pw-check", cl[[notes$level[i]]]), shiny::icon(ic[[notes$level[i]]]), shiny::div(class = "small", notes$text[i]))))
+}
+
+export_ui <- function(id, w = 7, h = 4) shiny::div(class = "d-flex flex-wrap gap-2 align-items-end pw-mod-export",
+  shiny::numericInput(paste0(id, "_w"), "Width (in)", w, min = 2, max = 20, step = 0.5, width = "95px"),
+  shiny::numericInput(paste0(id, "_h"), "Height (in)", h, min = 2, max = 20, step = 0.5, width = "95px"),
+  shiny::sliderInput(paste0(id, "_dpi"), "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE, width = "180px"),
+  shiny::selectInput(paste0(id, "_fmt"), "Format", c(PNG = "png", TIFF = "tiff", PDF = "pdf", SVG = "svg"), width = "90px"),
+  shiny::downloadButton(paste0(id, "_dl"), "Download graph", class = "btn-sm btn-primary mb-3"))
+
+export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
+  filename = function() sprintf("%s.%s", name, input[[paste0(id, "_fmt")]] %||% "png"),
+  content = function(file) {
+    pw_log("INFO", "module_export", plot = id, format = input[[paste0(id, "_fmt")]])
+    save_plot(plot_fun(), file, input[[paste0(id, "_fmt")]] %||% "png", input[[paste0(id, "_w")]] %||% 7,
+              input[[paste0(id, "_h")]] %||% 4, input[[paste0(id, "_dpi")]] %||% 300)
+  })
+
+style_ui <- function(id, groups = TRUE) bslib::accordion(open = FALSE, class = "mb-2",
+  bslib::accordion_panel("Adjust the graph", icon = shiny::icon("sliders"),
+    bslib::layout_columns(col_widths = c(4, 4, 4),
+      shiny::selectInput(paste0(id, "_palette"), "Colours", names(PALETTES), selected = "Colour-blind safe (Okabe-Ito)"),
+      shiny::sliderInput(paste0(id, "_base"), "Font size", 8, 24, 12, step = 1, ticks = FALSE),
+      shiny::sliderInput(paste0(id, "_pt"), "Point size", 0.5, 6, 2.5, step = 0.25, ticks = FALSE)),
+    bslib::layout_columns(col_widths = c(4, 4, 4),
+      shiny::selectInput(paste0(id, "_theme"), "Style", c("Classic" = "classic", "Box" = "bw", "Minimal" = "minimal", "Journal (compact)" = "journal")),
+      shiny::textInput(paste0(id, "_title"), "Title", ""),
+      shiny::textInput(paste0(id, "_ytitle"), "Y-axis title", ""))))
+
+style_spec <- function(input, id) {
+  s <- list(palette = input[[paste0(id, "_palette")]] %||% "Colour-blind safe (Okabe-Ito)", base_size = input[[paste0(id, "_base")]] %||% 12,
+            point_size = input[[paste0(id, "_pt")]] %||% 2.5, theme = input[[paste0(id, "_theme")]] %||% "classic",
+            title = input[[paste0(id, "_title")]] %||% "")
+  yt <- input[[paste0(id, "_ytitle")]] %||% ""
+  if (nzchar(yt)) s$y_title <- yt
+  s
+}
+
+#' Preview drawn at the export size (inches, from the export controls) and scaled to fit,
+#' so what you see is what you download (no stretching).
+preview_image <- function(obj, input, session, exp_id) shiny::renderImage({
+  p <- obj(); w <- input[[paste0(exp_id, "_w")]] %||% 7; h <- input[[paste0(exp_id, "_h")]] %||% 4
+  pr <- min(2, max(1, session$clientData$pixelratio %||% 1))
+  f <- tempfile(fileext = ".png")
+  ggplot2::ggsave(f, p, width = w, height = h, dpi = 96 * pr, device = "png", bg = "white")
+  list(src = f, contentType = "image/png", alt = "Graph preview",
+       style = sprintf("width:100%%;max-width:%dpx;height:auto;aspect-ratio:%s/%s;", round(w * 96), w, h))
+}, deleteFile = TRUE)
+preview_output <- function(id) shiny::div(class = "pw-mod-preview", shiny::imageOutput(id, height = "auto"))
+
+mod_grid <- function(d, height = 460, ro = character()) {
+  h <- rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = height, useTypes = FALSE, undo = FALSE) |>
+    rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE) |>
+    rhandsontable::hot_cols(colWidths = 95)
+  for (cn in ro) h <- rhandsontable::hot_col(h, cn, readOnly = TRUE)
+  h
+}
+as_chr_df <- function(d) { d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
+  d[] <- lapply(d, function(v) { v <- as.character(v); v[is.na(v)] <- ""; v }); d }
+
+read_any <- function(path, name) {
+  ext <- tolower(tools::file_ext(name))
+  if (ext %in% c("xlsx", "xls")) {
+    # instrument exports often have a block of run information above the table: find the header row
+    raw <- as.data.frame(readxl::read_excel(path, col_names = FALSE, .name_repair = "minimal"))
+    hdr <- which(apply(raw, 1, function(r) { r <- tolower(trimws(as.character(r)))
+      any(r %in% unlist(QPCR_COLUMNS[c("Sample")])) && any(r %in% unlist(QPCR_COLUMNS[c("Cq", "Gene")])) }))[1]
+    if (is.na(hdr)) return(as.data.frame(readxl::read_excel(path), check.names = FALSE))
+    d <- raw[-(1:hdr), , drop = FALSE]; names(d) <- make.unique(as.character(unlist(raw[hdr, ])))
+    d <- d[rowSums(!is.na(d)) > 0, !is.na(names(d)) & names(d) != "NA", drop = FALSE]
+    rownames(d) <- NULL
+    return(utils::type.convert(d, as.is = TRUE))
+  }
+  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+  sep <- if (ext == "txt" || any(grepl("\t", utils::head(lines, 50)))) "\t" else if (sum(grepl(";", utils::head(lines, 50))) > sum(grepl(",", utils::head(lines, 50)))) ";" else ","
+  hdr <- which(vapply(lines, function(l) { r <- tolower(trimws(gsub('"', "", strsplit(l, sep, fixed = TRUE)[[1]])))
+    any(r %in% QPCR_COLUMNS$Sample) && any(r %in% c(QPCR_COLUMNS$Cq, QPCR_COLUMNS$Gene)) }, TRUE))[1]
+  utils::read.table(text = lines[if (is.na(hdr)) seq_along(lines) else hdr:length(lines)], sep = sep, header = TRUE, quote = "\"",
+                    check.names = FALSE, stringsAsFactors = FALSE, fill = TRUE, comment.char = "", na.strings = c("", "NA"))
+}
+
+#' Values of column `cn` that occur in every batch and look like a reference/QC sample
+bt_ref_values <- function(d, cn, batch) {
+  if (!(cn %in% names(d)) || !(batch %in% names(d))) return(character())
+  v <- trimws(as.character(d[[cn]])); b <- trimws(as.character(d[[batch]]))
+  nb <- length(unique(b[!is.na(b) & b != ""]))
+  every <- names(which(tapply(b, v, function(x) length(unique(x))) == nb))
+  every[grepl("qc|pool|ref|bridg|calib|irc|master|standard", tolower(every))]
+}
+
+# ---- UI --------------------------------------------------------------------------------------
+ui_qpcr <- function() {
+  bslib::nav_panel("qPCR (MIQE 2.0)", value = "qpcr", icon = shiny::icon("dna"),
+    bslib::layout_sidebar(
+      sidebar = bslib::sidebar(width = 340, title = "qPCR gene expression",
+        shiny::p(class = "small text-muted", "Relative quantification with efficiency correction, validated reference genes and the MIQE 2.0 checklist."),
+        shiny::div(class = "d-flex gap-1 mb-2",
+          shiny::actionButton("qp_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
+          shiny::actionButton("qp_template", "Empty template", class = "btn-sm btn-outline-secondary")),
+        shiny::fileInput("qp_import", "Import instrument export (CSV / Excel)", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::uiOutput("qp_undo"),
+        shiny::uiOutput("qp_data_note"),
+        shiny::hr(class = "my-2"),
+        shiny::selectizeInput("qp_refs", "Reference genes", choices = NULL, multiple = TRUE,
+                              options = list(placeholder = "Pick 2–3 validated genes")),
+        shiny::selectInput("qp_control", "Control group (= 1)", choices = NULL),
+        shiny::radioButtons("qp_compare", "Compare", c("Each group with the control (Dunnett)" = "control", "All pairs of groups (Tukey)" = "all")),
+        bslib::accordion(open = FALSE,
+          bslib::accordion_panel("PCR efficiencies", icon = shiny::icon("percent"),
+            shiny::p(class = "small text-muted", "Taken from your standard curves where present. Type a value to use an efficiency measured elsewhere (e.g. a validation run)."),
+            rhandsontable::rHandsontableOutput("qp_eff")),
+          bslib::accordion_panel("Quality-control settings", icon = shiny::icon("gear"),
+            shiny::checkboxInput("qp_in_range", "Fit standard curves within the quantifiable range only (MIQE 2.0)", TRUE),
+            shiny::numericInput("qp_rep_sd", "Flag technical replicates with SD of Cq above (cycles)", 0.5, min = 0.1, max = 2, step = 0.05),
+            shiny::numericInput("qp_neg_gap", "Samples must amplify this many cycles before negative controls", 5, min = 1, max = 10, step = 0.5),
+            shiny::numericInput("qp_alpha", "Significance level", 0.05, min = 0.001, max = 0.2, step = 0.005))),
+        shiny::actionButton("qp_run", "Run qPCR analysis", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+      ),
+      bslib::navset_card_tab(id = "qp_tabs",
+        bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
+          shiny::uiOutput("qp_format_help"),
+          rhandsontable::rHandsontableOutput("qp_grid")),
+        bslib::nav_panel("Analysis plan", value = "plan", icon = shiny::icon("list-check"), shiny::uiOutput("qp_plan")),
+        bslib::nav_panel("Quality control", value = "qc", icon = shiny::icon("clipboard-check"), shiny::uiOutput("qp_qc")),
+        bslib::nav_panel("Reference genes", value = "refs", icon = shiny::icon("scale-balanced"), shiny::uiOutput("qp_refs_ui")),
+        bslib::nav_panel("Results", value = "results", icon = shiny::icon("chart-simple"), shiny::uiOutput("qp_results")),
+        bslib::nav_panel("MIQE 2.0 report", value = "report", icon = shiny::icon("file-lines"), shiny::uiOutput("qp_report")),
+        bslib::nav_panel("How to present qPCR", value = "learn", icon = shiny::icon("graduation-cap"), qpcr_learn_ui()))
+    ))
+}
+
+qpcr_learn_ui <- function() {
+  li <- function(...) shiny::tags$li(...)
+  shiny::div(class = "pw-learn",
+    bslib::layout_columns(col_widths = c(6, 6),
+      bslib::card(bslib::card_header(shiny::icon("circle-check"), " Do"),
+        shiny::tags$ul(
+          li(shiny::strong("Convert Cq to efficiency-corrected quantities first. "), "Cq is a logarithmic, threshold-dependent number; average, normalise and test quantities (or their logs), not raw Cq."),
+          li(shiny::strong("Measure efficiency for every assay "), "with a dilution series of 4–5 orders of magnitude, ≥ 3 wells per level, and report it with its 95% confidence interval."),
+          li(shiny::strong("Normalise to the geometric mean of 2–3 validated reference genes, "), "and show that they are stable in your samples (geNorm M, CV) and do not change with the treatment."),
+          li(shiny::strong("Use one value per biological replicate "), "(cells, animals, plants, patients) for statistics. Technical replicates measure pipetting precision, not biological variation."),
+          li(shiny::strong("Test on the log scale "), "(log2 normalised relative quantities) and report fold changes as ratios of geometric means with 95% CIs."),
+          li(shiny::strong("Plot every biological replicate "), "on a log2 axis, with the geometric mean and 95% CI, and state n per group in the legend."),
+          li(shiny::strong("Report controls: "), "NTCs on every plate, no-RT controls when a sample type is first validated, and how often and at what Cq they amplified."),
+          li(shiny::strong("Share the data: "), "Cq of every well as a supplementary table, and raw fluorescence as RDML or RDES; fill in the MIQE 2.0 checklist."))),
+      bslib::card(bslib::card_header(shiny::icon("circle-xmark"), " Avoid"),
+        shiny::tags$ul(
+          li(shiny::strong("The 2^−ΔΔCq shortcut. "), "It assumes 100% efficiency for every gene; a 5% efficiency difference already distorts a fold change by about 25% at a 10-cycle ΔCq. MIQE 2.0 strongly recommends against relying on it."),
+          li(shiny::strong("Bar graphs of fold change ± SEM of technical replicates. "), "They hide the biological variation and make n look larger than it is."),
+          li(shiny::strong("Statistics on Cq or ΔCq values without efficiency correction."), ""),
+          li(shiny::strong("A single, unvalidated reference gene "), "such as GAPDH or ACTB chosen by habit. Many 'housekeeping' genes change with treatment, tissue or disease."),
+          li(shiny::strong("Reporting only fold changes. "), "Also give the normalised quantities per sample (Plotwise's Excel report has them)."),
+          li(shiny::strong("Deleting 'outlier' wells silently. "), "Look at amplification and melt curves first, then report what was excluded and why."),
+          li(shiny::strong("Treating 'not detected' as zero or dropping it. "), "Report it, and know your assay's limit of detection."),
+          li(shiny::strong("'Ct'. "), "The standard term is Cq (quantification cycle).")))),
+    bslib::card(bslib::card_header(shiny::icon("route"), " When the ideal experiment was not possible"),
+      shiny::p(class = "small", "Plotwise still analyses the data, using the accepted fallback, and tells you what to state. The Analysis plan tab applies these rules to your data."),
+      shiny::tags$table(class = "table table-sm pw-rules small",
+        shiny::tags$thead(shiny::tags$tr(shiny::tags$th("Missing or not ideal"), shiny::tags$th("Analysis"), shiny::tags$th("How to present"))),
+        shiny::tags$tbody(
+          shiny::tags$tr(shiny::tags$td("No standard curve, efficiency known from a validation run or the literature"), shiny::tags$td("Efficiency-corrected with the entered values (Pfaffl 2001)"), shiny::tags$td("Cite the source of each efficiency")),
+          shiny::tags$tr(shiny::tags$td("No efficiency at all"), shiny::tags$td("100% assumed: 2^\u2212\u0394\u0394Cq (Livak & Schmittgen 2001)"), shiny::tags$td("Say so; label the axis 2^\u2212\u0394\u0394Cq; give per-sample \u0394Cq; be cautious with < 2-fold changes")),
+          shiny::tags$tr(shiny::tags$td("Efficiency outside 90\u2013110%"), shiny::tags$td("Corrected with the measured value"), shiny::tags$td("Report it and explain (inhibition, dilution errors, primer design)")),
+          shiny::tags$tr(shiny::tags$td("One reference gene"), shiny::tags$td("Normalised to it; checked for differences between groups"), shiny::tags$td("Justify it (published validation in the same samples/treatment); show its Cq per group")),
+          shiny::tags$tr(shiny::tags$td("No reference gene"), shiny::tags$td("Not normalised; absolute quantities if there is a standard curve"), shiny::tags$td("State how input was standardised (equal RNA, cells, volume); report per input unit")),
+          shiny::tags$tr(shiny::tags$td("2 biological replicates per group"), shiny::tags$td("Tests run but have little power"), shiny::tags$td("Show both points; call it preliminary")),
+          shiny::tags$tr(shiny::tags$td("1 biological replicate per group"), shiny::tags$td("Descriptive fold changes, no statistics"), shiny::tags$td("Bars or dots without error bars; never technical-replicate SD/SEM as error bars")),
+          shiny::tags$tr(shiny::tags$td("Single wells (no technical replicates)"), shiny::tags$td("Used as they are"), shiny::tags$td("State it; repeatability not assessed")),
+          shiny::tags$tr(shiny::tags$td("No NTC / no-RT"), shiny::tags$td("Contamination and gDNA cannot be checked"), shiny::tags$td("State it")),
+          shiny::tags$tr(shiny::tags$td("Several plates, no calibrator"), shiny::tags$td("Plate effects cannot be removed"), shiny::tags$td("State the layout; keep each gene's samples on one plate next time"))))),
+    bslib::card(bslib::card_header(shiny::icon("chart-column"), " Bar graphs: which are acceptable?"),
+      shiny::tags$ul(class = "small",
+        shiny::tags$li(shiny::strong("Acceptable: "), "a bar for the geometric mean of the biological replicates, with each replicate as a point and a 95% CI or geometric SD. On a log2 axis bars start at 1 (no change); on a linear axis they start at 0."),
+        shiny::tags$li(shiny::strong("Acceptable: "), "fold-change bars from 1 with 95% CIs, when every gene is compared with one control."),
+        shiny::tags$li(shiny::strong("Avoid: "), "fold change \u00B1 SEM, especially SEM of technical replicates, and bars without the individual values when n is small."),
+        shiny::tags$li(shiny::strong("n = 1 per group: "), "bars without error bars, clearly labelled as a single experiment."))),
+    bslib::card(bslib::card_header(shiny::icon("calculator"), " How Plotwise calculates"),
+      shiny::tags$ol(class = "small",
+        li("Efficiency E = 10^(−1/slope) from Cq vs log10(quantity) of the standards; %E = 100(E − 1). The 95% CI comes from the slope's CI."),
+        li("Quantity per well Q = E^−Cq (in fluorescence units at the threshold); technical replicates are averaged as quantities."),
+        li("Inter-run calibration: each plate's quantities are divided by the geometric mean ratio of its calibrator(s) to their across-plate mean (Hellemans et al. 2007)."),
+        li("Normalisation factor = geometric mean of the reference genes' quantities; normalised relative quantity NRQ = Q(target) / NF."),
+        li("NRQs are scaled so the control group's geometric mean is 1. Statistics use log2(NRQ), one value per biological replicate: Welch's t test for two groups; one-way ANOVA with Dunnett (vs control) or Tukey (all pairs) for three or more."),
+        li("Fold change = 2^(difference in mean log2 NRQ) = ratio of geometric means, with its 95% CI."),
+        li("Absolute quantities (genes with a standard curve): inverse prediction from the curve, with 95% prediction intervals (MIQE 2.0).")),
+      shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(MODULE_REFS[[1]]), collapse = " • ")))
+  )
+}
+
+ui_batch <- function() {
+  bslib::nav_panel("Batch correction", value = "batch", icon = shiny::icon("layer-group"),
+    bslib::layout_sidebar(
+      sidebar = bslib::sidebar(width = 340, title = "Batch correction",
+        shiny::p(class = "small text-muted", "Remove differences caused by measuring samples on different days, plates, kit lots, instruments or by different people."),
+        shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
+          shiny::actionButton("bt_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
+          shiny::actionButton("bt_from_main", "Use my Multivariable table", class = "btn-sm btn-outline-secondary")),
+        shiny::fileInput("bt_import", "Import CSV / Excel (one row per sample)", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::uiOutput("bt_undo"),
+        shiny::hr(class = "my-2"),
+        shiny::selectInput("bt_batch", "Batch column", choices = NULL),
+        shiny::selectInput("bt_group", "Group column (biology to keep)", choices = NULL),
+        shiny::selectizeInput("bt_vars", "Variables to correct", choices = NULL, multiple = TRUE),
+        shiny::radioButtons("bt_transform", "Transform before correcting",
+          c("None" = "none", "log2 (concentrations, intensities, expression)" = "log2", "log10" = "log10")),
+        shiny::radioButtons("bt_method", "Method",
+          c("ComBat: adjusts batch means and variances" = "combat", "Linear model: adjusts batch means only" = "lm",
+            "Reference sample measured in every batch (bridging)" = "reference")),
+        shiny::conditionalPanel("input.bt_method == 'reference'",
+          shiny::div(class = "small text-muted mb-1", "A sample that is not part of the comparison (pooled QC, reference material, calibrator) measured in every batch. Controls are not suitable: they are needed for the comparison."),
+          shiny::selectInput("bt_ref_col", "Column that identifies the reference", choices = NULL),
+          shiny::selectizeInput("bt_ref_value", "Reference sample", choices = NULL),
+          shiny::checkboxInput("bt_keep_ref", "Keep the reference rows in the corrected data", FALSE)),
+        shiny::conditionalPanel("input.bt_method != 'reference'",
+          shiny::checkboxInput("bt_protect", "Keep group differences (recommended)", TRUE)),
+        shiny::checkboxInput("bt_back", "Return corrected values in the original units", TRUE),
+        shiny::actionButton("bt_run", "Correct batch effects", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+      ),
+      bslib::navset_card_tab(id = "bt_tabs",
+        bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
+          shiny::p(class = "small text-muted", "One row per sample: a batch column (e.g. Day), an optional group column (e.g. Treatment) and one column per measured variable."),
+          rhandsontable::rHandsontableOutput("bt_grid")),
+        bslib::nav_panel("Design check", value = "design", icon = shiny::icon("table-cells"), shiny::uiOutput("bt_design")),
+        bslib::nav_panel("Before / after", value = "compare", icon = shiny::icon("chart-simple"), shiny::uiOutput("bt_compare")),
+        bslib::nav_panel("Corrected data", value = "out", icon = shiny::icon("file-export"), shiny::uiOutput("bt_out")),
+        bslib::nav_panel("When to correct", value = "learn", icon = shiny::icon("graduation-cap"), batch_learn_ui()))
+    ))
+}
+
+batch_learn_ui <- function() {
+  li <- function(...) shiny::tags$li(...)
+  shiny::div(
+    bslib::layout_columns(col_widths = c(6, 6),
+      bslib::card(bslib::card_header(shiny::icon("lightbulb"), " Prevent first, correct second"),
+        shiny::tags$ul(
+          li(shiny::strong("Spread every group over every batch "), "(randomise or block). If all controls were run on Monday and all treated samples on Tuesday, no method can separate treatment from day."),
+          li(shiny::strong("Record the batch "), "of every sample: extraction day, plate, kit lot, instrument, operator."),
+          li(shiny::strong("Include a reference sample in every batch "), "(a pooled QC sample or inter-run calibrator) so batch shifts can be measured directly."))),
+      bslib::card(bslib::card_header(shiny::icon("triangle-exclamation"), " Testing after correction"),
+        shiny::p("Correcting while protecting the group labels makes groups look more different than the data can support, so tests on corrected data are over-confident, especially when groups are unevenly spread over batches (Nygaard et al. 2016)."),
+        shiny::tags$ul(
+          li(shiny::strong("For p values: "), "keep the original data and put batch in the model, e.g. a two-way ANOVA with batch as a second factor (block). Use 'Test one variable with batch in the model' on the Corrected data tab."),
+          li(shiny::strong("For pictures and exploration: "), "use the corrected data (PCA, clustering, heatmaps, graphs)."))),
+    ),
+    bslib::card(bslib::card_header(shiny::icon("calculator"), " The two methods"),
+      shiny::tags$dl(class = "small",
+        shiny::tags$dt("Linear model"), shiny::tags$dd("Fits each variable as group + batch and subtracts the batch part. It shifts batch means only. Same as limma::removeBatchEffect (Ritchie et al. 2015)."),
+        shiny::tags$dt("ComBat"), shiny::tags$dd("Standardises each variable, then estimates every batch's shift and scale with empirical Bayes, borrowing information across variables. It adjusts means and variances and is robust for small batches when there are many variables (Johnson et al. 2007; same algorithm as sva::ComBat)."),
+        shiny::tags$dt("Reference sample (bridging)"), shiny::tags$dd("The same sample (a pooled QC, a reference material, an inter-run calibrator) is measured in every batch. Each batch is shifted so its reference matches the reference's average across batches; on log values this is a ratio to the reference (Yu et al. 2023). It needs no group labels and works even when groups and batches are confounded, but only if the reference reacts to batch effects like the study samples. Do not use the control group as the reference: the controls are needed for the comparison."),
+        shiny::tags$dt("Transform"), shiny::tags$dd("Batch effects in concentrations, intensities and expression values are usually multiplicative, so correct on the log scale (log2).")),
+      shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(MODULE_REFS[["Batch correction"]]), collapse = " • ")))
+  )
+}
+
+
+ui_psm <- function() {
+  bslib::nav_panel("Propensity score matching", value = "psm", icon = shiny::icon("people-arrows"),
+    bslib::layout_sidebar(
+      sidebar = bslib::sidebar(width = 340, title = "Propensity score matching",
+        shiny::p(class = "small text-muted", "Compare treated and untreated subjects in observational data, after matching them on their baseline characteristics."),
+        shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
+          shiny::actionButton("ps_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask"))),
+        shiny::fileInput("ps_import", "Import CSV / Excel (one row per subject)", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::uiOutput("ps_undo"),
+        shiny::hr(class = "my-2"),
+        shiny::selectInput("ps_treat", "Treatment / exposure column", choices = NULL),
+        shiny::selectInput("ps_treated", "Which value means treated?", choices = NULL),
+        shiny::selectizeInput("ps_covs", "Covariates to match on (measured before treatment)", choices = NULL, multiple = TRUE),
+        shiny::selectInput("ps_outcome", "Outcome (optional)", choices = NULL),
+        bslib::accordion(open = FALSE,
+          bslib::accordion_panel("Matching settings", icon = shiny::icon("gear"), value = "ps_settings",
+            shiny::selectInput("ps_method", "Matching method",
+              c("Nearest neighbour (greedy)" = "nearest", "Optimal (smallest total distance)" = "optimal")),
+            shiny::selectInput("ps_distance", "Distance",
+              c("Propensity score (logit)" = "ps", "Mahalanobis distance on the covariates" = "mahalanobis")),
+            shiny::selectInput("ps_ratio", "Controls per treated subject", c("1:1" = 1, "1:2" = 2, "1:3" = 3, "1:4" = 4, "1:5" = 5)),
+            shiny::selectizeInput("ps_exact", "Exact matching on (optional)", choices = NULL, multiple = TRUE,
+                                  options = list(placeholder = "e.g. sex, centre")),
+            shiny::conditionalPanel("input.ps_method == 'nearest'",
+              shiny::checkboxInput("ps_use_cal", "Use a caliper on the propensity score (recommended)", TRUE),
+              shiny::conditionalPanel("input.ps_use_cal", shiny::numericInput("ps_caliper", "Caliper (SD of the logit of the score)", 0.2, min = 0.01, max = 2, step = 0.05)),
+              shiny::checkboxInput("ps_replace", "Match with replacement (a control can be used more than once)", FALSE),
+              shiny::selectInput("ps_order", "Order of matching treated subjects",
+                c("Highest score first (default)" = "largest", "Lowest score first" = "smallest", "Random" = "random", "As in the data" = "data")),
+              shiny::conditionalPanel("input.ps_order == 'random'", shiny::numericInput("ps_seed", "Random seed", 42, min = 1, step = 1))),
+            shiny::uiOutput("ps_method_help"))),
+        shiny::actionButton("ps_run", "Match", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+      ),
+      bslib::navset_card_tab(id = "ps_tabs",
+        bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
+          shiny::uiOutput("ps_data_help"), rhandsontable::rHandsontableOutput("ps_grid")),
+        bslib::nav_panel("Overlap", value = "overlap", icon = shiny::icon("chart-column"), shiny::uiOutput("ps_overlap")),
+        bslib::nav_panel("Balance", value = "balance", icon = shiny::icon("scale-balanced"), shiny::uiOutput("ps_balance")),
+        bslib::nav_panel("Treatment effect", value = "effect", icon = shiny::icon("bullseye"), shiny::uiOutput("ps_effect")),
+        bslib::nav_panel("Report", value = "report", icon = shiny::icon("file-lines"), shiny::uiOutput("ps_report")),
+        bslib::nav_panel("How PSM works", value = "learn", icon = shiny::icon("graduation-cap"), psm_learn_ui()))
+    ))
+}
+
+psm_learn_ui <- function() {
+  li <- function(...) shiny::tags$li(...)
+  shiny::div(
+    bslib::layout_columns(col_widths = c(6, 6),
+      bslib::card(bslib::card_header(shiny::icon("lightbulb"), " The idea"),
+        shiny::p("In observational data, people who received a treatment (or exposure) often differ from those who did not: older, sicker, richer, more motivated. A plain comparison mixes the treatment effect with these differences (confounding)."),
+        shiny::p("The ", shiny::strong("propensity score"), " is each subject's probability of being treated given their measured characteristics. Treated and untreated subjects with similar scores have, on average, similar characteristics (Rosenbaum & Rubin 1983). Matching on the score builds a comparison group that looks like the treated group at baseline."),
+        shiny::p("The result estimates the ", shiny::strong("average effect in the treated"), " (ATT): what the treatment did for the kind of subjects who received it.")),
+      bslib::card(bslib::card_header(shiny::icon("list-check"), " Steps and checks"),
+        shiny::tags$ol(
+          li(shiny::strong("Choose covariates "), "measured before treatment that affect the outcome (and ideally the treatment). Never include anything the treatment could have changed."),
+          li(shiny::strong("Check overlap: "), "treated subjects with no comparable controls cannot be matched. The caliper drops them; say who was dropped."),
+          li(shiny::strong("Check balance with standardised mean differences, "), "not p values: |SMD| < 0.1 for every covariate is the usual target; variance ratios between 0.5 and 2 (Austin 2009; Rubin 2001)."),
+          li(shiny::strong("Only then "), "look at the outcome. Change the model or settings to improve balance, never to improve the result."),
+          li(shiny::strong("Analyse the matched data "), "with standard errors that respect the matched sets (Abadie & Spiess 2022), and report the number matched and unmatched.")))),
+    bslib::layout_columns(col_widths = c(6, 6),
+      bslib::card(bslib::card_header(shiny::icon("triangle-exclamation"), " Limits"),
+        shiny::tags$ul(
+          li(shiny::strong("Unmeasured confounding remains. "), "Matching balances only what you measured; it is not a randomised trial."),
+          li(shiny::strong("Dropping treated subjects changes the question. "), "With a caliper, the estimate applies to treated subjects who had comparable controls."),
+          li(shiny::strong("Small samples: "), "with few treated subjects, balance is hard to achieve and estimates are imprecise."),
+          li(shiny::strong("Alternatives "), "such as regression adjustment or inverse-probability weighting use all subjects; they suit different questions."))),
+      bslib::card(bslib::card_header(shiny::icon("calculator"), " How Plotwise matches"),
+        shiny::tags$ul(class = "small",
+          li("Propensity score: logistic regression of treatment on the covariates (categories become indicator variables)."),
+          li("Greedy nearest-neighbour matching on the logit of the score, in rounds (first control for every treated subject, then the second, ...), without replacement by default."),
+          li("Caliper 0.2 SD of the logit of the score by default (Austin 2011)."),
+          li("Methods: greedy nearest neighbour, or optimal matching (Hungarian algorithm: smallest total distance, as optmatch). Distance: logit of the propensity score, or Mahalanobis distance on the covariates within a propensity-score caliper. Optional exact matching on categories."),
+          li("Same matches and weights as MatchIt (methods \"nearest\" and \"optimal\"; Ho et al. 2011), checked in Plotwise's tests."),
+          li("Effect: weighted difference in means (or risks), cluster-robust standard errors by matched set; robust standard errors when matching with replacement.")),
+        shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(MODULE_REFS[["Propensity score matching"]]), collapse = " \u2022 ")))))
+}
+
+ui_modules <- function() {
+  bslib::nav_menu("Modules", value = "modules", icon = shiny::icon("puzzle-piece"), ui_power(), ui_psm(), ui_qpcr(), ui_batch())
+}
+
+# ---- server ----------------------------------------------------------------------------------
+modules_server <- function(input, output, session, ctx) {
+  # ctx: load_table(tbl, popup, goal, graph), main_table() -> current main table or NULL
+  guide <- function(title, intro, steps) {
+    if (!isTRUE(input$guide_on)) return(invisible())
+    btns <- lapply(steps, function(s) shiny::tags$button(type = "button", class = "btn pw-step",
+      onclick = sprintf("Shiny.setInputValue('mod_go', '%s', {priority: 'event'})", s$id),
+      shiny::div(class = "pw-step-label", s$label), shiny::div(class = "pw-step-why", s$why)))
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("lightbulb"), " ", title), easyClose = TRUE,
+      shiny::p(intro), shiny::div(class = "pw-steps", btns),
+      footer = shiny::tagList(shiny::span(class = "small text-muted me-auto", "You can switch these tips off in the top-right corner."), shiny::modalButton("Not now"))))
+  }
+  shiny::observeEvent(input$mod_go, {
+    if (!grepl(":", input$mod_go, fixed = TRUE)) return()
+    shiny::removeModal(); p <- strsplit(input$mod_go, ":", fixed = TRUE)[[1]]
+    bslib::nav_select(p[1], p[2])
+  })
+  shiny::observeEvent(input$start_qpcr, { bslib::nav_select("nav", "qpcr") })
+  shiny::observeEvent(input$start_batch, { bslib::nav_select("nav", "batch") })
+  shiny::observeEvent(input$start_psm, { bslib::nav_select("nav", "psm") })
+  hist_btns <- function(prefix, nu, nr) shiny::div(class = "pw-undo d-flex gap-1 mb-2",
+    shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", disabled = if (nu == 0) NA,
+      onclick = "window.pwShortcut('undo')", shiny::icon("rotate-left"), " Undo"),
+    shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary", disabled = if (nr == 0) NA,
+      onclick = "window.pwShortcut('redo')", shiny::icon("rotate-right"), " Redo"))
+
+  # =========================== qPCR ===========================================================
+  qp <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, err = NULL, eff_manual = list(), eff_shown = NULL,
+                              undo = list(), redo = list(), source = NULL, checklist = NULL)
+  qp_set <- function(d, what, source = NULL, keep_history = TRUE) {
+    if (keep_history && !is.null(qp$data)) { qp$undo <- utils::tail(c(qp$undo, list(qp$data)), 50); qp$redo <- list() }
+    if (!keep_history) { qp$undo <- list(); qp$redo <- list() }
+    qp$data <- as_chr_df(d); qp$ver <- qp$ver + 1; qp$res <- NULL; qp$err <- NULL
+    if (!is.null(source)) qp$source <- source
+  }
+  qp_std <- shiny::reactive({ shiny::req(qp$data); tryCatch(qpcr_standardise(qp$data), error = function(e) structure(list(msg = conditionMessage(e)), class = "qp_err")) })
+  shiny::observeEvent(input$qp_example, {
+    qp_set(qpcr_example(), "example", source = "example", keep_history = FALSE); qp$eff_manual <- list()
+    pw_log("INFO", "qpcr_example")
+    guide("qPCR example loaded", "A simulated heat-shock experiment with standard curves, controls and two plates. Check the reference genes and control group in the sidebar, then:",
+          list(list(id = "qp_tabs:plan", label = "See the analysis plan", why = "What your data allow, step by step, and how to present it"),
+               list(id = "qp_run_now", label = "Run the analysis", why = "Efficiency, quality control, normalisation and statistics in one go")))
+  })
+  shiny::observeEvent(input$qp_template, {
+    qp_set(data.frame(Well = "", Run = "Plate 1", Sample = rep("", 12), Group = "", Gene = "", Type = "Unknown", Cq = "", Quantity = "", check.names = FALSE),
+           "template", source = "template", keep_history = FALSE); qp$eff_manual <- list()
+  })
+  shiny::observeEvent(input$qp_import, {
+    d <- tryCatch(read_any(input$qp_import$datapath, input$qp_import$name), error = function(e) {
+      pw_log_error(e, "qpcr_import_failed"); shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
+    shiny::req(d)
+    s <- tryCatch(qpcr_standardise(d), error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = 12); NULL })
+    shiny::req(s)
+    pw_log("INFO", "qpcr_import_ok", rows = nrow(s), genes = length(unique(s$Gene)))
+    out <- s; out$Cq <- ifelse(is.na(out$Cq), "Undetermined", format(out$Cq, trim = TRUE)); out$Quantity <- ifelse(is.na(out$Quantity), "", format(out$Quantity, trim = TRUE, scientific = FALSE))
+    qp_set(out, "import", source = "import"); qp$eff_manual <- list()
+    bslib::nav_select("qp_tabs", "plan")
+    shiny::showNotification(sprintf("Read %d wells, %d genes. Check the Type column: Unknown, Standard, NTC, NoRT, IRC.", nrow(s), length(unique(s$Gene))), duration = 8)
+  })
+  # undo / redo for the qPCR grid (the global shortcuts route here while this page is open)
+  qp_restore <- function(from, to) {
+    st <- qp[[from]]; if (!length(st)) { shiny::showNotification("Nothing to undo/redo.", duration = 2); return() }
+    qp[[to]] <- c(qp[[to]], list(qp$data)); qp$data <- st[[length(st)]]; qp[[from]] <- st[-length(st)]
+    qp$ver <- qp$ver + 1; qp$res <- NULL
+  }
+  output$qp_undo <- shiny::renderUI({ shiny::req(qp$data); hist_btns("qp", length(qp$undo), length(qp$redo)) })
+
+  output$qp_grid <- rhandsontable::renderRHandsontable({
+    qp$ver; d <- shiny::isolate(qp$data)
+    if (is.null(d)) return(NULL)
+    mod_grid(d, height = 480)
+  })
+  shiny::observeEvent(input$qp_grid, {
+    d <- as_chr_df(rhandsontable::hot_to_r(input$qp_grid))
+    if (!same_data(d, qp$data)) { qp$undo <- utils::tail(c(qp$undo, list(qp$data)), 50); qp$redo <- list(); qp$data <- d; qp$res <- NULL }
+  })
+  output$qp_format_help <- shiny::renderUI({
+    intro <- shiny::div(class = "small text-muted mb-2",
+      "One row per well, as your instrument exports it. Columns are recognised by name (QuantStudio, CFX, LightCycler, Rotor-Gene and similar): ",
+      shiny::strong("Sample, Group, Gene"), " (or Target), ", shiny::strong("Cq"), " (or Ct/Cp; 'Undetermined' = no amplification), ",
+      shiny::strong("Type"), " (Unknown, Standard, NTC, NoRT, IRC = inter-run calibrator), ", shiny::strong("Quantity"), " (standards only) and ",
+      shiny::strong("Run"), " (plate).")
+    if (is.null(qp$data)) return(shiny::tagList(intro, shiny::div(class = "pw-empty text-center p-4",
+      shiny::icon("dna", class = "fa-2x text-muted"), shiny::p(class = "mt-2", "Load the example, start from the empty template, or import your instrument's export."))))
+    info <- if (identical(qp$source, "example")) shiny::div(class = "alert alert-info small py-2", shiny::strong(QPCR_EXAMPLE_INFO$label), shiny::br(), QPCR_EXAMPLE_INFO$what, shiny::br(), shiny::em(QPCR_EXAMPLE_INFO$source))
+    shiny::tagList(intro, info)
+  })
+  output$qp_data_note <- shiny::renderUI({
+    s <- qp_std(); if (inherits(s, "qp_err")) return(shiny::div(class = "alert alert-warning small py-2", s$msg))
+    v <- qpcr_validate(s)
+    tb <- table(factor(s$Type, levels = QPCR_TYPES)); tb <- tb[tb > 0]
+    shiny::tagList(
+      shiny::div(class = "small", shiny::strong(sprintf("%d wells", nrow(s))), " • ", sprintf("%d genes, %d samples, %d plate(s)", length(unique(s$Gene)),
+        length(unique(s$Sample[s$Type == "Unknown"])), length(unique(s$Run)))),
+      shiny::div(class = "small text-muted mb-1", paste(sprintf("%s %d", names(tb), tb), collapse = " • ")),
+      if (length(v$errors)) shiny::div(class = "alert alert-warning small py-2 mb-1", shiny::tags$ul(class = "mb-0 ps-3", lapply(v$errors, shiny::tags$li))),
+      if (length(v$notes)) shiny::div(class = "small text-muted", lapply(v$notes, shiny::div)))
+  })
+  # settings follow the data
+  shiny::observeEvent(qp_std(), {
+    s <- qp_std(); if (inherits(s, "qp_err")) return()
+    u <- s[s$Type == "Unknown" & s$Group != "", ]
+    genes <- unique(u$Gene); groups <- unique(u$Group)
+    sel <- intersect(shiny::isolate(input$qp_refs) %||% character(), genes); if (!length(sel)) sel <- qpcr_guess_refs(genes)
+    shiny::updateSelectizeInput(session, "qp_refs", choices = genes, selected = sel)
+    ctl <- shiny::isolate(input$qp_control); if (is.null(ctl) || !(ctl %in% groups))
+      ctl <- c(groups[grepl("^(ctrl|control|untreated|vehicle|mock|wt|wild|baseline|day 0|0 ?h|naive|sham|placebo)", tolower(groups))], groups)[1]
+    shiny::updateSelectInput(session, "qp_control", choices = groups, selected = ctl)
+  })
+  # efficiency table
+  qp_eff_tab <- shiny::reactive({
+    s <- qp_std(); shiny::req(!inherits(s, "qp_err"))
+    genes <- unique(s$Gene[s$Type %in% c("Unknown", "Standard")])
+    rows <- lapply(genes, function(g) {
+      man <- qp$eff_manual[[g]]
+      cv <- tryCatch(qpcr_curve(s[s$Type == "Standard" & s$Gene == g, ], isTRUE(input$qp_in_range)), error = function(e) NULL)
+      if (!is.null(man)) data.frame(Gene = g, `Efficiency (%)` = round(man, 1), Source = "Entered by you", check.names = FALSE)
+      else if (!is.null(cv)) data.frame(Gene = g, `Efficiency (%)` = round(cv$pct, 1), Source = sprintf("Curve (%.1f–%.1f)", cv$pct_lo, cv$pct_hi), check.names = FALSE)
+      else data.frame(Gene = g, `Efficiency (%)` = 100, Source = "Assumed", check.names = FALSE)
+    })
+    do.call(rbind, rows)
+  })
+  output$qp_eff <- rhandsontable::renderRHandsontable({
+    t <- qp_eff_tab(); shiny::req(nrow(t)); qp$eff_shown <- t
+    rhandsontable::rhandsontable(t, rowHeaders = FALSE, stretchH = "all", height = 30 + 24 * nrow(t)) |>
+      rhandsontable::hot_col("Gene", readOnly = TRUE) |> rhandsontable::hot_col("Source", readOnly = TRUE) |>
+      rhandsontable::hot_col("Efficiency (%)", format = "0.0") |> rhandsontable::hot_context_menu(allowRowEdit = FALSE, allowColEdit = FALSE)
+  })
+  shiny::observeEvent(input$qp_eff, {
+    t <- rhandsontable::hot_to_r(input$qp_eff); old <- qp$eff_shown; shiny::req(old, nrow(t) == nrow(old))
+    ch <- which(abs(as.numeric(t$`Efficiency (%)`) - old$`Efficiency (%)`) > 1e-9)
+    for (i in ch) { v <- as.numeric(t$`Efficiency (%)`[i])
+      if (is.finite(v) && v > 30 && v < 150) qp$eff_manual[[t$Gene[i]]] <- v
+      else shiny::showNotification("Enter an efficiency between 30 and 150%.", type = "warning") }
+    if (length(ch)) qp$res <- NULL
+  })
+
+  qp_run <- function() {
+    s <- qp_std()
+    if (inherits(s, "qp_err")) { shiny::showNotification(s$msg, type = "error"); return() }
+    opts <- list(refs = input$qp_refs %||% character(), control = input$qp_control, compare = input$qp_compare,
+                 eff = if (length(qp$eff_manual)) qp$eff_manual else NULL, in_range = isTRUE(input$qp_in_range),
+                 rep_sd = input$qp_rep_sd %||% 0.5, neg_gap = input$qp_neg_gap %||% 5, alpha = input$qp_alpha %||% 0.05)
+    r <- tryCatch(run_qpcr(s, opts), error = function(e) { pw_log_error(e, "qpcr_failed"); qp$err <- conditionMessage(e); NULL })
+    if (is.null(r)) { shiny::showNotification(qp$err, type = "error", duration = 12); return() }
+    qp$res <- r; qp$err <- NULL; qp$checklist <- r$checklist
+    pw_log("INFO", "qpcr_run", genes = length(r$genes), refs = length(r$refs), groups = length(r$groups), curves = length(r$curves), runs = length(r$runs))
+    n_bad <- sum(r$notes$level %in% c("danger", "warning"))
+    guide("qPCR analysis finished", if (n_bad) sprintf("There are %d point(s) to check before you rely on the results.", n_bad) else "No quality problems were found.",
+      list(list(id = "qp_tabs:qc", label = "1. Quality control", why = "Efficiencies, standard curves, controls, replicate agreement, plate calibration"),
+           list(id = "qp_tabs:refs", label = "2. Reference genes", why = "Are they stable in your samples, and unaffected by the treatment?"),
+           list(id = "qp_tabs:results", label = "3. Results", why = "Fold changes with 95% CIs, statistics and publication graph"),
+           list(id = "qp_tabs:report", label = "4. MIQE 2.0 report", why = "Methods paragraph, figure legend, checklist and Excel report")))
+  }
+  shiny::observeEvent(input$qp_run, qp_run())
+  shiny::observeEvent(input$mod_go, if (identical(input$mod_go, "qp_run_now")) { shiny::removeModal(); qp_run(); bslib::nav_select("qp_tabs", "qc") }, priority = 10)
+
+  need_run <- function() shiny::div(class = "text-muted p-4 text-center", shiny::icon("play"), " Run the qPCR analysis (sidebar) to see this page.")
+
+  # ---- Analysis plan tab (live: follows the data and the sidebar choices)
+  output$qp_plan <- shiny::renderUI({
+    s <- qp_std(); if (is.null(qp$data)) return(shiny::div(class = "text-muted p-4 text-center", "Load or import data first."))
+    if (inherits(s, "qp_err")) return(shiny::div(class = "alert alert-warning", s$msg))
+    a <- tryCatch(qpcr_assess(s, input$qp_refs %||% character(), qp$eff_manual, isTRUE(input$qp_in_range)), error = function(e) NULL)
+    shiny::req(a)
+    ic <- c(ideal = "circle-check", ok = "circle-check", limited = "circle-exclamation", missing = "circle-xmark")
+    cl <- c(ideal = "ok", ok = "ok", limited = "warn", missing = "bad")
+    lab <- c(ideal = "As MIQE 2.0 recommends", ok = "Acceptable", limited = "Fallback", missing = "Not possible")
+    st <- a$steps
+    shiny::tagList(
+      shiny::p("Plotwise checks what your data contain and chooses, step by step, the analysis that is possible and how to present it. Steps marked 'Fallback' work, but the paper must say what was assumed. The plan updates when you change the data or the sidebar."),
+      lapply(seq_len(nrow(st)), function(i) shiny::div(class = paste("pw-plan-step", cl[[st$Status[i]]]),
+        shiny::div(class = "pw-plan-head", shiny::icon(ic[[st$Status[i]]]), shiny::strong(sprintf(" %d. %s", i, st$Step[i])),
+                   shiny::span(class = paste("pw-tier", cl[[st$Status[i]]], "ms-2"), lab[[st$Status[i]]])),
+        shiny::tags$dl(class = "pw-plan-body",
+          shiny::tags$dt("In your data"), shiny::tags$dd(st$Found[i]),
+          shiny::tags$dt("What Plotwise does"), shiny::tags$dd(st$Plan[i]),
+          shiny::tags$dt("How to present it"), shiny::tags$dd(st$Present[i])))),
+      shiny::actionButton("qp_run2", "Run the analysis with this plan", class = "btn-primary mt-2", icon = shiny::icon("play")))
+  })
+  shiny::observeEvent(input$qp_run2, qp_run())
+
+  # ---- QC tab
+  output$qp_qc <- shiny::renderUI({
+    r <- qp$res; if (is.null(r)) return(need_run())
+    e <- r$efficiency[, c("Gene", "Role", "Efficiency", "CI_lo", "CI_hi", "R2", "Slope", "Levels", "Orders", "Source")]
+    names(e)[3:5] <- c("Efficiency (%)", "95% CI low", "95% CI high")
+    lv <- if (length(r$curves)) do.call(rbind, lapply(names(r$curves), function(g) { cv <- r$curves[[g]]
+      data.frame(Gene = g, LOD = cv$lod, LLOQ = cv$lloq, ULOQ = cv$uloq, `Points in fit` = cv$n_points, check.names = FALSE) })) else NULL
+    flagged <- r$reps[r$reps$Flag != "", c("Type", "Run", "Sample", "Gene", "Wells", "Detected", "Mean Cq", "SD Cq", "Flag")]
+    shiny::tagList(
+      shiny::h5("Things to check"), notes_ui(r$notes),
+      shiny::h5(class = "mt-3", "PCR efficiency"),
+      mod_table(e, digits = list(`Efficiency (%)` = 1, `95% CI low` = 1, `95% CI high` = 1, R2 = 4, Slope = 3, Levels = 0, Orders = 1)),
+      if (length(r$curves)) shiny::tagList(
+        shiny::h5(class = "mt-3", "Standard curves"),
+        shiny::p(class = "small text-muted", "Dark band: 95% confidence interval of the line (precision of the efficiency). Light band: 95% prediction interval (precision of a quantity read from the curve). Open circles: levels outside the quantifiable range, not used for the fit."),
+        preview_output("qp_curve_plot"),
+        export_ui("qpc", 9, 3 * ceiling(length(r$curves) / 3)),
+        shiny::h6("Limits (provisional, from the dilution series)"),
+        mod_table(lv, digits = list(LOD = "g", LLOQ = "g", ULOQ = "g", `Points in fit` = 0)),
+        shiny::p(class = "small text-muted", "LOD: lowest level detected in ≥ 95% of replicates. LLOQ: lowest level whose back-calculated quantities have CV ≤ 35% (Forootan et al. 2017). A reliable LOD needs many replicates (e.g. 10–20) at low concentrations; with 3 per level treat these as rough guides.")),
+      shiny::h5(class = "mt-3", "Negative controls"),
+      if (is.null(r$controls)) shiny::p(class = "text-muted small", "No NTC or no-RT wells in the data.") else mod_table(r$controls, digits = list(Wells = 0, Amplified = 0, `Lowest Cq` = 2)),
+      shiny::h5(class = "mt-3", "Technical replicates"),
+      mod_table(r$repeatability, digits = list(`Technical replicates per sample` = 0, `Median SD of Cq` = 2, `Largest SD of Cq` = 2)),
+      if (nrow(flagged)) shiny::tagList(shiny::h6(sprintf("%d flagged sample/gene combination(s)", nrow(flagged))),
+        mod_table(flagged, digits = list(Wells = 0, Detected = 0, `Mean Cq` = 2, `SD Cq` = 2)),
+        shiny::p(class = "small text-muted", "Nothing is removed automatically. If a well is clearly faulty (e.g. abnormal amplification or melt curve), set its Cq to 'Undetermined' on the Data tab, note why, and run again.")),
+      if (!is.null(r$calibration)) shiny::tagList(shiny::h5(class = "mt-3", "Inter-run calibration"),
+        shiny::p(class = "small text-muted", "Each plate's quantities were divided by its calibration factor. 'Shift' is the same correction in cycles."),
+        mod_table(r$calibration, digits = list(`Calibration factor` = 3, `Shift (cycles)` = 2)),
+        shiny::h6("Reproducibility between plates (calibrator, before calibration)"),
+        mod_table(r$irc, digits = list(Plates = 0, `SD of Cq between plates` = 2, `CV of quantity between plates (%)` = 1))))
+  })
+  qp_curve_obj <- shiny::reactive({ shiny::req(qp$res, length(qp$res$curves)); qpcr_plot_curves(qp$res, list(base_size = 11)) })
+  output$qp_curve_plot <- preview_image(qp_curve_obj, input, session, "qpc")
+  output$qpc_dl <- export_handler(input, "qpc", qp_curve_obj, "plotwise_qpcr_standard_curves")
+
+  # ---- Reference genes tab
+  output$qp_refs_ui <- shiny::renderUI({
+    r <- qp$res; if (is.null(r)) return(need_run())
+    ri <- r$ref_info
+    nf <- r$nf_test
+    shiny::tagList(
+      shiny::p("Normalisation divides each target's quantity by the geometric mean of the reference genes. That only works if the reference genes are stable in your samples and not affected by the treatment (MIQE 2.0; Vandesompele et al. 2002)."),
+      if (is.null(ri)) shiny::div(class = "alert alert-warning", if (length(r$refs) < 2) "Stability can only be checked with two or more reference genes. Choose more reference genes in the sidebar if you measured them." else "Too few samples with all reference genes measured.")
+      else shiny::tagList(
+        bslib::layout_columns(col_widths = c(6, 6),
+          shiny::div(
+            mod_table(ri$table, digits = list(`geNorm M` = 2, `CV of normalised quantity` = 2, `Mean Cq` = 1)),
+            shiny::p(class = "small", shiny::strong("Ranking (most stable first): "), paste(ri$ranking, collapse = " > ")),
+            if (length(ri$V)) shiny::p(class = "small", shiny::strong("Pairwise variation: "), paste(sprintf("%s = %.3f", names(ri$V), ri$V), collapse = ", "),
+              ". Values below 0.15 mean adding another reference gene changes little (Vandesompele et al. 2002)."),
+            shiny::p(class = "small text-muted", "Acceptable: geNorm M < 0.5 and CV < 0.25 for similar samples (e.g. one cell line); M < 1 and CV < 0.5 for heterogeneous samples (e.g. tissues, patients) (Hellemans et al. 2007).")),
+          shiny::div(preview_output("qp_ref_plot"), export_ui("qpr", 5, 4))),
+        if (!is.null(nf)) shiny::div(class = paste("alert small", if (nf$p < r$opts$alpha) "alert-warning" else "alert-success"),
+          shiny::strong("Does the normalisation factor change with the treatment? "),
+          sprintf("One-way ANOVA on log2 normalisation factor: F(%d, %d) = %.2f, %s; groups differ by up to %.2f-fold. ", nf$df1, nf$df2, nf$F, paste("p", p_eq(nf$p)), nf$fold),
+          if (nf$p < r$opts$alpha) "The reference genes may respond to the treatment (or input differed): validate them before trusting small fold changes." else "No evidence that it does.")))
+  })
+  qp_ref_obj <- shiny::reactive({ shiny::req(qp$res, qp$res$ref_info); qpcr_plot_refs(qp$res, list(base_size = 12)) })
+  output$qp_ref_plot <- preview_image(qp_ref_obj, input, session, "qpr")
+  output$qpr_dl <- export_handler(input, "qpr", qp_ref_obj, "plotwise_qpcr_reference_genes")
+
+  # ---- Results tab
+  output$qp_results <- shiny::renderUI({
+    r <- qp$res; if (is.null(r)) return(need_run())
+    st <- r$stats
+    show <- if (!is.null(st)) data.frame(Gene = st$Gene, Comparison = st$Comparison, n = sprintf("%d vs %d", st$n1, st$n2),
+      `Fold change` = st$FC, `95% CI` = ifelse(is.finite(st$FC_lo), sprintf("%s to %s", formatC(st$FC_lo, format = "f", digits = 2), formatC(st$FC_hi, format = "f", digits = 2)), ""),
+      `log2 FC` = st$log2FC, Test = st$Test, Statistic = st$Statistic, p = st$p, check.names = FALSE) else NULL
+    sm <- r$summary; names(sm)[names(sm) == "CI_lo"] <- "95% CI low"; names(sm)[names(sm) == "CI_hi"] <- "95% CI high"
+    shiny::tagList(
+      shiny::div(class = "small mb-2", shiny::strong("Method: "), r$mode$label, "."),
+      if (any(r$notes$level == "danger")) shiny::div(class = "alert alert-danger small", shiny::icon("circle-xmark"), " Serious quality problems were found. See Quality control before using these results."),
+      if (r$mode$eff == "assumed" || r$mode$norm != "multi" || r$mode$nmin < 3) shiny::div(class = "alert alert-warning small",
+        shiny::strong("Not the full MIQE 2.0 analysis. "), "Some elements were not measured, so these results come from the fallback described in the Analysis plan tab. Present them as described there, and say what was assumed."),
+      shiny::div(class = "pw-report mb-2", id = "qp-sentences", lapply(qpcr_sentences(r), shiny::p, class = "mb-1")),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mb-3", onclick = "pwCopy('qp-sentences')", shiny::icon("copy"), " Copy"),
+      mod_table(show, digits = list(`Fold change` = 2, `log2 FC` = 2)),
+      shiny::p(class = "small text-muted", "Fold change = ratio of geometric means of normalised relative quantities; statistics on log2 values with one value per biological replicate. ",
+               if (length(unique(r$targets)) > 1) "p values are adjusted within each gene, not across genes."),
+      shiny::hr(),
+      bslib::layout_columns(col_widths = c(4, 4, 4),
+        shiny::selectInput("qp_plot_type", "Graph", c("Dots: every replicate + geometric mean" = "dots", "Bars: geometric mean + every replicate" = "bars",
+                                                      "Fold change vs control (points)" = "fc", "Fold change vs control (bars from 1)" = "fcbars",
+                                                      if (!is.null(r$absolute)) c("Absolute quantities (standard curve)" = "abs"))),
+        shiny::selectInput("qp_error", "Error bars", c("95% confidence interval" = "ci", "Geometric SD (spread of replicates)" = "sd", "None" = "none")),
+        shiny::checkboxGroupInput("qp_plot_genes", "Genes", choices = r$targets, selected = r$targets, inline = TRUE)),
+      bslib::layout_columns(col_widths = c(4, 4, 4),
+        shiny::conditionalPanel("input.qp_plot_type == 'bars'", shiny::radioButtons("qp_axis", "Y axis", c("log2 (bars start at 1)" = "log2", "Linear (bars start at 0)" = "linear"), inline = TRUE)),
+        shiny::conditionalPanel("input.qp_plot_type == 'bars'", shiny::checkboxInput("qp_points", "Show the replicates as points", TRUE)),
+        shiny::conditionalPanel("input.qp_plot_type == 'dots' || input.qp_plot_type == 'bars'", shiny::checkboxInput("qp_stars", "Show significance stars (vs control)", TRUE))),
+      if (r$mode$nmin < 2) shiny::div(class = "small text-muted mb-2", "One biological replicate per group: no error bars can be shown. Technical-replicate SD or SEM must not be used instead."),
+      shiny::div(class = "small text-muted mb-2", "Error bars come from the biological replicates on the log scale, so they are asymmetric. Fold change \u00B1 SEM is not offered: it hides the spread of the data and is often computed from technical replicates."),
+      style_ui("qpe"),
+      preview_output("qp_expr_plot"),
+      export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4),
+      shiny::div(class = "pw-report small mb-1", id = "qp-legend-now", shiny::uiOutput("qp_legend_now", inline = TRUE)),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mb-3", onclick = "pwCopy('qp-legend-now')", shiny::icon("copy"), " Copy legend for this graph"),
+      shiny::div(class = "d-flex gap-2 flex-wrap mb-3",
+        shiny::selectInput("qp_send_gene", NULL, r$targets, width = "160px"),
+        shiny::actionButton("qp_send", "Open this gene in the Graph editor", class = "btn-sm btn-outline-primary", icon = shiny::icon("pen-ruler"))),
+      bslib::accordion(open = FALSE,
+        bslib::accordion_panel("Group summaries", mod_table(sm, digits = list(n = 0, `Mean log2 NRQ` = 2, `SD log2 NRQ` = 2, `Relative expression` = 2, `95% CI low` = 2, `95% CI high` = 2))),
+        bslib::accordion_panel("Normalised relative quantities per sample",
+          shiny::p(class = "small text-muted", "Cq is the plate-calibrated mean Cq; \u0394Cq = Cq(target) \u2212 mean Cq(reference genes). With 100% efficiency assumed, relative expression = 2^\u2212(\u0394Cq \u2212 mean \u0394Cq of the control group)."),
+          mod_table(r$nrq[r$nrq$Role == "Target", c("Sample", "Group", "Gene", "Cq", "dCq", "NRQ", "log2NRQ")], digits = list(Cq = 2, dCq = 2, NRQ = 3, log2NRQ = 2))),
+        if (!is.null(r$absolute)) bslib::accordion_panel("Absolute quantities from the standard curves",
+          shiny::p(class = "small text-muted", "Quantity per reaction in the units of your standards, with 95% prediction intervals (MIQE 2.0). Values outside the quantifiable range are marked."),
+          mod_table(r$absolute, digits = list(`Mean Cq` = 2, Quantity = "g", PI_lo = "g", PI_hi = "g")))))
+  })
+  qp_main_plot <- shiny::reactive({
+    r <- qp$res; shiny::req(r); g <- input$qp_plot_genes %||% r$targets; shiny::req(length(g))
+    sp <- style_spec(input, "qpe")
+    switch(input$qp_plot_type %||% "dots",
+      fc = qpcr_plot_foldchange(r, sp, genes = g), fcbars = qpcr_plot_foldchange(r, sp, genes = g, style = "bars"),
+      abs = qpcr_plot_absolute(r, sp, genes = intersect(g, unique(r$absolute$Gene))),
+      qpcr_plot_expression(r, sp, genes = g, show_stars = isTRUE(input$qp_stars), style = input$qp_plot_type %||% "dots",
+                           error = input$qp_error %||% "ci", axis = if (identical(input$qp_plot_type, "bars")) input$qp_axis %||% "log2" else "log2",
+                           show_points = !identical(input$qp_points, FALSE)))
+  })
+  output$qp_legend_now <- shiny::renderText({
+    r <- qp$res; shiny::req(r); ty <- input$qp_plot_type %||% "dots"
+    if (ty %in% c("fc", "fcbars")) return(sprintf("Fold change in expression relative to %s%s. %s Values are ratios of geometric means of %s; %s. n per group: %s.",
+      r$control, if (r$mode$eff == "assumed") " (2^\u2212\u0394\u0394Cq, 100% efficiency assumed)" else "",
+      if (ty == "fcbars") "Bars start at 1 (no change) on a log2 axis." else "", if (length(r$refs)) "normalised relative quantities" else "relative quantities (not normalised)",
+      if (r$mode$nmin >= 2) "error bars are 95% confidence intervals of the fold change" else "no confidence intervals (one replicate per group)",
+      paste(sprintf("%s %d", names(r$n_bio), r$n_bio), collapse = ", ")))
+    if (ty == "abs") return("Quantity per reaction for each biological replicate, read from the standard curve (units of the standard), on a log10 axis; lines are geometric means. Not normalised to reference genes.")
+    qpcr_legend_text(r, input$qp_plot_genes, style = ty, error = input$qp_error %||% "ci", axis = if (ty == "bars") input$qp_axis %||% "log2" else "log2")
+  })
+  output$qp_expr_plot <- preview_image(qp_main_plot, input, session, "qpe")
+  output$qpe_dl <- export_handler(input, "qpe", qp_main_plot, "plotwise_qpcr_expression")
+  shiny::observeEvent(input$qp_send, {
+    r <- qp$res; shiny::req(r, input$qp_send_gene)
+    x <- r$nrq[r$nrq$Gene == input$qp_send_gene & is.finite(r$nrq$NRQ), ]
+    d <- wide_by(signif(x$NRQ, 4), x$Group, levels = levels(droplevels(x$Group)))
+    ctx$load_table(list(type = "column", paired = FALSE, data = d), popup = FALSE, graph = "dot")
+    shiny::updateCheckboxInput(session, "g_y_log", value = TRUE)
+    shiny::updateTextInput(session, "g_title", value = input$qp_send_gene)
+    shiny::updateTextInput(session, "g_y_title", value = sprintf("Relative expression (%s = 1)", r$control))
+    bslib::nav_select("nav", "graph")
+    shiny::showNotification("Loaded the normalised relative quantities (one value per biological replicate). Use the qPCR page for the statistics: it tests log2 values, as MIQE 2.0 recommends.", duration = 10)
+  })
+
+  # ---- Report tab
+  output$qp_report <- shiny::renderUI({
+    r <- qp$res; if (is.null(r)) return(need_run())
+    shiny::tagList(
+      shiny::h5("Methods paragraph"),
+      shiny::p(class = "small text-muted", "Assembled from what Plotwise did. Replace the [bracketed] parts with your own details."),
+      shiny::div(class = "pw-report", id = "qp-methods", qpcr_methods_text(r)),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mt-1 mb-3", onclick = "pwCopy('qp-methods')", shiny::icon("copy"), " Copy methods"),
+      shiny::h5("Figure legend"),
+      shiny::div(class = "pw-report", id = "qp-legend", qpcr_legend_text(r)),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mt-1 mb-3", onclick = "pwCopy('qp-legend')", shiny::icon("copy"), " Copy legend"),
+      shiny::h5("MIQE 2.0 checklist"),
+      shiny::p(class = "small text-muted", "Table 1 of Bustin et al. (2025). Items Plotwise could document are pre-filled ('Plotwise (check)'): read them and adjust. Fill in the rest (Yes/No and where in the paper, or why not). Journals increasingly ask for this as a supplementary table."),
+      rhandsontable::rHandsontableOutput("qp_checklist"),
+      shiny::div(class = "d-flex gap-2 mt-3",
+        shiny::downloadButton("qp_xlsx", "Download Excel report (all tables + checklist)", class = "btn-primary"),
+        shiny::downloadButton("qp_wells_csv", "Cq per well (CSV, for supplementary data)", class = "btn-outline-secondary")),
+      shiny::h6(class = "mt-4", "References"), ref_list(unique(unlist(MODULE_REFS[1:2]))))
+  })
+  output$qp_checklist <- rhandsontable::renderRHandsontable({
+    r <- qp$res; shiny::req(r); ck <- shiny::isolate(qp$checklist) %||% r$checklist
+    rhandsontable::rhandsontable(ck, rowHeaders = FALSE, stretchH = "all", height = 460) |>
+      rhandsontable::hot_col("Section", readOnly = TRUE, colWidths = 120) |> rhandsontable::hot_col("Item", readOnly = TRUE, colWidths = 260) |>
+      rhandsontable::hot_col("Provided", type = "dropdown", source = c("", "Yes", "No", "Not applicable"), colWidths = 90) |>
+      rhandsontable::hot_col("Description / location", colWidths = 380) |> rhandsontable::hot_col("Filled by", readOnly = TRUE, colWidths = 100) |>
+      rhandsontable::hot_cols(renderer = "function(instance, td, row, col, prop, value) { Handsontable.renderers.TextRenderer.apply(this, arguments); td.style.whiteSpace = 'normal'; td.style.fontSize = '0.82rem'; }") |>
+      rhandsontable::hot_context_menu(allowRowEdit = FALSE, allowColEdit = FALSE)
+  })
+  shiny::observeEvent(input$qp_checklist, { qp$checklist <- as.data.frame(rhandsontable::hot_to_r(input$qp_checklist), check.names = FALSE) })
+  output$qp_xlsx <- shiny::downloadHandler(
+    filename = function() sprintf("plotwise_qpcr_report_%s.xlsx", format(Sys.Date())),
+    content = function(file) { r <- qp$res; pw_log("INFO", "qpcr_report_export")
+      writexl::write_xlsx(qpcr_report_sheets(r, qp$checklist %||% r$checklist, qp_std()), file) })
+  output$qp_wells_csv <- shiny::downloadHandler(filename = function() "qpcr_cq_per_well.csv",
+    content = function(file) utils::write.csv(qp_std(), file, row.names = FALSE, na = "Undetermined"))
+
+  # =========================== Batch correction ===============================================
+  bt <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, undo = list(), redo = list(), source = NULL)
+  bt_set <- function(d, source, keep_history = TRUE) {
+    if (keep_history && !is.null(bt$data)) { bt$undo <- utils::tail(c(bt$undo, list(bt$data)), 50); bt$redo <- list() } else { bt$undo <- list(); bt$redo <- list() }
+    bt$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE); bt$ver <- bt$ver + 1; bt$res <- NULL; bt$source <- source
+  }
+  bt_restore <- function(from, to) {
+    st <- bt[[from]]; if (!length(st)) { shiny::showNotification("Nothing to undo/redo.", duration = 2); return() }
+    bt[[to]] <- c(bt[[to]], list(bt$data)); bt$data <- st[[length(st)]]; bt[[from]] <- st[-length(st)]; bt$ver <- bt$ver + 1; bt$res <- NULL
+  }
+  output$bt_undo <- shiny::renderUI({ shiny::req(bt$data); hist_btns("bt", length(bt$undo), length(bt$redo)) })
+  shiny::observeEvent(input$bt_example, {
+    bt_set(batch_example(), "example", keep_history = FALSE); pw_log("INFO", "batch_example")
+    shiny::updateRadioButtons(session, "bt_transform", selected = "log2")
+    guide("Batch example loaded", "Twelve metabolites measured on three days, with a pooled QC sample measured twice a day. Day is the batch, Group is the biology to keep, and the values are concentrations, so log2 is selected. Try ComBat first, then the 'Reference sample' method with the pooled QC.",
+          list(list(id = "bt_tabs:design", label = "Check the design", why = "Is every group present in every batch?"),
+               list(id = "bt_run_now", label = "Correct batch effects", why = "ComBat on log2 values, keeping the Control vs Treated difference")))
+  })
+  shiny::observeEvent(input$bt_from_main, {
+    tb <- ctx$main_table()
+    if (is.null(tb) || tb$type != "multivariable") { shiny::showNotification("Open a Multivariable table on the Data page first (one row per sample).", type = "warning"); return() }
+    bt_set(tb$data, "main"); shiny::showNotification("Copied your Multivariable table. Add a batch column if it has none (right-click a column header is not needed: edit the file and import it, or type it in the grid).", duration = 8)
+  })
+  shiny::observeEvent(input$bt_import, {
+    d <- tryCatch({ ext <- tolower(tools::file_ext(input$bt_import$name))
+      if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(input$bt_import$datapath), check.names = FALSE)
+      else utils::read.csv(input$bt_import$datapath, check.names = FALSE, stringsAsFactors = FALSE, sep = if (ext == "txt") "\t" else ",") },
+      error = function(e) { shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
+    shiny::req(d); bt_set(d, "import"); pw_log("INFO", "batch_import_ok", rows = nrow(d), cols = ncol(d))
+  })
+  output$bt_grid <- rhandsontable::renderRHandsontable({
+    bt$ver; d <- shiny::isolate(bt$data); if (is.null(d)) return(NULL)
+    rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = 460, useTypes = TRUE, undo = FALSE) |>
+      rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE) |> rhandsontable::hot_cols(colWidths = 90)
+  })
+  shiny::observeEvent(input$bt_grid, {
+    d <- as.data.frame(rhandsontable::hot_to_r(input$bt_grid), check.names = FALSE)
+    if (!same_data(d, bt$data)) { bt$undo <- utils::tail(c(bt$undo, list(bt$data)), 50); bt$redo <- list(); bt$data <- d; bt$res <- NULL }
+  })
+  shiny::observeEvent(bt$ver, {
+    d <- bt$data; shiny::req(d)
+    labs <- batch_label_cols(d); nums <- names(d)[vapply(d, is.numeric, TRUE)]
+    bsel <- c(labs[grepl("batch|day|plate|run|lot|operator|date|site|instrument|week|block", tolower(labs))], labs)[1]
+    gsel <- setdiff(c(labs[grepl("group|treat|condition|class|genotype|diet|dose|status", tolower(labs))], labs[labs != bsel]), bsel)[1]
+    shiny::updateSelectInput(session, "bt_batch", choices = labs, selected = bsel)
+    shiny::updateSelectInput(session, "bt_group", choices = c("(none)" = "", setdiff(labs, bsel)), selected = gsel %||% "")
+    shiny::updateSelectizeInput(session, "bt_vars", choices = setdiff(nums, c(bsel, gsel)), selected = setdiff(nums, c(bsel, gsel)))
+    # reference sample: a label that occurs in every batch and looks like QC / pool / reference
+    cand <- vapply(setdiff(labs, bsel), function(cn) length(bt_ref_values(d, cn, bsel)) > 0, TRUE)
+    rc <- c(names(cand)[cand], setdiff(labs, bsel))[1]
+    shiny::updateSelectInput(session, "bt_ref_col", choices = setdiff(names(d), bsel), selected = rc)
+  })
+  shiny::observeEvent(list(input$bt_ref_col, bt$ver), {
+    d <- bt$data; shiny::req(d, input$bt_ref_col %in% names(d))
+    v <- unique(trimws(as.character(d[[input$bt_ref_col]]))); v <- v[!is.na(v) & v != ""]
+    sel <- c(bt_ref_values(d, input$bt_ref_col, input$bt_batch), v)[1]
+    shiny::updateSelectizeInput(session, "bt_ref_value", choices = v, selected = sel)
+  })
+  bt_run <- function() {
+    shiny::req(bt$data)
+    r <- tryCatch(run_batch(bt$data, list(batch = input$bt_batch, group = input$bt_group, vars = input$bt_vars, transform = input$bt_transform,
+                                          method = input$bt_method, protect = isTRUE(input$bt_protect), back = isTRUE(input$bt_back),
+                                          ref_col = input$bt_ref_col, ref_value = input$bt_ref_value, keep_ref = isTRUE(input$bt_keep_ref))),
+                  error = function(e) { pw_log_error(e, "batch_failed"); shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
+    shiny::req(r); bt$res <- r
+    pw_log("INFO", "batch_run", method = r$method, batches = length(r$n_batches), vars = length(r$vars), confounding = r$confounding$level)
+    bslib::nav_select("bt_tabs", if (r$confounding$level == "complete" && r$method != "reference") "design" else "compare")
+  }
+  shiny::observeEvent(input$bt_run, bt_run())
+  shiny::observeEvent(input$mod_go, if (identical(input$mod_go, "bt_run_now")) { shiny::removeModal(); bt_run() }, priority = 10)
+
+  output$bt_design <- shiny::renderUI({
+    d <- bt$data; if (is.null(d)) return(shiny::div(class = "text-muted p-4 text-center", "Load or import data first."))
+    shiny::req(input$bt_batch %in% names(d))
+    b <- as.character(d[[input$bt_batch]]); g <- if (nzchar(input$bt_group %||% "") && input$bt_group %in% names(d)) as.character(d[[input$bt_group]]) else NULL
+    ok <- !is.na(b) & b != ""; if (!is.null(g)) ok <- ok & !is.na(g) & g != ""
+    tab <- if (is.null(g)) table(Batch = b[ok]) else table(b[ok], g[ok])
+    conf <- batch_confounding(b[ok], g[ok] %||% NULL)
+    df <- if (is.null(g)) data.frame(Batch = names(tab), Samples = as.integer(tab)) else { m <- as.data.frame.matrix(tab); cbind(Batch = rownames(m), m) }
+    shiny::tagList(
+      shiny::p(sprintf("Samples per %s%s:", input$bt_batch, if (is.null(g)) "" else paste(" and", input$bt_group))),
+      shiny::HTML(knitr_table(df)),
+      switch(conf$level,
+        complete = shiny::div(class = "alert alert-danger", shiny::strong("Completely confounded. "), "Each batch holds only one group, so batch and group effects cannot be told apart from the study samples alone. ComBat and the linear model cannot correct this. Only a reference sample measured in every batch (bridging method) can, assuming it reacts to batch effects like your samples; otherwise re-run samples so every group appears in every batch."),
+        partial = shiny::div(class = "alert alert-warning", shiny::strong(sprintf("Unbalanced (Cramér's V = %.2f). ", conf$V)), "Correction is possible but relies on the model. For p values, test with batch in the model on the original data (Nygaard et al. 2016)."),
+        shiny::div(class = "alert alert-success", shiny::strong("Groups are spread over the batches. "), if (!is.null(g)) sprintf("Cramér's V = %.2f.", conf$V) else "No group column chosen.")),
+      if (!is.null(bt$res)) notes_ui(bt$res$notes))
+  })
+  output$bt_compare <- shiny::renderUI({
+    r <- bt$res; if (is.null(r)) return(shiny::div(class = "text-muted p-4 text-center", shiny::icon("play"), " Run the correction (sidebar) to compare before and after."))
+    shiny::tagList(
+      shiny::div(class = "pw-report mb-2", id = "bt-sentence", batch_sentence(r)),
+      notes_ui(r$notes),
+      shiny::h5(class = "mt-3", "PCA before and after"),
+      shiny::p(class = "small text-muted", "Before correction, samples often cluster by batch. Afterwards they should mix across batches, while the groups you kept stay apart if they really differ."),
+      style_ui("btp"),
+      preview_output("bt_pca_plot"), export_ui("btp", 9, 4),
+      shiny::h5(class = "mt-3", "One variable"),
+      shiny::selectInput("bt_var_show", NULL, r$vars, width = "240px"),
+      preview_output("bt_var_plot"), export_ui("btv", 8, 3.5),
+      if (!is.null(r$reference)) shiny::tagList(shiny::h5(class = "mt-3", sprintf("Reference sample (%s)", r$ref_label)),
+        shiny::p(class = "small text-muted", "How much the reference itself differed between batches before correction (this is the batch effect being removed), and how well its replicates agreed within a batch."),
+        mod_table(r$reference, digits = list(`Reference: CV between batches before (%)` = 1, `Largest batch shift (fold)` = 2, `Reference: SD within batches (analysis scale)` = 3))),
+      shiny::h5(class = "mt-3", "Share of variation explained by batch"),
+      shiny::p(class = "small text-muted", "Partial η² of batch after group, for each variable (0 = no batch effect left)."),
+      mod_table(transform(r$share, Before = 100 * Before, After = 100 * After) |> stats::setNames(c("Variable", "Before (%)", "After (%)")), digits = list(`Before (%)` = 1, `After (%)` = 1)))
+  })
+  bt_pca_obj <- shiny::reactive({ shiny::req(bt$res); batch_plot_pca(bt$res, style_spec(input, "btp")) })
+  bt_var_obj <- shiny::reactive({ shiny::req(bt$res, input$bt_var_show); batch_plot_variable(bt$res, input$bt_var_show, style_spec(input, "btp")) })
+  output$bt_pca_plot <- preview_image(bt_pca_obj, input, session, "btp")
+  output$bt_var_plot <- preview_image(bt_var_obj, input, session, "btv")
+  output$btp_dl <- export_handler(input, "btp", bt_pca_obj, "plotwise_batch_pca")
+  output$btv_dl <- export_handler(input, "btv", bt_var_obj, "plotwise_batch_variable")
+  output$bt_out <- shiny::renderUI({
+    r <- bt$res; if (is.null(r)) return(shiny::div(class = "text-muted p-4 text-center", "Run the correction first."))
+    shiny::tagList(
+      shiny::p(sprintf("Corrected values (%s). Batch and group columns are unchanged.", if (isTRUE(r$opts$back) || r$opts$transform == "none") "original units" else paste(r$opts$transform, "scale"))),
+      shiny::div(class = "d-flex flex-wrap gap-2 mb-3",
+        shiny::downloadButton("bt_xlsx", "Download Excel (corrected + original + report)", class = "btn-primary btn-sm"),
+        shiny::downloadButton("bt_csv", "Download corrected CSV", class = "btn-outline-secondary btn-sm"),
+        shiny::actionButton("bt_to_pca", "Open corrected data as a Multivariable table (PCA)", class = "btn-outline-primary btn-sm", icon = shiny::icon("diagram-project"))),
+      bslib::card(class = "pw-muted-card", bslib::card_body(
+        shiny::strong("Test one variable with batch in the model"),
+        shiny::p(class = "small mb-2", "Recommended for p values: loads the original (uncorrected) values into a Grouped table with group and batch as the two factors, for a two-way ANOVA."),
+        shiny::div(class = "d-flex gap-2", shiny::selectInput("bt_test_var", NULL, r$vars, width = "220px"),
+          shiny::actionButton("bt_to_grouped", "Open as Grouped table", class = "btn-sm btn-outline-primary", icon = shiny::icon("table-cells"))))),
+      shiny::HTML(knitr_table(utils::head(mod_fmt(r$corrected, digits = stats::setNames(as.list(rep(3, length(r$vars))), r$vars)), 200))))
+  })
+  bt_sheets <- function(r) list(`Corrected data` = r$corrected, `Original data` = bt$data,
+    `Batch effect` = transform(r$share, Before = 100 * Before, After = 100 * After),
+    Design = cbind(Batch = rownames(r$design), r$design), Notes = rbind(data.frame(level = "summary", text = batch_sentence(r)), r$notes),
+    References = data.frame(Reference = cite(MODULE_REFS[["Batch correction"]])))
+  output$bt_xlsx <- shiny::downloadHandler(filename = function() sprintf("plotwise_batch_corrected_%s.xlsx", format(Sys.Date())),
+    content = function(file) writexl::write_xlsx(bt_sheets(bt$res), file))
+  output$bt_csv <- shiny::downloadHandler(filename = function() "batch_corrected.csv",
+    content = function(file) utils::write.csv(bt$res$corrected, file, row.names = FALSE))
+  shiny::observeEvent(input$bt_to_pca, {
+    r <- bt$res; shiny::req(r)
+    d <- r$corrected[c(r$group_col %||% r$batch_col, r$vars)]
+    ctx$load_table(list(type = "multivariable", paired = FALSE, data = d), popup = FALSE, goal = "pca", graph = "pca_scores")
+    shiny::showNotification("Corrected data loaded as a Multivariable table. Run PCA on the Analyze page.", duration = 6)
+  })
+  shiny::observeEvent(input$bt_to_grouped, {
+    r <- bt$res; shiny::req(r, input$bt_test_var)
+    if (is.null(r$group)) { shiny::showNotification("Choose a group column first.", type = "warning"); return() }
+    d <- data.frame(as.character(r$group), as.character(r$batch), suppressWarnings(as.numeric(bt$data[[input$bt_test_var]][match(rownames(r$corrected), rownames(bt$data))])), check.names = FALSE)
+    names(d) <- c(r$group_col, r$batch_col, input$bt_test_var)
+    ctx$load_table(list(type = "grouped", paired = FALSE, data = d), popup = FALSE, goal = "twoway", graph = "grouped_dot")
+    shiny::showNotification(sprintf("Original %s values loaded with %s and %s as factors. Run the two-way ANOVA on the Analyze page; the %s effect is the one adjusted for batch.",
+                                    input$bt_test_var, r$group_col, r$batch_col, r$group_col), duration = 10)
+  })
+
+
+  # =========================== Propensity score matching =====================================
+  ps <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, undo = list(), redo = list(), source = NULL)
+  ps_set <- function(d, source, keep_history = TRUE) {
+    if (keep_history && !is.null(ps$data)) { ps$undo <- utils::tail(c(ps$undo, list(ps$data)), 50); ps$redo <- list() } else { ps$undo <- list(); ps$redo <- list() }
+    ps$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE); ps$ver <- ps$ver + 1; ps$res <- NULL; ps$source <- source
+  }
+  ps_restore <- function(from, to) {
+    st <- ps[[from]]; if (!length(st)) { shiny::showNotification("Nothing to undo/redo.", duration = 2); return() }
+    ps[[to]] <- c(ps[[to]], list(ps$data)); ps$data <- st[[length(st)]]; ps[[from]] <- st[-length(st)]; ps$ver <- ps$ver + 1; ps$res <- NULL
+  }
+  output$ps_undo <- shiny::renderUI({ shiny::req(ps$data); hist_btns("ps", length(ps$undo), length(ps$redo)) })
+  shiny::observeEvent(input$ps_example, {
+    ps_set(psm_example(), "example", keep_history = FALSE); pw_log("INFO", "psm_example")
+    guide("Example loaded: smoking and birth weight", "Smokers differ from non-smokers in race and medical history. The covariates are pre-selected; match first and check balance before looking at birth weight.",
+          list(list(id = "ps_run_now", label = "Match smokers to non-smokers", why = "1:1 nearest-neighbour matching with a 0.2 SD caliper")))
+  })
+  shiny::observeEvent(input$ps_import, {
+    d <- tryCatch({ ext <- tolower(tools::file_ext(input$ps_import$name))
+      if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(input$ps_import$datapath), check.names = FALSE)
+      else utils::read.csv(input$ps_import$datapath, check.names = FALSE, stringsAsFactors = FALSE, sep = if (ext == "txt") "\t" else ",") },
+      error = function(e) { shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
+    shiny::req(d); ps_set(d, "import"); pw_log("INFO", "psm_import_ok", rows = nrow(d), cols = ncol(d))
+  })
+  output$ps_grid <- rhandsontable::renderRHandsontable({
+    ps$ver; d <- shiny::isolate(ps$data); if (is.null(d)) return(NULL)
+    rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = 460, useTypes = TRUE, undo = FALSE) |>
+      rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE) |> rhandsontable::hot_cols(colWidths = 95)
+  })
+  shiny::observeEvent(input$ps_grid, {
+    d <- as.data.frame(rhandsontable::hot_to_r(input$ps_grid), check.names = FALSE)
+    if (!same_data(d, ps$data)) { ps$undo <- utils::tail(c(ps$undo, list(ps$data)), 50); ps$redo <- list(); ps$data <- d; ps$res <- NULL }
+  })
+  output$ps_data_help <- shiny::renderUI({
+    intro <- shiny::p(class = "small text-muted", "One row per subject: a treatment column with two values (e.g. Yes/No, Drug/Placebo), the baseline covariates, and optionally an outcome (a number, or two values such as Yes/No).")
+    if (is.null(ps$data)) return(shiny::tagList(intro, shiny::div(class = "pw-empty text-center p-4", shiny::icon("people-arrows", class = "fa-2x text-muted"),
+      shiny::p(class = "mt-2", "Load the example or import your data."))))
+    shiny::tagList(intro, if (identical(ps$source, "example")) shiny::div(class = "alert alert-info small py-2", shiny::strong(PSM_EXAMPLE_INFO$label), shiny::br(),
+      PSM_EXAMPLE_INFO$what, shiny::br(), shiny::em("Source: ", PSM_EXAMPLE_INFO$source)))
+  })
+  shiny::observeEvent(ps$ver, {
+    d <- ps$data; shiny::req(d)
+    two <- names(d)[vapply(d, function(v) length(unique(stats::na.omit(v[as.character(v) != ""]))) == 2, TRUE)]
+    tsel <- c(two[grepl("treat|expos|group|arm|smok|drug|interv", tolower(two))], two)[1]
+    if (identical(ps$source, "example")) tsel <- "Smoker"
+    shiny::updateSelectInput(session, "ps_treat", choices = names(d), selected = tsel)
+    idlike <- names(d)[grepl("^(id|subject|patient|sample|name)$", tolower(names(d)))]
+    out_guess <- if (identical(ps$source, "example")) "Birth weight (g)" else ""
+    covs <- setdiff(names(d), c(tsel, idlike, out_guess))
+    if (identical(ps$source, "example")) covs <- c("Age", "Weight (lb)", "Race", "Previous premature labours", "Hypertension", "Uterine irritability", "Physician visits")
+    shiny::updateSelectizeInput(session, "ps_covs", choices = setdiff(names(d), tsel), selected = covs)
+    shiny::updateSelectInput(session, "ps_outcome", choices = c("(none)" = "", setdiff(names(d), tsel)), selected = out_guess)
+  })
+  shiny::observeEvent(list(input$ps_covs, ps$ver), {
+    d <- ps$data; shiny::req(d)
+    cats <- Filter(function(cn) cn %in% names(d) && psm_is_cat(d[[cn]]), input$ps_covs %||% character())
+    shiny::updateSelectizeInput(session, "ps_exact", choices = cats, selected = intersect(shiny::isolate(input$ps_exact) %||% character(), cats))
+  })
+  output$ps_method_help <- shiny::renderUI({
+    txt <- c(nearest = "Greedy: each treated subject in turn takes the closest control still available. Fast and the most common choice; with a caliper, poorly comparable treated subjects are left unmatched.",
+             optimal = "Optimal: chooses all pairs together so the total distance is as small as possible (Rosenbaum 1989). Uses every treated subject, so no caliper; often gives slightly better balance than greedy matching.")[[input$ps_method %||% "nearest"]]
+    dtx <- if (identical(input$ps_distance, "mahalanobis")) " Mahalanobis: matches on the covariates directly (good with a few important continuous covariates); the propensity score is still used for the caliper and the matching order (Rubin & Thomas 2000)." else ""
+    shiny::div(class = "small text-muted", txt, dtx, " Exact matching forces matched subjects to share the chosen categories.")
+  })
+  shiny::observeEvent(list(input$ps_treat, ps$ver), {
+    d <- ps$data; shiny::req(d, input$ps_treat %in% names(d))
+    lv <- sort(unique(trimws(as.character(stats::na.omit(d[[input$ps_treat]]))))); lv <- lv[lv != ""]
+    shiny::updateSelectInput(session, "ps_treated", choices = lv, selected = if (length(lv) == 2) psm_guess_treated(lv) else lv[1])
+  })
+  ps_run <- function() {
+    shiny::req(ps$data)
+    r <- tryCatch(run_psm(ps$data, list(treat = input$ps_treat, treated = input$ps_treated, covs = input$ps_covs,
+                                        outcome = if (nzchar(input$ps_outcome %||% "")) input$ps_outcome else NULL,
+                                        method = input$ps_method %||% "nearest", distance = input$ps_distance %||% "ps", exact = input$ps_exact,
+                                        ratio = as.integer(input$ps_ratio %||% 1), caliper = if (isTRUE(input$ps_use_cal) && identical(input$ps_method, "nearest")) input$ps_caliper else NA,
+                                        replace = isTRUE(input$ps_replace), order = input$ps_order %||% "largest", seed = input$ps_seed %||% 42)),
+                  error = function(e) { pw_log_error(e, "psm_failed"); shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
+    shiny::req(r); ps$res <- r
+    pw_log("INFO", "psm_run", covs = length(r$prep$covs), ratio = r$opts$ratio, replace = r$opts$replace, verdict = r$verdict, outcome = !is.null(r$effect))
+    guide("Matching done", sprintf("%d of %d treated subjects were matched; balance is %s (largest |SMD| = %.2f). Check overlap and balance before the treatment effect.",
+                                   r$n[["treated_matched"]], r$n[["treated"]], r$verdict, r$worst),
+      list(list(id = "ps_tabs:overlap", label = "1. Overlap", why = "Do treated and control subjects have comparable propensity scores?"),
+           list(id = "ps_tabs:balance", label = "2. Balance", why = "Standardised mean differences before and after matching"),
+           list(id = "ps_tabs:effect", label = "3. Treatment effect", why = "Effect in the matched sample, with a 95% CI"),
+           list(id = "ps_tabs:report", label = "4. Report", why = "Methods paragraph and matched data for download")))
+  }
+  shiny::observeEvent(input$ps_run, ps_run())
+  shiny::observeEvent(input$mod_go, if (identical(input$mod_go, "ps_run_now")) { shiny::removeModal(); ps_run() }, priority = 10)
+  ps_need <- function() shiny::div(class = "text-muted p-4 text-center", shiny::icon("play"), " Run the matching (sidebar) to see this page.")
+
+  output$ps_overlap <- shiny::renderUI({
+    r <- ps$res; if (is.null(r)) return(ps_need())
+    n <- r$n
+    shiny::tagList(
+      shiny::p(sprintf("Treated: %d (%d matched). Controls: %d (%d used).", n[["treated"]], n[["treated_matched"]], n[["control"]], n[["control_matched"]])),
+      shiny::p(class = "small text-muted", "Treated subjects are above the line, controls below. Matching works where both groups have subjects with similar scores; treated subjects in regions without controls cannot be matched well."),
+      style_ui("psh"), preview_output("ps_hist_plot"), export_ui("psh", 8, 4),
+      bslib::accordion(open = FALSE, bslib::accordion_panel("Propensity score model (logistic regression)",
+        mod_table(data.frame(Term = names(stats::coef(r$model)), `Odds ratio` = exp(stats::coef(r$model)),
+                             p = summary(r$model)$coefficients[match(names(stats::coef(r$model)), rownames(summary(r$model)$coefficients)), 4], check.names = FALSE),
+                  digits = list(`Odds ratio` = 3)),
+        shiny::p(class = "small text-muted", "The model only needs to balance the covariates; its p values and odds ratios are not the result of interest."))))
+  })
+  ps_hist_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_ps(ps$res, style_spec(input, "psh")) })
+  output$ps_hist_plot <- preview_image(ps_hist_obj, input, session, "psh")
+  output$psh_dl <- export_handler(input, "psh", ps_hist_obj, "plotwise_propensity_scores")
+
+  output$ps_balance <- shiny::renderUI({
+    r <- ps$res; if (is.null(r)) return(ps_need())
+    b <- r$balance[, c("Covariate", "Treated mean (before)", "Control mean (before)", "SMD before", "Treated mean (after)", "Control mean (after)", "SMD after", "Variance ratio after")]
+    cls <- c(good = "alert-success", moderate = "alert-warning", poor = "alert-danger")[[r$verdict]]
+    shiny::tagList(
+      shiny::div(class = paste("alert small", cls), shiny::strong(sprintf("Largest |SMD| after matching: %.2f. ", r$worst)),
+        switch(r$verdict, good = "All covariates are balanced (< 0.1).", moderate = "Some covariates are still imbalanced (0.1 to 0.25): adjust for them in the outcome analysis or change the settings.",
+               poor = "Balance is poor (> 0.25): change the propensity model or settings before estimating the effect.")),
+      notes_ui(r$notes),
+      style_ui("psl"), preview_output("ps_love_plot"), export_ui("psl", 6, max(3, 0.28 * nrow(b) + 1.2)),
+      shiny::p(class = "small text-muted", "SMD = difference in means divided by the pooled SD before matching (the same denominator before and after). For categories, each level is shown as a proportion."),
+      mod_table(b, digits = list(`Treated mean (before)` = 2, `Control mean (before)` = 2, `SMD before` = 2, `Treated mean (after)` = 2, `Control mean (after)` = 2, `SMD after` = 2, `Variance ratio after` = 2)))
+  })
+  ps_love_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_love(ps$res, style_spec(input, "psl")) })
+  output$ps_love_plot <- preview_image(ps_love_obj, input, session, "psl")
+  output$psl_dl <- export_handler(input, "psl", ps_love_obj, "plotwise_balance_love_plot")
+
+  output$ps_effect <- shiny::renderUI({
+    r <- ps$res; if (is.null(r)) return(ps_need())
+    if (is.null(r$effect)) return(shiny::div(class = "text-muted p-4 text-center", "Choose an outcome in the sidebar and match again to estimate the treatment effect."))
+    e <- r$effect; raw <- r$effect_raw; bin <- r$outcome_type$type == "binary"; k <- if (bin) 100 else 1
+    tab <- data.frame(Sample = c("Before matching (all subjects)", "After matching"),
+      Treated = k * c(raw$mean_t, e$mean_t), Control = k * c(raw$mean_c, e$mean_c), Difference = k * c(raw$estimate, e$estimate),
+      `95% CI low` = k * c(raw$lo, e$lo), `95% CI high` = k * c(raw$hi, e$hi), p = c(raw$p, e$p), check.names = FALSE)
+    shiny::tagList(
+      if (r$verdict == "poor") shiny::div(class = "alert alert-danger small", "Balance is poor: do not interpret this estimate."),
+      shiny::div(class = "pw-report mb-2", id = "ps-sentence", psm_sentence(r)),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mb-3", onclick = "pwCopy('ps-sentence')", shiny::icon("copy"), " Copy"),
+      mod_table(tab, digits = list(Treated = 2, Control = 2, Difference = 2, `95% CI low` = 2, `95% CI high` = 2)),
+      shiny::p(class = "small text-muted", if (bin) sprintf("Values are percentages with %s = '%s' and differences are risk differences in percentage points. ", r$prep$outcome, r$outcome_type$event) else "",
+        sprintf("After matching: weighted least squares with %s; %d matched sets. Before matching: Welch's t test (unadjusted, for comparison only).", e$se_type, e$n_clusters)))
+  })
+
+  output$ps_report <- shiny::renderUI({
+    r <- ps$res; if (is.null(r)) return(ps_need())
+    shiny::tagList(
+      shiny::h5("Methods paragraph"),
+      shiny::div(class = "pw-report", id = "ps-methods", psm_methods_text(r)),
+      shiny::tags$button(class = "btn btn-sm btn-outline-secondary mt-1 mb-3", onclick = "pwCopy('ps-methods')", shiny::icon("copy"), " Copy methods"),
+      shiny::h5("What to report"),
+      shiny::tags$ul(class = "small",
+        shiny::tags$li("How covariates were chosen, the propensity model, the matching method, ratio, caliper and replacement."),
+        shiny::tags$li("Numbers of treated and control subjects before and after matching, and who could not be matched (a flow diagram helps)."),
+        shiny::tags$li("A balance table (means/proportions and SMDs before and after) and a Love plot; no p values for balance."),
+        shiny::tags$li("The estimate with its 95% CI, the estimand (effect in the treated), and the standard-error method."),
+        shiny::tags$li("Observational studies: follow the STROBE checklist.")),
+      shiny::div(class = "d-flex gap-2 flex-wrap",
+        shiny::downloadButton("ps_xlsx", "Download Excel (matched data, balance, results)", class = "btn-primary"),
+        shiny::downloadButton("ps_csv", "Matched data (CSV)", class = "btn-outline-secondary")),
+      shiny::h6(class = "mt-4", "References"), ref_list(MODULE_REFS[["Propensity score matching"]]))
+  })
+  ps_sheets <- function(r) {
+    m <- r$matched
+    out <- list(README = data.frame(Item = c("Created", "Software", "Treatment", "Covariates", "Settings", "Summary", "Methods"),
+      Value = c(format(Sys.time(), "%Y-%m-%d %H:%M"), sprintf("Plotwise %s, R %s.%s", pw_version(), R.version$major, R.version$minor),
+                sprintf("%s = %s (treated) vs %s", r$opts$treat, r$prep$treated, r$prep$control), paste(r$prep$covs, collapse = ", "),
+                sprintf("ratio 1:%d; caliper %s; %s replacement; order %s", r$opts$ratio, if (is.null(r$caliper_abs)) "none" else paste(r$opts$caliper, "SD of logit"), if (isTRUE(r$opts$replace)) "with" else "without", r$opts$order),
+                psm_sentence(r), psm_methods_text(r))),
+      `Matched data` = m[m$`Matching weight` > 0, , drop = FALSE], `All subjects` = m, Balance = r$balance, Notes = r$notes,
+      References = data.frame(Reference = cite(MODULE_REFS[["Propensity score matching"]])))
+    if (!is.null(r$effect)) out$Effect <- data.frame(Sample = c("Before matching", "After matching"),
+      Estimate = c(r$effect_raw$estimate, r$effect$estimate), CI_low = c(r$effect_raw$lo, r$effect$lo), CI_high = c(r$effect_raw$hi, r$effect$hi),
+      p = c(r$effect_raw$p, r$effect$p), Method = c("Welch t test (unadjusted)", paste("Weighted least squares,", r$effect$se_type)))
+    out
+  }
+  output$ps_xlsx <- shiny::downloadHandler(filename = function() sprintf("plotwise_psm_%s.xlsx", format(Sys.Date())),
+    content = function(file) writexl::write_xlsx(ps_sheets(ps$res), file))
+  output$ps_csv <- shiny::downloadHandler(filename = function() "matched_data.csv",
+    content = function(file) { m <- ps$res$matched; utils::write.csv(m[m$`Matching weight` > 0, , drop = FALSE], file, row.names = FALSE) })
+
+  # ---- route undo/redo shortcuts to the page that is open --------------------------------
+  route <- function(from, to) switch(input$nav %||% "", qpcr = qp_restore(from, to), batch = bt_restore(from, to), psm = ps_restore(from, to), NULL)
+  shiny::observeEvent(input$pw_undo, route("undo", "redo"))
+  shiny::observeEvent(input$pw_redo, route("redo", "undo"))
+}
+
+#' All qPCR tables as named sheets for the Excel report
+qpcr_report_sheets <- function(r, checklist, wells) {
+  sm <- r$summary
+  readme <- data.frame(Item = c("Created", "Software", "Guideline", "Reference genes", "Control group", "Methods paragraph", "Figure legend"),
+    Value = c(format(Sys.time(), "%Y-%m-%d %H:%M"), sprintf("Plotwise %s, R %s.%s", pw_version(), R.version$major, R.version$minor),
+              "MIQE 2.0 (Bustin et al., Clin Chem 2025;71:634-651)", paste(r$refs, collapse = ", "), r$control,
+              qpcr_methods_text(r), qpcr_legend_text(r)))
+  out <- list(README = readme, `MIQE 2.0 checklist` = checklist, `Fold changes` = r$stats %||% data.frame(note = "No comparisons"),
+              `Group summary` = sm, `NRQ per sample` = r$nrq, `Replicates (per sample)` = r$reps,
+              Efficiency = r$efficiency, `Negative controls` = r$controls %||% data.frame(note = "None in data"),
+              `Quality notes` = r$notes, `Cq per well` = wells)
+  if (length(r$curves)) out$`Standard curve levels` <- do.call(rbind, lapply(names(r$curves), function(g) cbind(Gene = g, r$curves[[g]]$levels)))
+  if (!is.null(r$ref_info)) out$`Reference genes` <- r$ref_info$table
+  if (!is.null(r$calibration)) { out$`Inter-run calibration` <- r$calibration; out$`Calibrator reproducibility` <- r$irc }
+  if (!is.null(r$absolute)) out$`Absolute quantities` <- r$absolute
+  out$References <- data.frame(Reference = cite(unique(unlist(MODULE_REFS[1:2]))))
+  out
+}

@@ -84,6 +84,54 @@ Rscript -e "testthat::test_dir('tests/testthat')"
   generated from `R/references.R` by `Rscript tools/build_references.R`.
 - **Guidance pop-ups**: after each milestone, the app suggests next steps. They can be
   switched off.
+- **qPCR module (MIQE 2.0)**: import the Cq export from any instrument (QuantStudio, CFX,
+  LightCycler, Rotor-Gene and similar column names are recognised). The module:
+  - estimates PCR efficiency from standard curves, with a 95% CI, LOD, LLOQ and prediction intervals;
+  - checks NTC and no-RT controls (including the 5-cycle rule), technical replicates and inter-run
+    calibrators;
+  - validates reference genes (geNorm M, CV, whether the normalisation factor changes with the
+    treatment) and normalises to their geometric mean;
+  - tests log2 normalised quantities, one value per biological replicate (Welch, or ANOVA with
+    Dunnett or Tukey);
+  - reports fold changes with 95% CIs and draws a publication graph of every replicate on a log2 axis;
+  - writes a methods paragraph, a figure legend and the MIQE 2.0 checklist (Bustin et al. 2025),
+    pre-filled where the analysis can document an item, plus an Excel report;
+  - adapts to what was measured. An **Analysis plan** tab checks efficiency, reference genes,
+    biological and technical replicates, controls and plates, and states the analysis and
+    presentation for each. Fallbacks:
+    - entered efficiencies (Pfaffl);
+    - 100% assumed (2^-ΔΔCq, with per-sample ΔCq);
+    - one reference gene or none (absolute quantities from standard curves);
+    - n = 1 per group (descriptive only, no error bars);
+  - offers dot plots, bar graphs of geometric means (log2 axis from 1 or linear from 0, with 95% CI
+    or geometric SD and the replicates as points), fold-change points or bars, and absolute
+    quantities. It never offers fold change ± SEM.
+
+  It deliberately does not use the 2^-ΔΔCq shortcut, which MIQE 2.0 discourages.
+- **Modules menu**: Sample size & power, Propensity score matching, qPCR and Batch correction.
+- **Propensity score matching module**: for observational data. Choose the treatment, the baseline
+  covariates and (optionally) an outcome. The module:
+  - estimates the propensity score by logistic regression;
+  - matches by greedy nearest neighbour (0.2 SD caliper, with or without replacement) or optimal
+    matching (Hungarian algorithm, smallest total distance), 1:1 to 1:5, on the logit of the
+    propensity score or the Mahalanobis distance of the covariates, with optional exact matching on
+    categories; results agree with MatchIt's `nearest` and `optimal` methods (checked in the tests);
+  - checks balance with standardised mean differences and variance ratios (with a Love plot)
+    and shows the overlap of propensity scores;
+  - estimates the effect in the treated with cluster-robust standard errors (mean difference, or
+    risk difference for yes/no outcomes);
+  - writes a methods paragraph and exports the matched data to Excel.
+
+  The example uses real data: maternal smoking and birth weight (`MASS::birthwt`).
+- **Batch correction module**: ComBat (empirical Bayes), a linear model that removes batch means
+  while keeping group differences, or a reference sample measured in every batch (bridging /
+  ratio-to-reference, Yu et al. 2023). The reference method also works when groups and batches
+  are confounded. Both are implemented in base R and match `sva::ComBat` and
+  `limma::removeBatchEffect` exactly. The module includes:
+  - a design check that refuses to correct when batch and group are completely confounded;
+  - PCA and per-variable plots before and after correction, and the share of variation due to batch;
+  - one-click hand-offs: corrected data to PCA, or the original data with batch in the model for a
+    two-way ANOVA, as Nygaard et al. (2016) recommend for p values.
 
 ## Layout
 
@@ -97,10 +145,14 @@ R/doseresponse.R  4PL fitting + dose-response plot
 R/roc.R        ROC / AUC + ROC plot
 R/bootstrap.R  bootstrap CIs, permutation tests, estimation plot
 R/power.R      sample size / power
+R/qpcr.R       qPCR: efficiency, controls, normalisation, statistics, MIQE 2.0 checklist
+R/batch.R      batch correction (ComBat, linear model), design checks, plots
+R/psm.R        propensity score matching, balance, treatment effect, plots
 R/plots.R      graph spec → ggplot, export
 R/guidance.R   next-step rules + glossary
 R/references.R citations for every test, glossary term and rule of thumb
 R/app_ui.R, R/app_server.R   Shiny front end
+R/app_modules.R               Modules pages: propensity score matching, qPCR, batch correction
 inst/www/      CSS + JS
 docs/DESIGN.md architecture, roadmap, desktop packaging plan
 ```

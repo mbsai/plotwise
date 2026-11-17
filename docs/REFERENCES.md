@@ -203,6 +203,53 @@ references under **Method & references** on every result, on the Sample size pag
 - Phipson B, Smyth GK. Permutation p-values should never be zero: calculating exact p-values when permutations are randomly drawn. Stat Appl Genet Mol Biol. 2010;9:Article 39.
 - Canty A, Ripley B. boot: Bootstrap R (S-Plus) Functions. R package. https://CRAN.R-project.org/package=boot
 
+## Specialised modules
+
+**qPCR relative quantification (MIQE 2.0)**
+
+- Bustin SA, Ruijter JM, van den Hoff MJB, Kubista M, Pfaffl MW, Shipley GL, et al. MIQE 2.0: revision of the Minimum Information for Publication of Quantitative Real-Time PCR Experiments guidelines. Clin Chem. 2025;71(6):634-651. doi:10.1093/clinchem/hvaf043
+- Bustin SA, Benes V, Garson JA, Hellemans J, Huggett J, Kubista M, et al. The MIQE guidelines: minimum information for publication of quantitative real-time PCR experiments. Clin Chem. 2009;55:611-622.
+- Hellemans J, Mortier G, De Paepe A, Speleman F, Vandesompele J. qBase relative quantification framework and software for management and automated analysis of real-time quantitative PCR data. Genome Biol. 2007;8:R19.
+- Vandesompele J, De Preter K, Pattyn F, Poppe B, Van Roy N, De Paepe A, Speleman F. Accurate normalization of real-time quantitative RT-PCR data by geometric averaging of multiple internal control genes. Genome Biol. 2002;3:research0034.
+- Ruijter JM, Barnewall RJ, Marsh IB, Szentirmay AN, Quinn JC, van Houdt R, et al. Efficiency correction is required for accurate quantitative PCR analysis and reporting. Clin Chem. 2021;67:829-842.
+- Ruiz-Villalba A, Ruijter JM, van den Hoff MJB. Use and misuse of Cq in qPCR data analysis and reporting. Life. 2021;11:496.
+- Pfaffl MW. A new mathematical model for relative quantification in real-time RT-PCR. Nucleic Acids Res. 2001;29:e45.
+- Livak KJ, Schmittgen TD. Analysis of relative gene expression data using real-time quantitative PCR and the 2(-Delta Delta C(T)) method. Methods. 2001;25:402-408.
+- Dunnett CW. A multiple comparison procedure for comparing several treatments with a control. J Am Stat Assoc. 1955;50:1096-1121.
+- Lefever S, Hellemans J, Pattyn F, Przybylski DR, Taylor C, Geurts R, et al. RDML: structured language and reporting guidelines for real-time quantitative PCR data. Nucleic Acids Res. 2009;37:2065-2069.
+- Untergasser A, Hellemans J, Pfaffl MW, Ruijter JM, van den Hoff MJB. Disclosing quantitative RT-PCR raw data during manuscript submission: a call for action. Mol Oncol. 2023;17:1713-1717.
+
+**qPCR standard curves, LOD and LOQ**
+
+- Bustin SA, Ruijter JM, van den Hoff MJB, Kubista M, Pfaffl MW, Shipley GL, et al. MIQE 2.0: revision of the Minimum Information for Publication of Quantitative Real-Time PCR Experiments guidelines. Clin Chem. 2025;71(6):634-651. doi:10.1093/clinchem/hvaf043
+- Forootan A, Sjöback R, Björkman J, Sjögreen B, Linz L, Kubista M. Methods to determine limit of detection and limit of quantification in quantitative real-time PCR (qPCR). Biomol Detect Quantif. 2017;12:1-6.
+- Taylor SC, Nadeau K, Abbasi M, Lachance C, Nguyen M, Fenrich J. The ultimate qPCR experiment: producing publication quality, reproducible data the first time. Trends Biotechnol. 2019;37:761-774.
+- Draper NR, Smith H. Applied Regression Analysis. 3rd ed. New York: Wiley; 1998.
+
+**Batch correction**
+
+- Johnson WE, Li C, Rabinovic A. Adjusting batch effects in microarray expression data using empirical Bayes methods. Biostatistics. 2007;8:118-127.
+- Leek JT, Scharpf RB, Bravo HC, Simcha D, Langmead B, Johnson WE, et al. Tackling the widespread and critical impact of batch effects in high-throughput data. Nat Rev Genet. 2010;11:733-739.
+- Nygaard V, Rødland EA, Hovig E. Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. Biostatistics. 2016;17:29-39.
+- Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Res. 2015;43:e47.
+- Yu Y, Zhang N, Mai Y, Ren L, Chen Q, Cao Z, et al. Correcting batch effects in large-scale multiomics studies using a reference-material-based ratio method. Genome Biol. 2023;24:201.
+
+**Propensity score matching**
+
+- Rosenbaum PR, Rubin DB. The central role of the propensity score in observational studies for causal effects. Biometrika. 1983;70:41-55.
+- Austin PC. An introduction to propensity score methods for reducing the effects of confounding in observational studies. Multivariate Behav Res. 2011;46:399-424.
+- Austin PC. Optimal caliper widths for propensity-score matching when estimating differences in means and differences in proportions in observational studies. Pharm Stat. 2011;10:150-161.
+- Austin PC. Balance diagnostics for comparing the distribution of baseline covariates between treatment groups in propensity-score matched samples. Stat Med. 2009;28:3083-3107.
+- Stuart EA. Matching methods for causal inference: a review and a look forward. Stat Sci. 2010;25:1-21.
+- Rubin DB. Using propensity scores to help design observational studies: application to the tobacco litigation. Health Serv Outcomes Res Methodol. 2001;2:169-188.
+- Abadie A, Spiess J. Robust post-matching inference. J Am Stat Assoc. 2022;117:983-995.
+- Ho DE, Imai K, King G, Stuart EA. MatchIt: nonparametric preprocessing for parametric causal inference. J Stat Softw. 2011;42(8):1-28.
+- Rosenbaum PR. Optimal matching for observational studies. J Am Stat Assoc. 1989;84:1024-1032.
+- Hansen BB, Klopfer SO. Optimal full matching and related designs via network flows. J Comput Graph Stat. 2006;15:609-627.
+- Rubin DB, Thomas N. Combining propensity score matching with additional adjustments for prognostic covariates. J Am Stat Assoc. 2000;95:573-585.
+- Kuhn HW. The Hungarian method for the assignment problem. Naval Res Logist Q. 1955;2:83-97.
+- von Elm E, Altman DG, Egger M, Pocock SJ, Gøtzsche PC, Vandenbroucke JP. The Strengthening the Reporting of Observational Studies in Epidemiology (STROBE) statement: guidelines for reporting observational studies. Lancet. 2007;370:1453-1457.
+
 ## Sample size & power
 
 Calculators follow Arifin's Sample Size Calculator (web); the original method for each design is cited below it.
@@ -429,6 +476,15 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 | Means, SDs, medians and CIs: one more decimal place than the raw data | Widely used journal convention (no formal consensus); avoid spurious precision (Cole 2015) |
 | Test statistics, correlations and effect sizes: 2 decimals | APA 7th ed. (2020) |
 | p values: exact to 2–3 decimals; below 0.001 written as < .001 (APA) / <0.001 (NEJM); never 'p = 0.000' | APA 7th ed. (2020); NEJM guidelines (Harrington et al. 2019; as summarised by GraphPad FAQ 1885) |
+| qPCR: efficiency from a dilution series of ≥ 4–5 orders of magnitude with ≥ 3 replicate wells per level; report it with a 95% CI | MIQE 2.0 (Bustin et al. 2025) |
+| qPCR: flag efficiencies outside 90–110% (slope steeper than −3.32 = above 100%) and standard curves with R² < 0.98 | Common practice (Taylor et al. 2019); the slope–efficiency relation is from MIQE 2.0. R² cut-off: Plotwise convention |
+| qPCR LOD = lowest standard detected in ≥ 95% of replicates; LLOQ = lowest standard with CV of back-calculated quantity ≤ 35% | Forootan et al. 2017; MIQE 2.0 notes the LOD cannot be below 3 copies |
+| qPCR: a sample counts as positive only if its Cq is ≥ 5 cycles earlier than the negative control | MIQE 2.0 (Bustin et al. 2025) |
+| qPCR reference genes: geNorm M < 0.5 and CV < 0.25 (similar samples), M < 1 and CV < 0.5 (heterogeneous samples) | Hellemans et al. 2007 (qbase); Vandesompele et al. 2002 |
+| qPCR: flag technical replicates more than 0.5 cycles apart (SD of Cq) | Plotwise convention (adjustable on the qPCR page) |
+| Propensity score matching: caliper 0.2 SD of the logit of the propensity score | Austin 2011 (Pharm Stat) |
+| Propensity score matching: covariate balance when |SMD| < 0.1; variance ratio 0.5–2; |SMD| > 0.25 = poor balance | Austin 2009; Rubin 2001; Stuart 2010 |
+| Batch correction: ComBat needs ≥ 2 samples per batch to adjust variances; it borrows strength across variables, so with < 10 variables a linear model is as good | Johnson et al. 2007; the 10-variable guide is a Plotwise convention |
 
 ## Example datasets
 
@@ -493,6 +549,15 @@ The examples on the Start page are real, published data that ship with R (packag
 **Rock crabs: body measurements of two species and both sexes** (Biology)
 
 - Campbell NA, Mahon RJ (1974) A multivariate study of variation in two species of rock crab of genus Leptograpsus. Aust J Zool 22:417-425. R dataset: MASS::crabs.
+
+**Maternal smoking and birth weight (MASS::birthwt)** (propensity score matching)
+
+- Hosmer DW, Lemeshow S. Applied Logistic Regression. New York: Wiley; 1989. Data from the R package MASS (Venables & Ripley 2002).
+
+The qPCR and batch-correction modules use simulated teaching data (clearly labelled in the app):
+
+- **Heat-shock response in a human cell line (simulated teaching data)**: Simulated by Plotwise with realistic efficiencies, Poisson sampling at low copy numbers and plate-specific threshold offsets. Not real measurements: use it to learn the workflow, not as evidence.
+- **Metabolites measured on three days (simulated teaching data)**: Simulated by Plotwise. Not real measurements: use it to learn the workflow.
 
 ## Software
 

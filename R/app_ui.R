@@ -55,10 +55,22 @@ ui_start <- function() {
             selected = character())),
         shiny::uiOutput("wiz_answer")
       ),
-      bslib::card(
-        bslib::card_header(shiny::icon("calculator"), " Planning a study?"),
-        shiny::p("Work out how many samples, replicates, animals or participants you need before you start, or check whether a finished experiment had enough power."),
-        shiny::actionButton("start_power", "Open sample-size calculator", class = "btn-outline-primary")
+      shiny::div(
+        bslib::card(
+          bslib::card_header(shiny::icon("calculator"), " Planning a study?"),
+          shiny::p("Work out how many samples, replicates, animals or participants you need before you start, or check whether a finished experiment had enough power."),
+          shiny::actionButton("start_power", "Open sample-size calculator", class = "btn-outline-primary")
+        ),
+        bslib::card(
+          bslib::card_header(shiny::icon("puzzle-piece"), " Specialised modules"),
+          shiny::p(shiny::strong("qPCR gene expression: "), "efficiency-corrected relative quantification, reference-gene validation and a MIQE 2.0 report."),
+          shiny::p(shiny::strong("Batch correction: "), "remove day, plate or kit-lot effects (ComBat or linear model), with before/after PCA."),
+          shiny::p(shiny::strong("Propensity score matching: "), "compare treated and untreated subjects in observational data after matching them on baseline characteristics."),
+          shiny::div(class = "d-flex gap-2",
+            shiny::actionButton("start_qpcr", "Open qPCR", class = "btn-outline-primary btn-sm", icon = shiny::icon("dna")),
+            shiny::actionButton("start_batch", "Open batch correction", class = "btn-outline-primary btn-sm", icon = shiny::icon("layer-group")),
+            shiny::actionButton("start_psm", "Open matching", class = "btn-outline-primary btn-sm", icon = shiny::icon("people-arrows")))
+        )
       )
     )
   )
@@ -380,15 +392,18 @@ app_ui <- function() {
                             "navbar-bg" = "#FFFFFF"),
     header = shiny::tagList(
       shinyjs::useShinyjs(),
-      shiny::tags$link(rel = "stylesheet", href = "pw/styles.css"),
-      shiny::tags$script(src = "pw/app.js")
+      # ?v= changes whenever the file changes, so browsers never run a stale copy after an update
+      shiny::tags$link(rel = "stylesheet", href = www_url("styles.css")),
+      shiny::tags$script(src = www_url("app.js"))
     ),
-    ui_start(), ui_data(), ui_analyze(), ui_graph(), ui_power(), ui_learn(),
+    ui_start(), ui_data(), ui_analyze(), ui_graph(), ui_modules(), ui_learn(),
     bslib::nav_spacer(),
     bslib::nav_item(bslib::input_switch("guide_on", "Guidance pop-ups", value = TRUE)),
     bslib::nav_item(shiny::actionLink("report_problem", shiny::span(shiny::icon("bug"), " Report a problem"), class = "nav-link"))
   )
 }
+
+www_url <- function(f) sprintf("pw/%s?v=%s", f, format(as.numeric(file.mtime(file.path(app_www(), f))), scientific = FALSE))
 
 app_www <- function() {
   p <- system.file("www", package = "plotwise")
