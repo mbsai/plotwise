@@ -146,3 +146,73 @@ dt_outline <- function(id = "start", depth = 0) {
       if (isTRUE(DTREE[[o$to]]$leaf)) shiny::span(" → ", dt_outline(o$to, depth + 1))
       else shiny::tagList(shiny::div(class = "pw-dt-q", DTREE[[o$to]]$q), dt_outline(o$to, depth + 1)))))
 }
+
+# Flowchart (Learn page) ------------------------------------------------------------------------
+#' Expand the decision map into a drawable tree: options leading to the same node are merged into
+#' one branch ("Yes / Let Plotwise check"); a node reached from two places is drawn twice.
+dt_flow_tree <- function(id = "start", answer = NULL, path = character(), depth = 0) {
+  n <- DTREE[[id]]; path <- c(path, id)
+  node <- list(id = id, answer = answer, depth = depth, path = path, leaf = isTRUE(n$leaf), children = list())
+  if (!node$leaf) {
+    tos <- unique(vapply(n$opts, `[[`, "", "to"))
+    node$children <- lapply(tos, function(to) {
+      labs <- vapply(Filter(function(o) o$to == to, n$opts), `[[`, "", "label")
+      dt_flow_tree(to, paste(labs, collapse = " / "), path, depth + 1)
+    })
+  }
+  node
+}
+
+#' Layout (top to bottom): leaves side by side in columns, each question centred above its
+#' branches, one row per level of the tree.
+dt_flow_layout <- function(tree) {
+  nxt <- 0
+  walk <- function(nd) {
+    if (!length(nd$children)) { nd$col <- nxt; nxt <<- nxt + 1 }
+    else { nd$children <- lapply(nd$children, walk); cc <- vapply(nd$children, `[[`, 0, "col"); nd$col <- (min(cc) + max(cc)) / 2 }
+    nd
+  }
+  walk(tree)
+}
+
+svg_esc <- function(x) { x <- gsub("&", "&amp;", x, fixed = TRUE); x <- gsub("<", "&lt;", x, fixed = TRUE); gsub(">", "&gt;", x, fixed = TRUE) }
+
+#' Inline SVG flowchart of the decision map, drawn top to bottom. Analyses (leaves) are clickable
+#' when clickable = TRUE: they open the step-by-step guide at that analysis.
+dt_flow_svg <- function(clickable = TRUE, scale = 1) {
+  tree <- dt_flow_layout(dt_flow_tree())
+  bw <- 156; colp <- 166; bh <- 92; levp <- 134; pad <- 12
+  nodes <- list(); edges <- list()
+  collect <- function(nd, parent = NULL) {
+    x <- pad + nd$col * colp; y <- pad + nd$depth * levp
+    nodes[[length(nodes) + 1]] <<- list(nd = nd, x = x, y = y)
+    if (!is.null(parent)) edges[[length(edges) + 1]] <<- c(parent$x + bw / 2, parent$y + bh, x + bw / 2, y)
+    for (ch in nd$children) collect(ch, list(x = x, y = y))
+  }
+  collect(tree)
+  ncol <- max(vapply(nodes, function(n) n$nd$col, 0)) + 1; nlev <- max(vapply(nodes, function(n) n$nd$depth, 0)) + 1
+  W <- pad * 2 + (ncol - 1) * colp + bw; H <- pad * 2 + (nlev - 1) * levp + bh
+  box <- function(n) {
+    nd <- n$nd; x <- n$x; y <- n$y
+    leafinfo <- if (nd$leaf) DTREE[[nd$id]] else NULL
+    kind <- if (!nd$leaf) "q" else if (isTRUE(leafinfo$power)) "power" else "leaf"
+    fill <- c(q = "#EEF3FC", leaf = "#E6F4EA", power = "#FEF3E0")[[kind]]; stroke <- c(q = "#9DB4E3", leaf = "#7CC08E", power = "#E8B66A")[[kind]]
+    main <- if (kind == "q") DTREE[[nd$id]]$q else dt_label(nd$id)
+    ans <- if (is.null(nd$answer)) character() else strwrap(nd$answer, 26)
+    if (length(ans) > 2) ans <- c(ans[1], paste0(substr(ans[2], 1, 23), "…"))
+    ml <- strwrap(main, 25); room <- 5 - length(ans) - (kind == "leaf")
+    if (length(ml) > room) ml <- c(ml[seq_len(room - 1)], paste0(substr(ml[room], 1, 22), "…"))
+    cls <- c(rep("a", length(ans)), rep(if (kind == "q") "q" else "t", length(ml)), if (kind == "leaf") "s")
+    txt <- c(ans, ml, if (kind == "leaf") sprintf("%s table", TABLE_TYPES[[leafinfo$type]]$label))
+    spans <- sprintf('<tspan x="%g" dy="%s" class="%s">%s</tspan>', x + 7, c("0", rep("13", length(txt) - 1)), cls, svg_esc(txt))
+    click <- if (clickable && nd$leaf) sprintf(' onclick="Shiny.setInputValue(\'dt_jump\', \'%s\', {priority: \'event\'})" style="cursor:pointer"', paste(nd$path, collapse = "|")) else ""
+    tip <- if (clickable && nd$leaf) sprintf("<title>%s</title>", if (kind == "power") "Open the sample size calculator" else "Show this analysis in the step-by-step guide") else ""
+    sprintf('<g class="n %s"%s>%s<rect x="%g" y="%g" width="%g" height="%g" rx="7" fill="%s" stroke="%s"/><text x="%g" y="%g">%s</text></g>',
+            kind, click, tip, x, y, bw, bh, fill, stroke, x + 7, y + 16, paste(spans, collapse = ""))
+  }
+  path <- vapply(edges, function(e) { my <- e[2] + (e[4] - e[2]) / 2
+    sprintf('<path d="M%g %g V%g H%g V%g" fill="none" stroke="#9AA8BC" stroke-width="1.3"/>', e[1], e[2], my, e[3], e[4]) }, "")
+  css <- '<style>text{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:11px;fill:#1F2A3D}.a{font-weight:700;fill:#2457C5;font-size:10.5px}.q{fill:#33415C}.t{font-weight:700;fill:#1E6B34}.n.power .t{fill:#8A5A00}.s{fill:#5B6B82;font-size:10px}.n:hover rect{stroke-width:2.2}</style>'
+  sprintf('<svg xmlns="http://www.w3.org/2000/svg" width="%g" height="%g" viewBox="0 0 %g %g">%s<rect width="100%%" height="100%%" fill="white"/>%s%s</svg>',
+          W * scale, H * scale, W, H, css, paste(path, collapse = ""), paste(vapply(nodes, box, ""), collapse = ""))
+}

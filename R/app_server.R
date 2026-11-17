@@ -942,6 +942,18 @@ app_server <- function(input, output, session) {
         if (length(path) > 1) shiny::actionButton("dt_back", "\u2190 Back", class = "btn-sm btn-outline-secondary"),
         if (length(path) > 1) shiny::actionButton("dt_restart", "Start again", class = "btn-sm btn-outline-secondary")))
   })
+  output$dt_flow <- shiny::renderUI({
+    z <- input$dt_zoom %||% 0.6
+    rootx <- (12 + dt_flow_layout(dt_flow_tree())$col * 166 + 78) * z     # centre of the first question
+    shiny::tagList(shiny::HTML(dt_flow_svg(TRUE, z)),
+      shiny::tags$script(shiny::HTML(sprintf("setTimeout(function(){var f=document.querySelector('.pw-flow'); if(f) f.scrollLeft=Math.max(0, %g - f.clientWidth/2);}, 50);", rootx))))
+  })
+  output$dt_flow_dl <- shiny::downloadHandler(filename = "plotwise_which_test_flowchart.svg", content = function(file) writeLines(dt_flow_svg(FALSE, 1), file))
+  shiny::observeEvent(input$dt_jump, {
+    p <- strsplit(input$dt_jump, "|", fixed = TRUE)[[1]]; shiny::req(all(p %in% names(DTREE)))
+    if (isTRUE(DTREE[[utils::tail(p, 1)]]$power)) { bslib::nav_select("nav", "power"); return() }
+    rv$dt_path <- p; bslib::nav_select("dt_tabs", "Step by step")
+  })
   shiny::observeEvent(input$dt_go, { shiny::req(input$dt_go %in% names(DTREE)); rv$dt_path <- c(rv$dt_path, input$dt_go) })
   shiny::observeEvent(input$dt_back, rv$dt_path <- utils::head(rv$dt_path, -1))
   shiny::observeEvent(input$dt_restart, rv$dt_path <- "start")

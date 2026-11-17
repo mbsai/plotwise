@@ -289,3 +289,22 @@ test_that("dilution series are recognised as concentrations", {
   logx <- list(type = "xy", data = data.frame(logC = seq(-9, -6, by = 0.5), Y = c(2, 5, 15, 45, 80, 95, 99)))
   expect_equal(dose_prep(logx)$scale, "log")
 })
+
+test_that("flowchart: drawn top to bottom from the decision map, every analysis included", {
+  tree <- dt_flow_layout(dt_flow_tree())
+  leaves <- character(); deep <- 0
+  walk <- function(nd) { deep <<- max(deep, nd$depth); if (nd$leaf) leaves <<- c(leaves, nd$id); for (ch in nd$children) {
+    expect_equal(ch$depth, nd$depth + 1); walk(ch) } }
+  walk(tree)
+  leaf_ids <- names(DTREE)[vapply(DTREE, function(n) isTRUE(n$leaf), TRUE)]
+  expect_setequal(unique(leaves), leaf_ids)                        # every analysis appears
+  kids <- function(nd) if (!length(nd$children)) nd$col else unlist(lapply(nd$children, kids))
+  expect_equal(sort(kids(tree)), seq(0, length(kids(tree)) - 1))   # leaves side by side, no overlap
+  cc <- vapply(tree$children, `[[`, 0, "col")
+  expect_equal(tree$col, (min(cc) + max(cc)) / 2)                  # root centred above its branches
+  svg <- dt_flow_svg(TRUE, 0.6)
+  expect_match(svg, "^<svg"); expect_equal(lengths(regmatches(svg, gregexpr("dt_jump", svg))), length(leaves))
+  expect_false(grepl("dt_jump", dt_flow_svg(FALSE)))               # downloadable version has no app links
+  # merged branches: 'Yes' and 'Let Plotwise check' lead to the same analysis, drawn once with both answers
+  expect_true(any(grepl("Yes / Let Plotwise check", svg, fixed = TRUE)))
+})

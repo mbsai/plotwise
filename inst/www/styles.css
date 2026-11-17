@@ -114,3 +114,8 @@ body { background: #F6F8FB; }
 .pw-design { border: 1px solid #DCE5F7; border-radius: 8px; background: #F6F9FE; padding: .5rem .6rem; }
 .pw-design .form-group { margin-bottom: .4rem; }
 .pw-design .radio label { font-size: .85rem; }
+.pw-flow { overflow: auto; max-height: 75vh; border: 1px solid #E3E8F0; border-radius: 8px; background: #fff; }
+.pw-key { display: inline-block; padding: 0 .45rem; border-radius: 4px; border: 1px solid; font-size: .78rem; }
+.pw-key.q { background: #EEF3FC; border-color: #9DB4E3; }
+.pw-key.leaf { background: #E6F4EA; border-color: #7CC08E; }
+.pw-key.power { background: #FEF3E0; border-color: #E8B66A; }
