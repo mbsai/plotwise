@@ -19,7 +19,7 @@ suppressPackageStartupMessages(library(shiny))
 port <- as.integer(arg("port", httpuv::randomPort(min = 20000, max = 40000)))
 
 options(plotwise.root = app_dir, shiny.port = port, shiny.host = "127.0.0.1",
-        shiny.launch.browser = FALSE)
+        shiny.launch.browser = FALSE, plotwise.desktop = TRUE)
 for (f in list.files(file.path(app_dir, "R"), pattern = "\\.R$", full.names = TRUE)) source(f, local = FALSE)
 
 app <- shinyApp(app_ui(), app_server,

@@ -570,6 +570,9 @@ app_ui <- function() {
     ui_start(), ui_data(), ui_analyze(), ui_graph(), ui_modules(), ui_learn(),
     bslib::nav_spacer(),
     bslib::nav_item(bslib::input_switch("guide_on", "Guidance pop-ups", value = TRUE)),
+    if (isTRUE(getOption("plotwise.desktop")))   # the desktop shell intercepts this address and checks for a new version
+      bslib::nav_item(shiny::tags$a(href = "/__plotwise/check-for-updates", class = "nav-link", title = "Check for a new version of Plotwise",
+                                    `aria-label` = "Check for updates", shiny::icon("rotate"))),
     bslib::nav_item(shiny::actionLink("report_problem", shiny::span(shiny::icon("bug"), " Report a problem"), class = "nav-link"))
   )
 }

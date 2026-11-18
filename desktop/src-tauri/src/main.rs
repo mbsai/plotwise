@@ -5,6 +5,7 @@
 //   2. run desktop/setup.R to check / install R packages into a private library
 //   3. run desktop/launch.R, wait for "PLOTWISE_READY <url>", show that page
 //   4. log everything (no user data) and detect crashes; offer a problem report
+//   5. check for a new version once a day (see update.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Serialize;
@@ -18,6 +19,11 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+
+mod update;
+
+/// Address the R page links to for "Updates"; the shell intercepts it (the R page has no shell access).
+const UPDATE_LINK_PATH: &str = "/__plotwise/check-for-updates";
 
 const MIN_R: (u32, u32) = (4, 5); // keep in sync with MIN_R in desktop/r/setup.R
 const CRAN: &str = "https://cloud.r-project.org";
@@ -434,6 +440,17 @@ fn start_r(app: &AppHandle) {
     });
 }
 
+/// Back to the setup screen and through the normal start (after R was stopped for an update
+/// that then failed).
+fn restart_flow(app: &AppHandle) {
+    let home = app.try_state::<Shared>().and_then(|st| st.0.lock().unwrap().home_url.clone());
+    if let (Some(w), Some(h)) = (app.get_webview_window("main"), home) {
+        let _ = w.navigate(h);
+    }
+    let app = app.clone();
+    thread::spawn(move || run_flow(app));
+}
+
 fn stop_r(app: &AppHandle) {
     if let Some(st) = app.try_state::<Shared>() {
         let mut g = st.0.lock().unwrap();
@@ -639,8 +656,9 @@ fn install_macos_menu(app: &mut tauri::App) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
     let undo = MenuItemBuilder::with_id("pw-undo", "Undo").accelerator("CmdOrCtrl+Z").build(app)?;
     let redo = MenuItemBuilder::with_id("pw-redo", "Redo").accelerator("CmdOrCtrl+Shift+Z").build(app)?;
+    let updates = MenuItemBuilder::with_id("pw-updates", "Check for Updates\u{2026}").build(app)?;
     let app_menu = SubmenuBuilder::new(app, "Plotwise")
-        .about(None).separator().hide().hide_others().show_all().separator().quit().build()?;
+        .about(None).item(&updates).separator().hide().hide_others().show_all().separator().quit().build()?;
     let edit = SubmenuBuilder::new(app, "Edit")
         .item(&undo).item(&redo).separator().cut().copy().paste().select_all().build()?;
     let window = SubmenuBuilder::new(app, "Window").minimize().fullscreen().close_window().build()?;
@@ -650,6 +668,7 @@ fn install_macos_menu(app: &mut tauri::App) -> tauri::Result<()> {
         let action = match event.id().as_ref() {
             "pw-undo" => "undo",
             "pw-redo" => "redo",
+            "pw-updates" => return update::check(app.clone(), true),
             _ => return,
         };
         if let Some(w) = app.get_webview_window("main") {
@@ -661,6 +680,8 @@ fn install_macos_menu(app: &mut tauri::App) -> tauri::Result<()> {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(Shared::default())
         .invoke_handler(tauri::generate_handler![get_status, start, retry, install_packages, install_r, open_logs, make_report])
         .setup(|app| {
@@ -677,10 +698,19 @@ fn main() {
             ));
 
             let handle = app.handle().clone();
+            let nav_handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Plotwise")
                 .inner_size(1360.0, 880.0)
                 .min_inner_size(900.0, 600.0)
+                .on_navigation(move |url| {
+                    // the "Updates" link in the R page: check now instead of navigating
+                    if url.host_str() == Some("127.0.0.1") && url.path() == UPDATE_LINK_PATH {
+                        update::check(nav_handle.clone(), true);
+                        return false;
+                    }
+                    true
+                })
                 .on_download(move |_webview, event| {
                     match event {
                         // Save exports (graphs, Excel) straight to the Downloads folder
@@ -710,6 +740,12 @@ fn main() {
             }
             #[cfg(target_os = "macos")]
             install_macos_menu(app)?;
+            // daily automatic check, a little after start so it does not compete with R starting
+            let upd = app.handle().clone();
+            thread::spawn(move || {
+                thread::sleep(Duration::from_secs(20));
+                update::check(upd, false);
+            });
             Ok(())
         })
         .build(tauri::generate_context!())

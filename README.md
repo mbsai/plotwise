@@ -213,3 +213,33 @@ docs/DESIGN.md architecture, roadmap, desktop packaging plan
 
 The engine files (everything except `app_*.R`) do not depend on Shiny and are covered
 by the unit tests.
+
+## Installing and updating the desktop app
+
+Download the installer for your system from the
+[Releases page](https://github.com/mbsai/plotwise/releases/latest). On Windows use the
+`…-setup.exe` (one installer type only: an `.msi` and a `setup.exe` install would be two
+separate copies). Plotwise checks for a new version once a day when it starts (and on
+request, from the "Check for updates" link). When one is available it asks before doing
+anything; "Install now" downloads it, installs it and restarts Plotwise. Installing a new
+version over an old one keeps your settings and the R packages Plotwise already installed;
+new packages a version needs are installed on its first start.
+
+## Code signing policy
+
+Windows releases are signed. Free code signing provided by
+[SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Plotwise contributors](https://github.com/mbsai/plotwise/graphs/contributors)
+- Approvers: the project owner ([@mbsai](https://github.com/mbsai))
+
+Only installers built by this repository's GitHub Actions workflow from the public source
+code are signed, and every signing request is approved by hand.
+
+Privacy: Plotwise does not send your data anywhere; all analyses run on your computer. The
+only network requests are the ones you start (installing R and R packages from CRAN) and the
+daily update check, which downloads a small file listing the latest version from GitHub.
+
+## Licence
+
+GPL-3.0-or-later. See [LICENSE](LICENSE).
