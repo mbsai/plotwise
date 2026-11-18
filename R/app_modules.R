@@ -136,7 +136,7 @@ excel_path <- function(path) {
   src <- file.path(tmp, ents); miss <- !file.exists(src); src[miss] <- file.path(tmp, fixed[miss])
   # names the workbook refers to: content-type part names and relationship targets
   xml_txt <- unlist(lapply(src[grepl("(\\.rels|content_types\\].xml)$", fixed, ignore.case = TRUE)], function(f) paste(readLines(f, warn = FALSE), collapse = " ")))
-  refs <- unique(sub("^/", "", unlist(regmatches(xml_txt, gregexpr("(?<=(PartName|Target)=\")[^\"]+", xml_txt, perl = TRUE)))))
+  refs <- unique(sub("^/", "", sub('^(PartName|Target)="', "", unlist(regmatches(xml_txt, gregexpr('(PartName|Target)="[^"]+', xml_txt))))))   # no lookbehind: PCRE2 on Linux rejects variable-length ones
   want <- fixed
   for (i in seq_along(want)) { hit <- refs[tolower(refs) == tolower(want[i]) | tolower(paste0("xl/", refs)) == tolower(want[i])]
     if (length(hit)) want[i] <- if (startsWith(tolower(hit[1]), "xl/") || !startsWith(tolower(want[i]), "xl/")) hit[1] else paste0("xl/", hit[1]) }
