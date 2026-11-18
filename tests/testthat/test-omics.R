@@ -84,3 +84,24 @@ test_that("the volcano analysis record reproduces exactly", {
   expect_equal(num("PLOTWISE_EFFECT"), record_effect(r), tolerance = 1e-12)
   expect_match(rec$methods, "two-sided")
 })
+
+test_that("gene lists: flip, groups from names, missing genes left out, large tables stay fast and readable", {
+  set.seed(2); G <- 3000
+  X <- matrix(round(2^stats::rnorm(G * 6, 6, 1.5), 2), G, 6, dimnames = list(sprintf("G%04d", 1:G), c("Ctrl_1", "Ctrl_2", "Ctrl_3", "Trt rep1", "Trt rep2", "Trt rep3")))
+  genes <- data.frame(Gene = rownames(X), X, check.names = FALSE); genes[10, "Ctrl_2"] <- NA
+  expect_equal(features_in_rows(genes), "Gene"); expect_null(features_in_rows(sample_table("multivariable")$data))
+  expect_equal(guess_sample_groups(colnames(X)), rep(c("Ctrl", "Trt"), each = 3)); expect_null(guess_sample_groups(c("A", "B", "C")))
+  s <- transpose_features(genes, "Gene", guess_sample_groups(colnames(X)))
+  expect_equal(dim(s), c(6, G + 2)); expect_equal(names(s)[1:2], c("Group", "Sample")); expect_equal(s[["G0001"]], unname(X["G0001", ]))
+  tb <- list(type = "multivariable", paired = FALSE, data = s)
+  sp <- multivariable_split(tb); expect_equal(nrow(sp$numeric), 6); expect_equal(sp$dropped_vars, "G0010")
+  r <- run_volcano(tb, list()); expect_equal(nrow(r$main), G - 1); expect_true(any(grepl("missing values was left out", r$summary)))
+  expect_true(any(grepl("left out", run_pca(tb, list())$summary)))
+  hm <- build_plot(tb, list(graph_type = "heatmap", hm_top = 100)); expect_s3_class(hm, "patchwork")
+  expect_equal(length(top_variable(as.matrix(sp$numeric), 100)), 100)
+  expect_equal(nlevels(build_plot(tb, list(graph_type = "corr_heatmap", hm_top = 30))$data$A), 30)
+  expect_equal(nrow(build_plot(tb, list(graph_type = "pca_loadings"))$data), 30)
+  expect_true(is_large_table(s)); expect_false(is_large_table(sample_table("column")$data))
+  t0 <- Sys.time(); invisible(exact_csv(s)); expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 5)
+  s2 <- transpose_features(genes, "Gene"); expect_false("Sample" %in% names(s2)); expect_null(multivariable_split(list(type = "multivariable", data = s2))$group)
+})

@@ -21,7 +21,8 @@
 # the data (PCA, clustering, heatmaps, plots).
 
 BATCH_DEFAULTS <- list(batch = NULL, group = NULL, vars = NULL, transform = "none", method = "combat",
-                       protect = TRUE, back = TRUE, ref_col = NULL, ref_value = NULL, keep_ref = FALSE)
+                       protect = TRUE, back = TRUE, ref_col = NULL, ref_value = NULL, keep_ref = FALSE,
+                       normalise = "none")
 
 ec_aprior <- function(d) { m <- mean(d); s2 <- stats::var(d); (2 * s2 + m^2) / s2 }
 ec_bprior <- function(d) { m <- mean(d); s2 <- stats::var(d); (m * s2 + m^3) / s2 }
@@ -113,6 +114,29 @@ batch_share <- function(X, batch, group = NULL) {
   }, 0)
 }
 
+#' Sample normalisation before batch correction (one factor per sample, applied to every
+#' variable): "median" or "sum" scale each sample to the same median / total; "pqn" is
+#' probabilistic quotient normalisation (Dieterle et al. 2006): the factor is the median ratio of
+#' the sample to a reference profile (the median of the reference / QC samples if given, otherwise
+#' of all samples). Corrects dilution and injection-volume differences, which are not batch
+#' effects. Returns list(X, factor) with X / factor; factor = 1 means unchanged.
+batch_normalise <- function(X, how = "none", ref_rows = NULL) {
+  if (identical(how, "none") || is.null(how)) return(list(X = X, factor = rep(1, nrow(X))))
+  Y <- X; Y[!is.finite(Y) | Y <= 0] <- NA
+  f <- switch(how,
+    median = { m <- apply(Y, 1, stats::median, na.rm = TRUE); m / stats::median(m, na.rm = TRUE) },
+    sum = { cs <- intersect(which(colSums(is.na(Y)) == 0), seq_len(ncol(Y)))          # totals over variables measured in every sample
+            t <- rowSums(Y[, if (length(cs)) cs else seq_len(ncol(Y)), drop = FALSE], na.rm = TRUE); t / stats::median(t, na.rm = TRUE) },
+    pqn = { rr <- if (length(ref_rows) && sum(ref_rows) >= 1) ref_rows else rep(TRUE, nrow(Y))
+            ref <- apply(Y[rr, , drop = FALSE], 2, stats::median, na.rm = TRUE)
+            apply(sweep(Y, 2, ref, "/"), 1, stats::median, na.rm = TRUE) },
+    stop("Unknown normalisation: ", how))
+  f[!is.finite(f) | f <= 0] <- 1
+  list(X = X / f, factor = f)
+}
+NORM_LABEL <- c(none = "not normalised", median = "to the median of each sample", sum = "to the total signal of each sample",
+                pqn = "by probabilistic quotient normalisation (PQN; Dieterle et al. 2006)")
+
 batch_transform <- function(X, how) switch(how, log2 = log2(X), log10 = log10(X), X)
 batch_untransform <- function(X, how) switch(how, log2 = 2^X, log10 = 10^X, X)
 
@@ -137,6 +161,10 @@ run_batch <- function(d, opts = list()) {
   if (any(!keep)) add("info", sprintf("%d row(s) without a batch%s label were left out.", sum(!keep), if (is.null(g)) "" else " or group"))
   X <- as.matrix(num[keep, vars, drop = FALSE]); b <- factor(b[keep], levels = unique(b[keep])); if (!is.null(g)) g <- factor(g[keep], levels = unique(g[keep]))
   if (nlevels(b) < 2) stop("Only one batch found: there is nothing to correct.", call. = FALSE)
+  so <- sample_signal_outliers(X, b, as.character(d[[1]])[keep])             # before normalisation: what it has to fix
+  nz <- batch_normalise(X, o$normalise %||% "none"); X <- nz$X
+  if (!identical(o$normalise %||% "none", "none"))
+    add("info", sprintf("Samples were normalised first %s; factors ranged from %.2f to %.2f.", NORM_LABEL[[o$normalise]], min(nz$factor), max(nz$factor)))
 
   # transform
   if (o$transform != "none") {
@@ -184,13 +212,17 @@ run_batch <- function(d, opts = list()) {
     }
     if (any(nb < 3)) add("info", sprintf("Small batch(es): %s. Batch effects are estimated less precisely with fewer than 3 samples per batch.", paste(sprintf("%s (n = %d)", names(nb)[nb < 3], nb[nb < 3]), collapse = ", ")))
   }
+  if (nrow(so)) add(if (identical(o$normalise %||% "none", "none")) "warning" else "info",
+    sprintf("%d sample(s) had an overall signal very different from the rest of their batch (%s). This is usually a diluted or failed injection, not a batch effect. %s",
+            nrow(so), paste(utils::head(sprintf("%s %s\u00D7", so$Sample, so$`Signal vs batch (fold)`), 8), collapse = ", "),
+            if (identical(o$normalise %||% "none", "none")) "Check them, and choose a sample normalisation (PQN is standard for metabolomics) before batch correction." else "Sample normalisation corrected the dilution; still check samples with very large factors."))
   share_before <- batch_share(Xt[, complete, drop = FALSE], b, if (conf$level == "complete") NULL else g)
   share_after <- batch_share(corrected[, complete, drop = FALSE], b, if (conf$level == "complete") NULL else g)
   share <- data.frame(Variable = vars[complete], Before = share_before, After = share_after, check.names = FALSE)
   out <- d[keep, , drop = FALSE]
   vals <- if (isTRUE(o$back)) batch_untransform(corrected, o$transform) else corrected
   out[vars] <- as.data.frame(vals)
-  list(opts = o, method = method, vars = vars, batch = b, group = g, batch_col = o$batch, group_col = grp_col,
+  list(opts = o, method = method, vars = vars, batch = b, group = g, batch_col = o$batch, group_col = grp_col, norm_factor = nz$factor, signal_outliers = so,
        before = Xt, after = corrected, corrected = out, design = design_tab, confounding = conf, share = share,
        notes = notes, n_batches = nb, scale = if (o$transform == "none") "original units" else paste(o$transform, "scale"))
 }
@@ -222,6 +254,11 @@ run_batch_reference <- function(d, o) {
   if (any(nref == 0)) stop(sprintf("The reference sample is missing from %s. Every batch needs at least one measurement of the reference sample.",
                                    paste(names(nref)[nref == 0], collapse = ", ")), call. = FALSE)
   X <- as.matrix(num[keep, vars, drop = FALSE])
+  so <- sample_signal_outliers(X, factor(b_all[keep], levels = lev), as.character(d[[1]])[keep])
+  nz <- batch_normalise(X, o$normalise %||% "none", ref_rows = is_ref[keep]); X <- nz$X
+  if (!identical(o$normalise %||% "none", "none"))
+    add("info", sprintf("Samples were normalised first %s%s; factors ranged from %.2f to %.2f.", NORM_LABEL[[o$normalise]],
+                        if (identical(o$normalise, "pqn")) "; the reference profile is the median of the reference samples" else "", min(nz$factor), max(nz$factor)))
   if (o$transform != "none") {
     bad <- colSums(is.finite(X) & X <= 0) > 0
     if (any(bad)) stop(sprintf("A %s transform needs positive values, but %s contain zero or negative values. Choose 'No transform'.", o$transform, paste(vars[bad], collapse = ", ")), call. = FALSE)
@@ -232,6 +269,14 @@ run_batch_reference <- function(d, o) {
   refm <- matrix(refm, nrow = length(lev), dimnames = list(lev, vars))
   if (any(!is.finite(refm))) add("warning", sprintf("The reference sample has no value for %s in some batches; those values were left uncorrected.",
                                                    paste(vars[colSums(!is.finite(refm)) > 0], collapse = ", ")))
+  normd <- !identical(o$normalise %||% "none", "none")
+  so_ref <- so[so$Sample %in% as.character(d[[1]])[keep][rk], , drop = FALSE]
+  if (nrow(so_ref)) add(if (normd) "info" else "danger", sprintf("Reference measurement(s) with an overall signal very different from the rest of their batch: %s. The correction for those batches rests on them.%s",
+                                          paste(sprintf("%s in %s (%s\u00D7)", so_ref$Sample, so_ref$Batch, so_ref$`Signal vs batch (fold)`), collapse = ", "),
+                                          if (normd) " Sample normalisation was applied first, which removes dilution differences; check the remaining factors." else " Choose a sample normalisation (PQN) first, or leave failed injections out."))
+  so_s <- so[!(so$Sample %in% so_ref$Sample), , drop = FALSE]
+  if (nrow(so_s) && !normd) add("warning", sprintf("%d study sample(s) have an overall signal very different from the rest of their batch (%s): usually failed or diluted injections, not batch effects. Check them, and consider sample normalisation (e.g. to total signal) first.",
+                                        nrow(so_s), paste(utils::head(sprintf("%s %s\u00D7", so_s$Sample, so_s$`Signal vs batch (fold)`), 8), collapse = ", ")))
   target <- colMeans(refm, na.rm = TRUE)
   shift <- refm - matrix(target, nrow(refm), ncol(refm), byrow = TRUE); shift[!is.finite(shift)] <- 0
   corrected <- Xt - shift[as.character(bk), , drop = FALSE]
@@ -261,13 +306,18 @@ run_batch_reference <- function(d, o) {
   design_tab <- if (is.null(gs)) as.data.frame.matrix(t(table(bs, dnn = NULL))) else as.data.frame.matrix(table(bs, gs))
   if (is.null(gs)) rownames(design_tab) <- "Samples"
   design_tab$`Reference measurements` <- as.integer(nref[rownames(design_tab) %||% lev])
-  list(opts = o, method = "reference", vars = vars, batch = bs, group = gs, batch_col = o$batch, group_col = grp_col,
+  list(opts = o, method = "reference", vars = vars, batch = bs, group = gs, batch_col = o$batch, group_col = grp_col, norm_factor = nz$factor, signal_outliers = so,
        before = Xt[sk, , drop = FALSE], after = corrected[sk, , drop = FALSE], corrected = out, design = design_tab, confounding = conf,
        share = share, notes = notes, n_batches = nb, n_ref = nref, reference = ref_tab, ref_label = sprintf("%s = %s", o$ref_col, o$ref_value),
        scale = if (o$transform == "none") "original units" else paste(o$transform, "scale"))
 }
 
 batch_sentence <- function(res) {
+  nz <- if (!identical(res$opts$normalise %||% "none", "none")) sprintf("Samples were first normalised %s. ", NORM_LABEL[[res$opts$normalise]]) else ""
+  rm <- if (length(res$removed)) sprintf("Batch%s %s %s removed before correction [give the reason]. ", if (length(res$removed) > 1) "es" else "", paste(res$removed, collapse = ", "), if (length(res$removed) > 1) "were" else "was") else ""
+  paste0(rm, nz, batch_sentence_core(res))
+}
+batch_sentence_core <- function(res) {
   if (res$method == "reference")
     return(sprintf("Each of %d batches (%s) was aligned to a reference sample measured in every batch (%s; %s measurement(s) per batch)%s: values were shifted so that the reference matched its average across batches%s (Yu et al. 2023). Across the %d variables, the median share of variation explained by batch in the study samples fell from %.0f%% to %.0f%%.",
       length(res$n_batches), res$batch_col, res$ref_label, paste(unique(as.integer(res$n_ref)), collapse = "/"),
@@ -299,18 +349,19 @@ batch_plot_pca <- function(res, spec = list()) {
   d <- rbind(a, z); d$Batch <- rep(res$batch, 2)
   d$When <- factor(d$When, levels = c("Before correction", "After correction"))
   lab <- unique(d[, c("When", "ve1", "ve2")]); lab$txt <- sprintf("PC1 %.0f%%, PC2 %.0f%%", lab$ve1, lab$ve2)
-  cols <- palette_colors(spec$palette, nlevels(res$batch))
+  cols <- group_cols(spec, levels(res$batch))
+  d$Batch <- factor(as.character(d$Batch), levels = ord_levels(levels(res$batch), spec$group_order))     # legend order
   if (!is.null(res$group)) d$Group <- rep(res$group, 2)
   p <- ggplot2::ggplot(d, ggplot2::aes(PC1, PC2, colour = Batch)) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey85") + ggplot2::geom_vline(xintercept = 0, colour = "grey85")
   p <- if (!is.null(res$group)) p + ggplot2::geom_point(ggplot2::aes(shape = Group), size = spec$point_size, alpha = spec$point_alpha) + ggplot2::labs(shape = res$group_col)
-       else p + ggplot2::geom_point(size = spec$point_size, alpha = spec$point_alpha)
+       else p + ggplot2::geom_point(size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape %||% 16)
   if (isTRUE(spec$ellipses) && all(table(res$batch) >= 4))
-    p <- p + ggplot2::stat_ellipse(ggplot2::aes(group = Batch), type = "norm", level = 0.68, linewidth = 0.5)
+    p <- p + ggplot2::stat_ellipse(ggplot2::aes(group = Batch), type = "norm", level = 0.68, linewidth = spec$line_width * 0.7)
   p <- p + ggplot2::geom_text(data = lab, ggplot2::aes(x = -Inf, y = Inf, label = txt), inherit.aes = FALSE, hjust = -0.05, vjust = 1.3, size = 3, colour = "grey30") +
     ggplot2::facet_wrap(~When, scales = "free") +
-    ggplot2::scale_colour_manual(values = stats::setNames(cols, levels(res$batch))) +
-    ggplot2::labs(x = "PC1", y = "PC2", colour = res$batch_col)
+    ggplot2::scale_colour_manual(values = cols, breaks = levels(d$Batch)) +
+    ggplot2::labs(x = spec$x_title %||% "PC1", y = spec$y_title %||% "PC2", colour = res$batch_col)
   apply_theme(p, spec) + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold", size = spec$base_size))
 }
 
@@ -320,14 +371,17 @@ batch_plot_variable <- function(res, var, spec = list()) {
   d <- data.frame(Batch = rep(res$batch, 2), y = c(res$before[, j], res$after[, j]),
                   When = factor(rep(c("Before correction", "After correction"), each = length(res$batch)), levels = c("Before correction", "After correction")))
   d$Group <- if (is.null(res$group)) "All" else rep(res$group, 2)
-  cols <- palette_colors(spec$palette, length(unique(d$Group)))
+  cols <- group_cols(spec, unique(d$Group))
+  d$Batch <- factor(as.character(d$Batch), levels = ord_levels(levels(res$batch), spec$group_order))     # X-axis order
   set.seed(1)
   p <- ggplot2::ggplot(d, ggplot2::aes(Batch, y)) +
-    ggplot2::geom_boxplot(outlier.shape = NA, width = 0.55, colour = "grey40", fill = NA) +
-    ggplot2::geom_jitter(ggplot2::aes(colour = Group), width = 0.15, height = 0, size = spec$point_size, alpha = spec$point_alpha) +
+    ggplot2::geom_boxplot(outlier.shape = NA, width = spec$bar_width * 0.92, colour = outline_arg(spec)$colour %||% "grey40", fill = NA, linewidth = spec$line_width * 0.8) +
+    ggplot2::geom_jitter(ggplot2::aes(colour = Group), width = spec$jitter * 1.25, height = 0, size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape %||% 16) +
     ggplot2::facet_wrap(~When) +
-    ggplot2::scale_colour_manual(values = stats::setNames(cols, unique(d$Group))) +
-    ggplot2::labs(x = res$batch_col, y = sprintf("%s (%s)", var, res$scale), colour = res$group_col %||% NULL)
+    ggplot2::scale_colour_manual(values = cols) +
+    ggplot2::labs(x = spec$x_title %||% res$batch_col, y = spec$y_title %||% sprintf("%s (%s)", var, res$scale), colour = res$group_col %||% NULL)
+  if (any(is.finite(c(spec$y_min, spec$y_max)))) p <- p + ggplot2::coord_cartesian(ylim = c(if (is.finite(spec$y_min %||% NA)) spec$y_min else min(d$y, na.rm = TRUE),
+                                                                                         if (is.finite(spec$y_max %||% NA)) spec$y_max else max(d$y, na.rm = TRUE)))
   if (is.null(res$group)) p <- p + ggplot2::guides(colour = "none")
   apply_theme(p, spec) + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold", size = spec$base_size))
 }

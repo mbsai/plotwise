@@ -55,7 +55,7 @@ TABLE_TYPES <- list(
   multivariable = list(
     label = "Multivariable",
     icon = "☷",
-    what = "Each row is one sample or subject, each column a variable. An optional text column can hold group labels.",
+    what = "Each row is one sample or subject, each column a variable. An optional text column can hold group labels. Gene or protein lists with features in rows can be flipped on import.",
     example = "10 metabolites measured in 30 samples; elemental composition of soils",
     goals = "PCA, correlation matrix"
   )
@@ -228,11 +228,17 @@ multivariable_split <- function(tbl) {
     g <- as.character(d[[txt[1]]])
     if (any(!is.na(g) & g != "")) group <- g
   }
+  # wide tables (more variables than samples, e.g. genes): drop variables with missing values, not
+  # whole samples; otherwise drop samples (rows) with a missing value
+  dropped_vars <- character()
+  if (ncol(numeric_df) > nrow(numeric_df)) {
+    ok <- vapply(numeric_df, function(v) !anyNA(v), TRUE); dropped_vars <- names(numeric_df)[!ok]; numeric_df <- numeric_df[ok]
+  }
   rows <- stats::complete.cases(numeric_df)
   if (!is.null(group)) rows <- rows & !is.na(group) & group != ""
   list(numeric = numeric_df[rows, , drop = FALSE],
        group = if (is.null(group)) NULL else factor(group[rows], levels = ord_levels(unique(group[rows]), tbl$level_order)),
-       group_name = if (length(txt)) txt[1] else NULL)
+       group_name = if (length(txt)) txt[1] else NULL, dropped_vars = dropped_vars)
 }
 
 #' Grouped table (long) -> data.frame(A, B, value) with factor names attached
@@ -325,3 +331,8 @@ validate_table <- function(tbl) {
   )
   msgs
 }
+
+# Large tables -----------------------------------------------------------------------------------
+GRID_PREVIEW_ROWS <- 200; GRID_PREVIEW_COLS <- 40
+#' Too large to edit cell by cell in the browser grid (shown as a read-only preview)
+is_large_table <- function(d) !is.null(d) && (ncol(d) > 60 || as.numeric(nrow(d)) * ncol(d) > 50000)

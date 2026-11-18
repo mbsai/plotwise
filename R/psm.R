@@ -317,14 +317,14 @@ psm_plot_love <- function(r, spec = list()) {
   d <- data.frame(Covariate = rep(b$Covariate, 2), SMD = abs(c(b$`SMD before`, b$`SMD after`)),
                   When = factor(rep(c("Before matching", "After matching"), each = nrow(b)), levels = c("Before matching", "After matching")))
   d$Covariate <- factor(d$Covariate, levels = b$Covariate[order(abs(b$`SMD before`))])
-  cols <- palette_colors(spec$palette, 2)
+  cols <- palette_colors(spec$palette, 2, spec$colors)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = SMD, y = Covariate, colour = When, shape = When)) +
     ggplot2::geom_vline(xintercept = 0.1, linetype = "dashed", colour = "grey40") +
-    ggplot2::geom_line(ggplot2::aes(group = Covariate), colour = "grey80") +
+    ggplot2::geom_line(ggplot2::aes(group = Covariate), colour = "grey80", linewidth = spec$line_width * 0.7) +
     ggplot2::geom_point(size = spec$point_size * 1.2) +
     ggplot2::scale_colour_manual(values = stats::setNames(cols, levels(d$When))) +
     ggplot2::scale_shape_manual(values = c(1, 16)) +
-    ggplot2::labs(x = spec$y_title %||% "Absolute standardised mean difference", y = NULL, colour = NULL, shape = NULL)
+    ggplot2::labs(x = spec$x_title %||% spec$y_title %||% "Absolute standardised mean difference", y = NULL, colour = NULL, shape = NULL)
   apply_theme(p, spec)
 }
 
@@ -339,15 +339,19 @@ psm_plot_ps <- function(r, spec = list(), bins = 25) {
   h <- do.call(rbind, lapply(split(d, list(d$When, d$g), drop = TRUE), function(s) {
     cnt <- tapply(s$w, cut(s$ps, br, include.lowest = TRUE), sum); cnt[is.na(cnt)] <- 0
     data.frame(When = s$When[1], g = s$g[1], t = s$t[1], mid = (br[-1] + br[-length(br)]) / 2, n = as.numeric(cnt) * if (s$t[1] == 1) 1 else -1) }))
-  cols <- palette_colors(spec$palette, 2)
+  cols <- palette_colors(spec$palette, 2, spec$colors)                  # [1] control, [2] treated (colour pickers)
+  lv <- c(unique(h$g[h$t == 0]), unique(h$g[h$t == 1])); cols <- stats::setNames(cols, lv)
+  fa <- if (identical(spec$fill_style, "pattern")) 1 else if (identical(spec$fill_style, "outline")) 0 else min(1, (spec$bar_alpha %||% 0.35) + 0.5)
   p <- ggplot2::ggplot(h, ggplot2::aes(x = mid, y = n, fill = g)) +
-    ggplot2::geom_col(width = 1 / bins * 0.95, alpha = 0.85) +
+    ggplot2::geom_col(width = 1 / bins * 0.95, alpha = fa, colour = if (identical(spec$fill_style, "filled") && identical(spec$outline_mode %||% "group", "group")) NA else outline_arg(spec)$colour %||% ink_colours(cols)[h$g],
+                      linewidth = spec$line_width * 0.4) +
     ggplot2::geom_hline(yintercept = 0, colour = "grey30") +
     ggplot2::facet_wrap(~When) +
-    ggplot2::scale_fill_manual(values = stats::setNames(rev(cols), unique(h$g[order(-h$t)]))) +
+    ggplot2::scale_fill_manual(values = fill_values(utils::modifyList(spec, list(pattern_map = stats::setNames(
+                                 ifelse(!is.na(spec$patterns[1:2]) & spec$patterns[1:2] %in% PATTERNS, spec$patterns[1:2], c("empty", "diagonal")), lv))), lv, cols)) +
     ggplot2::scale_y_continuous(labels = function(v) format(abs(v), trim = TRUE)) +
     ggplot2::scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)) +
-    ggplot2::labs(x = "Propensity score", y = spec$y_title %||% "Number of subjects (control below)", fill = NULL)
+    ggplot2::labs(x = spec$x_title %||% "Propensity score", y = spec$y_title %||% "Number of subjects (control below)", fill = NULL)
   apply_theme(p, spec) + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold", size = spec$base_size))
 }
 

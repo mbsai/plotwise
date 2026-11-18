@@ -6,6 +6,25 @@ colour_input <- function(id, label, value) {
     shiny::tags$label(`for` = id, label))
 }
 
+#' A card whose body can be collapsed from its header (Bootstrap collapse; open by default)
+collapse_card <- function(id, title, ..., open = TRUE, class = NULL) {
+  bslib::card(class = paste("pw-ccard", class),
+    bslib::card_header(shiny::tags$button(type = "button", class = paste("pw-ccard-toggle", if (!open) "collapsed"),
+                                          `data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", id),
+                                          `aria-expanded` = if (open) "true" else "false", `aria-controls` = id,
+                                          shiny::span(title), shiny::icon("chevron-down", class = "pw-ccard-chev"))),
+    shiny::div(id = id, class = paste("collapse", if (open) "show"), bslib::card_body(...)))
+}
+
+#' A "?" with a tooltip of free text
+info_tip <- function(text) bslib::tooltip(shiny::span(class = "pw-help", tabindex = "0", shiny::icon("circle-question")), text)
+
+#' A test's name, with a "?" explaining why it is a combination of methods (when it is one)
+test_label_ui <- function(test, label = TESTS[[test]]$label %||% test) {
+  why <- TEST_COMBO_WHY[[test]]
+  if (is.null(why)) label else shiny::tagList(label, " ", info_tip(why))
+}
+
 help_tip <- function(term) {
   bslib::tooltip(shiny::span(class = "pw-help", shiny::icon("circle-question")), GLOSSARY[[term]])
 }
@@ -98,14 +117,23 @@ ui_data <- function() {
         shiny::p(class = "small text-muted",
                  "Tip: you can also copy cells in Excel and paste them straight into the grid (Ctrl/Cmd+V).")
       ),
+      shiny::div(class = "pw-data-toolbar d-flex flex-wrap gap-2 align-items-center mb-3",
+        shiny::actionButton("data_clean", "Clean data\u2026", class = "btn-sm btn-outline-secondary", icon = shiny::icon("broom"),
+                            title = "Remove empty rows, tidy names and spellings, missing-value codes, duplicates (janitor)"),
+        shiny::actionButton("data_flip", "Flip rows \u2194 columns\u2026", class = "btn-sm btn-outline-secondary", icon = shiny::icon("rotate"),
+                            title = "For gene / protein lists with one row per feature (Multivariable tables)"),
+        shiny::actionButton("data_reshape", "Change layout (long \u2194 wide)\u2026", class = "btn-sm btn-outline-secondary", icon = shiny::icon("right-left")),
+        shiny::actionButton("data_assistant", "Data assistant", class = "btn-sm btn-outline-secondary", icon = shiny::icon("wand-magic-sparkles"),
+                            title = "Check column types, fix problem cells, choose an outcome and predictors"),
+        shiny::actionButton("data_next", "Next: analyze →", class = "btn-primary ms-auto")),
       shiny::uiOutput("assistant_ui"),
       shiny::uiOutput("data_messages"),
       bslib::card(full_screen = TRUE,
         bslib::card_header("Enter or paste your values"),
+        shiny::uiOutput("grid_note"),
         rhandsontable::rHandsontableOutput("grid")),
       shiny::uiOutput("data_summary"),
-      shiny::div(class = "text-end",
-        shiny::actionButton("data_next", "Next: analyze →", class = "btn-primary"))
+      shiny::uiOutput("dist_ui")
     )
   )
 }
@@ -114,8 +142,7 @@ ui_analyze <- function() {
   bslib::nav_panel("3  Analyze", value = "analyze", icon = shiny::icon("magnifying-glass-chart"),
     bslib::layout_columns(col_widths = c(5, 7),
       shiny::div(
-        bslib::card(
-          bslib::card_header("Step 1 — What do you want to find out?"),
+        collapse_card("an_step1", "Step 1 — What do you want to find out?",
           shiny::uiOutput("goal_ui"),
           shiny::conditionalPanel("input.goal == 'dose_response'",
             shiny::selectInput("dr_scale", "X values are",
@@ -161,17 +188,130 @@ ui_analyze <- function() {
               "Test statistics (t, F, \u03C7\u00B2) and effect sizes always use 2 decimals (APA). Excel exports keep full precision. ",
               "See 'How many decimal places?' on the Learn page."))
         ),
-        bslib::card(
-          bslib::card_header("Step 2 — Recommended analysis"),
+        collapse_card("an_step2", "Step 2 — Recommended analysis",
           shiny::uiOutput("advice_ui"),
-          shiny::uiOutput("test_choice_ui"),
           shiny::uiOutput("nest_level_ui"),
           shiny::actionButton("run", "Run analysis", class = "btn-primary btn-lg w-100", icon = shiny::icon("play"))
+        ),
+        collapse_card("an_step3", "Optional — Choose a different test",
+          shiny::p(class = "small text-muted", "Plotwise recommends a test from your data and goal. Choose another only if you have a reason (for example, your analysis plan named it). The choice is kept in the analysis record."),
+          shiny::uiOutput("test_choice_ui"),
+          shiny::uiOutput("test_choice_why"),
+          shiny::tags$button(type = "button", class = "btn btn-outline-primary w-100", onclick = "document.getElementById('run').click()",
+                             shiny::icon("play"), " Run analysis with this test")
         )
       ),
       shiny::div(shiny::uiOutput("results_ui"))
     )
   )
+}
+
+#' The graph-style panels of the Graph page (colours, points & lines, axes & titles, text & style,
+#' legend, significance), as accordion panels. prefix = input-name prefix: "g_" for the Graph page
+#' (unchanged ids), another prefix (e.g. "qpe_") for a module graph. module = TRUE leaves out the
+#' controls that only apply to the Graph page (log axis, axis break, bracket spacing...).
+style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_size = 14, bars = TRUE, sig = TRUE, order = FALSE) {
+  id <- function(x) paste0(prefix, x)
+  js <- function(cond) gsub("input.g_", paste0("input.", prefix), cond, fixed = TRUE)
+  oid <- function(x) if (prefix == "g_") x else paste0(prefix, x)
+  Filter(Negate(is.null), list(
+    if (order) bslib::accordion_panel("Group order", icon = shiny::icon("sort"), shiny::uiOutput(oid("order_ui"))),
+    bslib::accordion_panel("Colours", icon = shiny::icon("palette"),
+      shiny::selectInput(id("palette"), "Colour scheme", names(PALETTES), selected = palette),
+      shiny::conditionalPanel(js("input.g_palette == 'Grayscale'"),
+        shiny::p(class = "small text-muted", shiny::icon("lightbulb"), " For black-and-white printing, choose 'Patterns' below to tell groups apart by hatching as well as shade.")),
+      shiny::uiOutput(oid("colour_pickers")),
+      if (bars) shiny::radioButtons(id("fill_style"), "Bars / boxes / violins", c("Filled" = "filled", "Outline only" = "outline", "Patterns" = "pattern"), inline = TRUE),
+      if (bars) shiny::conditionalPanel(js("input.g_fill_style == 'filled'"),
+        shiny::sliderInput(id("bar_alpha"), "Fill transparency", 0, 1, 0.35, step = 0.05)),
+      shiny::radioButtons(id("outline_mode"), "Outline (stroke) of bars / boxes / violins",
+                          c("Group colour" = "group", "Black" = "black", "One colour:" = "custom"), inline = TRUE),
+      shiny::conditionalPanel(js("input.g_outline_mode == 'custom'"),
+        shiny::div(class = "pw-colours", colour_input(id("outline_col"), "Outline colour", "#000000"))),
+      if (bars) shiny::conditionalPanel(js("input.g_fill_style == 'pattern'"),
+        shiny::uiOutput(oid("pattern_pickers")),
+        shiny::sliderInput(id("pattern_spacing"), "Pattern density (tile size, mm; smaller = denser)", 1, 6, 2.2, step = 0.2),
+        shiny::sliderInput(id("pattern_lwd"), "Pattern line width", 0.3, 2.5, 0.8, step = 0.1),
+        shiny::p(class = "small text-muted mb-0", "Patterns are drawn in each group's colour (light colours are darkened so the lines stay visible). They are kept in PNG, TIFF, PDF and SVG exports."))
+    ),
+    bslib::accordion_panel("Points & lines", icon = shiny::icon("circle-dot"),
+      shiny::conditionalPanel(js("input.g_graph_type == 'superplot'"),
+        shiny::p(class = "small text-muted", "SuperPlot points are set under 'Graph type'.")),
+      shiny::conditionalPanel(js("input.g_graph_type != 'superplot'"),
+        if (!module) shiny::checkboxInput(id("show_points"), "Show individual data points", TRUE),
+        shiny::sliderInput(id("point_size"), "Point size", 0.5, 8, 2.5, step = 0.25),
+        shiny::selectInput(id("point_shape"), "Point shape",
+          c("Filled circle" = 16, "Open circle" = 1, "Filled square" = 15, "Open square" = 0,
+            "Filled triangle" = 17, "Open triangle" = 2, "Diamond" = 18)),
+        shiny::sliderInput(id("point_alpha"), "Point opacity", 0.1, 1, 0.85, step = 0.05),
+        shiny::sliderInput(id("jitter"), "Horizontal spread of points", 0, 0.4, 0.12, step = 0.01),
+        shiny::sliderInput(id("bar_width"), "Bar / box width", 0.2, 1, 0.6, step = 0.05)),
+      shiny::sliderInput(id("line_width"), "Line thickness", 0.2, 2, 0.7, step = 0.1),
+      shiny::sliderInput(id("err_width"), "Error-bar cap width", 0, 0.6, 0.25, step = 0.05)
+    ),
+    bslib::accordion_panel("Axes & titles", icon = shiny::icon("ruler-combined"),
+      shiny::textInput(id("title"), "Graph title", ""),
+      shiny::textInput(id("y_title"), "Y-axis title", placeholder = "automatic"),
+      shiny::textInput(id("x_title"), "X-axis title", placeholder = "automatic"),
+      shiny::fluidRow(shiny::column(6, shiny::numericInput(id("y_min"), "Y min", NA)),
+                      shiny::column(6, shiny::numericInput(id("y_max"), "Y max", NA))),
+      if (!module) shiny::checkboxInput(id("y_from_zero"), "Bars start at zero", TRUE),
+      if (!module) shiny::checkboxInput(id("y_log"), "Logarithmic Y axis", FALSE),
+      if (!module) shiny::checkboxInput(id("y_break"), "Break the Y axis", FALSE),
+      if (!module) shiny::conditionalPanel(js("input.g_y_break"),
+        shiny::fluidRow(shiny::column(6, shiny::numericInput(id("y_break_from"), "Break from", NA)),
+                        shiny::column(6, shiny::numericInput(id("y_break_to"), "Break to", NA))),
+        shiny::sliderInput(id("y_break_upper"), "Height of the upper part", 0.15, 0.7, 0.35, step = 0.05),
+        shiny::uiOutput(oid("y_break_note"))),
+      shiny::sliderInput(id("x_angle"), "Rotate X labels", 0, 90, 0, step = 15),
+      shiny::strong(class = "small", "Spacing (points)"),
+      shiny::sliderInput(id("gap_title_x"), "X numbers \u2194 X-axis title", 0, 40, 6, step = 1),
+      shiny::sliderInput(id("gap_title_y"), "Y numbers \u2194 Y-axis title", 0, 40, 6, step = 1),
+      shiny::sliderInput(id("gap_ticks"), "Axis line \u2194 axis numbers", 0, 20, 3, step = 1)
+    ),
+    bslib::accordion_panel("Text & style", icon = shiny::icon("font"),
+      shiny::selectInput(id("theme"), "Overall style",
+        c("Classic (axes only, like most journals)" = "classic", "Boxed with grid" = "bw",
+          "Minimal grid" = "minimal", "Compact journal" = "journal")),
+      shiny::sliderInput(id("base_size"), "Font size", 8, 28, base_size),
+      shiny::selectInput(id("font_family"), "Font", c("Sans-serif (Arial/Helvetica)" = "sans", "Serif (Times)" = "serif", "Monospace" = "mono")),
+      shiny::sliderInput(id("axis_title_scale"), "Axis title size (% of font size)", 50, 250, 100, step = 5, post = "%"),
+      shiny::sliderInput(id("axis_text_scale"), "Axis label size: numbers & group names (%)", 50, 250, 100, step = 5, post = "%"),
+      shiny::checkboxInput(id("bold_titles"), "Bold axis titles", TRUE),
+      shiny::checkboxInput(id("bold_axis_text"), "Bold axis labels (numbers & group names)", FALSE),
+      shiny::checkboxInput(id("show_caption"), "Show the footnote under the graph", TRUE),
+      shiny::conditionalPanel(js("input.g_show_caption"),
+        shiny::radioButtons(id("caption_align"), "Footnote aligned", c("Left" = "left", "Centre" = "center", "Right" = "right"), inline = TRUE)),
+      if (!module) shiny::checkboxInput(id("label_repel"), "Labels inside the plot: move them apart so they don't overlap", TRUE),
+      if (!module) shiny::sliderInput(id("label_scale"), "Size of labels inside the plot", 50, 250, 100, step = 10, post = "%"),
+    ),
+    bslib::accordion_panel("Legend", icon = shiny::icon("list"),
+      shiny::selectInput(id("legend_pos"), "Position",
+        c("Hidden" = "none", "Right" = "right", "Left" = "left", "Bottom" = "bottom", "Top" = "top",
+          "Inside the plot: top right" = "inside_tr", "Inside the plot: top left" = "inside_tl",
+          "Inside the plot: bottom right" = "inside_br", "Inside the plot: bottom left" = "inside_bl")),
+      shiny::radioButtons(id("legend_layout"), "Items",
+        c("Automatic" = "auto", "In one row (side by side)" = "row", "In one column (stacked)" = "column")),
+      shiny::radioButtons(id("legend_align"), "Alignment", c("Start (left / top)" = "start", "Centre" = "center", "End (right / bottom)" = "end"),
+                          selected = "center"),
+      shiny::radioButtons(id("legend_box"), "Several legends (e.g. group and colour scale)",
+        c("Automatic" = "auto", "Side by side" = "horizontal", "Stacked" = "vertical"), inline = FALSE),
+      shiny::sliderInput(id("legend_text_scale"), "Legend text size", 50, 200, 100, step = 5, post = "%"),
+      shiny::checkboxInput(id("legend_title"), "Show legend titles", TRUE),
+      shiny::sliderInput(id("gap_legend"), "Space between plot (or Y-axis title) and legend", 0, 60, 11, step = 1),
+      shiny::p(class = "small text-muted mb-0", "'In one row' (above or below the plot): if the row is wider than the graph, the legend text is made smaller to fit. Up to 5 items per line; with more, widen the graph (Size & export). A legend inside the plot can cover data: pick the emptiest corner.")
+    ),
+    if (sig) bslib::accordion_panel("Significance", icon = shiny::icon("star"),
+      if (!module) shiny::checkboxInput(id("sig_show"), "Show significance from my analysis", TRUE),
+      shiny::radioButtons(id("sig_style"), NULL, c("Stars (*, **, ***)" = "stars", "Exact p values" = "p"), inline = TRUE),
+      if (!module) shiny::checkboxInput(id("sig_hide_ns"), "Hide non-significant comparisons", TRUE),
+      shiny::sliderInput(id("sig_size"), "Label size", 2, 10, 5, step = 0.5),
+      shiny::sliderInput(id("sig_offset"), if (module) "Move stars down / up (% of the data range)" else "Move brackets down / up (% of the data range)", -40, 80, 0, step = 2, post = "%"),
+      if (!module) shiny::sliderInput(id("sig_spacing"), "Gap between stacked brackets", 0.4, 2.5, 1, step = 0.1, post = "×"),
+      shiny::p(class = "small text-muted", "If a bracket overlaps a bar, box or violin, move it up; set Y max on 'Axes & titles' if it is cut off."),
+      shiny::p(class = "small text-muted", "Stars: * p<0.05, ** p<0.01, *** p<0.001, **** p<0.0001")
+    )
+  ))
 }
 
 graph_controls <- function() {
@@ -186,18 +326,62 @@ graph_controls <- function() {
       shiny::conditionalPanel("input.g_graph_type == 'scatter'",
         shiny::checkboxInput("g_fit_line", "Show fitted regression line", TRUE),
         shiny::checkboxInput("g_fit_ci", "Show 95% confidence band", TRUE)),
+      shiny::conditionalPanel("input.g_graph_type == 'superplot'",
+        shiny::div(class = "pw-gopts",
+          shiny::radioButtons("g_sp_colour", "Colour points by", c("Unit (animal, culture...)" = "unit", "Group" = "group", "One colour" = "single"), inline = TRUE),
+          shiny::checkboxInput("g_sp_show_subs", "Show every sub-sample (small points)", TRUE),
+          shiny::conditionalPanel("input.g_sp_show_subs",
+            shiny::sliderInput("g_sp_sub_size", "Sub-sample point size", 0.2, 5, 1.4, step = 0.1),
+            shiny::sliderInput("g_sp_sub_alpha", "Sub-sample opacity", 0.05, 1, 0.5, step = 0.05),
+            shiny::sliderInput("g_sp_sub_spread", "Sub-sample horizontal spread", 0, 0.45, 0.19, step = 0.01)),
+          shiny::sliderInput("g_sp_unit_size", "Unit-mean point size", 1, 10, 4.25, step = 0.25),
+          shiny::selectInput("g_sp_unit_shape", "Unit-mean shape", c("Circle" = 21, "Square" = 22, "Diamond" = 23, "Triangle" = 24)),
+          shiny::checkboxInput("g_sp_lines", "Join each unit's means across groups (when the same units are in every group)", TRUE),
+          shiny::checkboxInput("g_sp_legend", "Legend of units (when the same units are in every group)", TRUE),
+          shiny::checkboxInput("g_sp_caption", "Explain the points in a caption", TRUE),
+          shiny::p(class = "small text-muted mb-0", "Error bars and the centre line above are computed from the unit means (n = units). Colours for each unit: 'Colours' panel."))),
       shiny::conditionalPanel("input.g_graph_type == 'volcano'",
-        shiny::sliderInput("g_volcano_labels", "Label the top variables", 0, 40, 10, step = 1),
-        shiny::p(class = "small text-muted", "Thresholds and the test are set on the Analyze page (goal: volcano plot).")),
+        shiny::div(class = "pw-gopts",
+          shiny::sliderInput("g_volcano_labels", "Label the top significant variables", 0, 40, 10, step = 1),
+          shiny::textAreaInput("g_vol_label_vars", "Also label these variables (comma-separated)", "", rows = 2, placeholder = "e.g. Lactate, Citrate"),
+          shiny::sliderInput("g_vol_label_size", "Label size", 0.4, 2.5, 1, step = 0.1, post = "×"),
+          shiny::checkboxInput("g_vol_label_box", "Labels in white boxes", FALSE),
+          shiny::checkboxInput("g_vol_lines", "Dashed threshold lines (and caption)", TRUE),
+          shiny::p(class = "small text-muted mb-0", "Point colours: 'Colours' panel. Point size and opacity: 'Points & lines'. Y min / max on 'Axes & titles'. The thresholds and the test are set on the Analyze page."))),
       shiny::conditionalPanel("['heatmap','corr_heatmap'].includes(input.g_graph_type)",
-        shiny::conditionalPanel("input.g_graph_type == 'heatmap'",
-          shiny::radioButtons("g_hm_scale", "Colours show", c("z-score per variable" = "row", "Original values" = "none"), inline = TRUE),
-          shiny::selectInput("g_hm_dist", "Distance", c("Euclidean" = "euclidean", "Correlation (1 \u2212 r)" = "correlation")),
-          shiny::radioButtons("g_hm_palette", "Colour scale", c("Blue-white-red" = "diverging", "Viridis" = "viridis"), inline = TRUE)),
-        shiny::conditionalPanel("input.g_graph_type == 'corr_heatmap'",
-          shiny::radioButtons("g_hm_cor", "Correlation", c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE)),
-        shiny::checkboxInput("g_hm_cluster", "Reorder by hierarchical clustering", TRUE),
-        shiny::selectInput("g_hm_link", "Linkage", c("Average" = "average", "Complete" = "complete", "Ward" = "ward.D2"))),
+        shiny::div(class = "pw-gopts",
+          shiny::conditionalPanel("input.g_graph_type == 'heatmap'",
+            shiny::radioButtons("g_hm_scale", "Colours show", c("z-score per variable" = "row", "Original values" = "none"), inline = TRUE),
+            shiny::fluidRow(shiny::column(6, shiny::checkboxInput("g_hm_rows_cluster", "Cluster variables", TRUE)),
+                            shiny::column(6, shiny::checkboxInput("g_hm_cols_cluster", "Cluster samples", TRUE))),
+            shiny::selectInput("g_hm_dist", "Distance", c("Euclidean" = "euclidean", "Correlation (1 − r)" = "correlation")),
+            shiny::numericInput("g_hm_zlim", "Cap the colour scale at ± (z-score; 0 = no cap)", 0, min = 0, max = 10, step = 0.5)),
+          shiny::conditionalPanel("input.g_graph_type == 'corr_heatmap'",
+            shiny::radioButtons("g_hm_cor", "Correlation", c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE),
+            shiny::checkboxInput("g_hm_cluster", "Order variables by clustering", TRUE),
+            shiny::radioButtons("g_hm_triangle", "Show", c("Lower triangle" = "lower", "Full matrix" = "full"), inline = TRUE),
+            shiny::checkboxInput("g_hm_values", "Print r in each cell (up to 25 variables)", TRUE),
+            shiny::sliderInput("g_hm_value_size", "Size of the r values", 40, 250, 100, step = 10, post = "%")),
+          shiny::selectInput("g_hm_top", "Variables shown (the most variable; for gene lists)", c("25" = 25, "50" = 50, "100" = 100, "250" = 250, "500" = 500, "1,000" = 1000, "2,000" = 2000), selected = 50),
+          shiny::selectInput("g_hm_link", "Linkage", c("Average" = "average", "Complete" = "complete", "Ward" = "ward.D2")),
+          shiny::radioButtons("g_hm_palette", "Colour scale", c("Diverging (choose colours)" = "diverging", "Viridis" = "viridis"), inline = TRUE),
+          shiny::conditionalPanel("input.g_hm_palette == 'diverging'",
+            shiny::div(class = "pw-colours", colour_input("g_hm_low", "Low / negative", "#2166AC"), colour_input("g_hm_mid", "Middle (0)", "#FFFFFF"),
+                       colour_input("g_hm_high", "High / positive", "#B2182B"))),
+          shiny::checkboxInput("g_hm_borders", "White lines between cells", FALSE),
+          shiny::fluidRow(shiny::column(6, shiny::checkboxInput("g_hm_row_labels", "Row labels", TRUE)),
+                          shiny::column(6, shiny::checkboxInput("g_hm_col_labels", "Column labels", TRUE))),
+          shiny::sliderInput("g_hm_row_size", "Row (variable) label size", 40, 250, 100, step = 10, post = "%"),
+          shiny::conditionalPanel("input.g_graph_type == 'heatmap'",
+            shiny::radioButtons("g_hm_label_align", "Row labels aligned", c("Left" = "left", "Centre" = "center", "Right" = "right"), inline = TRUE)),
+          shiny::sliderInput("g_hm_col_size", "Column (sample) label size", 40, 250, 100, step = 10, post = "%"),
+          shiny::p(class = "small text-muted mb-0", "Group colours (bar above the heatmap): 'Colours' panel. Dendrogram line width: 'Line thickness'."))),
+      shiny::conditionalPanel("input.g_graph_type == 'forest'",
+        shiny::div(class = "pw-gopts",
+          shiny::radioButtons("g_fo_sort", "Order of terms", c("As in the model" = "model", "By size of the effect" = "estimate"), inline = TRUE),
+          shiny::checkboxInput("g_fo_values", "Write the estimate and 95% CI next to each term", FALSE),
+          shiny::checkboxInput("g_fo_ref_line", "Dashed line at no effect (0, or odds ratio 1)", TRUE),
+          shiny::p(class = "small text-muted mb-0", "Point fill for significant / not significant terms: 'Colours' panel. Point size and shape, line thickness and cap width: 'Points & lines'. Y min / max on 'Axes & titles' set the range of the effect axis."))),
       shiny::conditionalPanel("['pca_scores','pca_biplot'].includes(input.g_graph_type)",
         shiny::checkboxInput("g_ellipses", "Draw 95% ellipse around each group", TRUE),
         shiny::checkboxInput("g_point_labels", "Label points with row number", FALSE)),
@@ -213,61 +397,7 @@ graph_controls <- function() {
     ),
     bslib::accordion_panel("Group order", icon = shiny::icon("sort"),
       shiny::uiOutput("order_ui")),
-    bslib::accordion_panel("Colours", icon = shiny::icon("palette"),
-      shiny::selectInput("g_palette", "Colour scheme", names(PALETTES)),
-      shiny::uiOutput("colour_pickers"),
-      shiny::radioButtons("g_fill_style", "Bars / boxes", c("Filled" = "filled", "Outline only" = "outline"), inline = TRUE),
-      shiny::sliderInput("g_bar_alpha", "Fill transparency", 0, 1, 0.35, step = 0.05)
-    ),
-    bslib::accordion_panel("Points & lines", icon = shiny::icon("circle-dot"),
-      shiny::checkboxInput("g_show_points", "Show individual data points", TRUE),
-      shiny::sliderInput("g_point_size", "Point size", 0.5, 8, 2.5, step = 0.25),
-      shiny::selectInput("g_point_shape", "Point shape",
-        c("Filled circle" = 16, "Open circle" = 1, "Filled square" = 15, "Open square" = 0,
-          "Filled triangle" = 17, "Open triangle" = 2, "Diamond" = 18)),
-      shiny::sliderInput("g_point_alpha", "Point opacity", 0.1, 1, 0.85, step = 0.05),
-      shiny::sliderInput("g_jitter", "Horizontal spread of points", 0, 0.4, 0.12, step = 0.01),
-      shiny::sliderInput("g_bar_width", "Bar / box width", 0.2, 1, 0.6, step = 0.05),
-      shiny::sliderInput("g_line_width", "Line thickness", 0.2, 2, 0.7, step = 0.1),
-      shiny::sliderInput("g_err_width", "Error-bar cap width", 0, 0.6, 0.25, step = 0.05)
-    ),
-    bslib::accordion_panel("Axes & titles", icon = shiny::icon("ruler-combined"),
-      shiny::textInput("g_title", "Graph title", ""),
-      shiny::textInput("g_y_title", "Y-axis title", placeholder = "automatic"),
-      shiny::textInput("g_x_title", "X-axis title", placeholder = "automatic"),
-      shiny::fluidRow(shiny::column(6, shiny::numericInput("g_y_min", "Y min", NA)),
-                      shiny::column(6, shiny::numericInput("g_y_max", "Y max", NA))),
-      shiny::checkboxInput("g_y_from_zero", "Bars start at zero", TRUE),
-      shiny::checkboxInput("g_y_log", "Logarithmic Y axis", FALSE),
-      shiny::checkboxInput("g_y_break", "Break the Y axis", FALSE),
-      shiny::conditionalPanel("input.g_y_break",
-        shiny::fluidRow(shiny::column(6, shiny::numericInput("g_y_break_from", "Break from", NA)),
-                        shiny::column(6, shiny::numericInput("g_y_break_to", "Break to", NA))),
-        shiny::sliderInput("g_y_break_upper", "Height of the upper part", 0.15, 0.7, 0.35, step = 0.05),
-        shiny::uiOutput("y_break_note")),
-      shiny::sliderInput("g_x_angle", "Rotate X labels", 0, 90, 0, step = 15),
-      shiny::strong(class = "small", "Spacing (points)"),
-      shiny::sliderInput("g_gap_title_x", "X numbers \u2194 X-axis title", 0, 40, 6, step = 1),
-      shiny::sliderInput("g_gap_title_y", "Y numbers \u2194 Y-axis title", 0, 40, 6, step = 1),
-      shiny::sliderInput("g_gap_ticks", "Axis line \u2194 axis numbers", 0, 20, 3, step = 1)
-    ),
-    bslib::accordion_panel("Text & style", icon = shiny::icon("font"),
-      shiny::selectInput("g_theme", "Overall style",
-        c("Classic (axes only, like most journals)" = "classic", "Boxed with grid" = "bw",
-          "Minimal grid" = "minimal", "Compact journal" = "journal")),
-      shiny::sliderInput("g_base_size", "Font size", 8, 28, 14),
-      shiny::selectInput("g_font_family", "Font", c("Sans-serif (Arial/Helvetica)" = "sans", "Serif (Times)" = "serif", "Monospace" = "mono")),
-      shiny::checkboxInput("g_bold_titles", "Bold axis titles", TRUE),
-      shiny::selectInput("g_legend_pos", "Legend", c("Hidden" = "none", "Right" = "right", "Left" = "left", "Bottom" = "bottom", "Top" = "top")),
-      shiny::sliderInput("g_gap_legend", "Space between plot (or Y-axis title) and legend", 0, 60, 11, step = 1)
-    ),
-    bslib::accordion_panel("Significance", icon = shiny::icon("star"),
-      shiny::checkboxInput("g_sig_show", "Show significance from my analysis", TRUE),
-      shiny::radioButtons("g_sig_style", NULL, c("Stars (*, **, ***)" = "stars", "Exact p values" = "p"), inline = TRUE),
-      shiny::checkboxInput("g_sig_hide_ns", "Hide non-significant comparisons", TRUE),
-      shiny::sliderInput("g_sig_size", "Label size", 2, 10, 5, step = 0.5),
-      shiny::p(class = "small text-muted", "Stars: * p<0.05, ** p<0.01, *** p<0.001, **** p<0.0001")
-    ),
+    !!!style_panels("g_"),
     bslib::accordion_panel("Size & export", icon = shiny::icon("download"),
       shiny::fluidRow(shiny::column(6, shiny::numericInput("g_width", "Width (in)", 5, 1, 20, 0.5)),
                       shiny::column(6, shiny::numericInput("g_height", "Height (in)", 4, 1, 20, 0.5))),
@@ -407,7 +537,7 @@ ui_learn <- function() {
             shiny::tags$tr(shiny::tags$td("Test statistics (t, F, \u03C7\u00B2), r, effect sizes"), shiny::tags$td("2"), shiny::tags$td("t(18) = 2.47, d = 0.81")),
             shiny::tags$tr(shiny::tags$td("p values \u2014 APA style"), shiny::tags$td("Exact, 2\u20133 decimals, no leading zero"), shiny::tags$td("p = .032, p < .001")),
             shiny::tags$tr(shiny::tags$td("p values \u2014 NEJM / medical journals"), shiny::tags$td("2 decimals; 3 if below 0.01"), shiny::tags$td("P = 0.03, P = 0.004, P<0.001")),
-            shiny::tags$tr(shiny::tags$td("p values \u2014 GraphPad style"), shiny::tags$td("4 decimals"), shiny::tags$td("P = 0.0321, P<0.0001")),
+            shiny::tags$tr(shiny::tags$td("p values \u2014 four-decimal style (Plotwise default)"), shiny::tags$td("4 decimals"), shiny::tags$td("P = 0.0321, P<0.0001")),
             shiny::tags$tr(shiny::tags$td("Counts (n, events)"), shiny::tags$td("0"), shiny::tags$td("n = 24")))),
         shiny::tags$ul(class = "small",
           shiny::tags$li("Always give the exact p value rather than just 'p < 0.05' or 'NS'; never write 'p = 0.000'."),

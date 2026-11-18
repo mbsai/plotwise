@@ -212,6 +212,9 @@ plot_survival <- function(tbl, spec, result) {
     ggplot2::theme(panel.grid = ggplot2::element_blank(), axis.text.x = ggplot2::element_blank(),
                    axis.text.y = ggplot2::element_text(colour = "black", face = "bold"),
                    plot.title = ggplot2::element_text(size = spec$base_size * 0.75, face = "bold"))
-  patchwork::wrap_plots(p, tbl_p, ncol = 1, heights = c(4, 0.35 + 0.3 * length(lv)), guides = "collect") &
-    ggplot2::theme(legend.position = if (spec$legend_pos == "none") "none" else spec$legend_pos)
+  if (grepl("^inside", spec$legend_pos %||% ""))                          # legend stays inside the survival panel
+    return(patchwork::wrap_plots(p, tbl_p, ncol = 1, heights = c(4, 0.35 + 0.3 * length(lv)), guides = "keep"))
+  lt <- legend_theme(spec)
+  patchwork::wrap_plots(p, tbl_p, ncol = 1, heights = c(4, 0.35 + 0.3 * length(lv)), guides = "collect") +
+    patchwork::plot_annotation(theme = lt) & lt
 }

@@ -96,3 +96,66 @@ test_that("reference-sample (bridging) correction aligns every batch to the refe
   expect_error(run_batch(miss, list(batch = "Day", method = "reference", ref_col = "Group", ref_value = "Pooled QC")), "missing from Day 3")
   expect_s3_class(ggplot2::ggplot_build(batch_plot_pca(r)), "ggplot_built")
 })
+
+test_that("batch graphs follow the Graph-page settings", {
+  r <- run_batch(batch_example(), list(batch = "Day", group = "Group", transform = "log2", method = "lm"))
+  sp <- list(colors = c("#111111", "#222222", "#333333"), point_shape = 17, x_title = "Component 1", y_title = "Component 2", base_size = 10)
+  p <- batch_plot_pca(r, sp)
+  expect_equal(unname(p$scales$get_scales("colour")$palette(3)), c("#111111", "#222222", "#333333")); expect_equal(p$labels$x, "Component 1")
+  v <- batch_plot_variable(r, r$vars[1], list(colors = c("#AA0000", "#0000AA"), outline_mode = "black", y_min = 0, y_max = 20, y_title = "Level"))
+  box <- Filter(function(l) inherits(l$geom, "GeomBoxplot"), v$layers)[[1]]; expect_equal(box$aes_params$colour, "black")
+  expect_equal(v$coordinates$limits$y, c(0, 20)); expect_equal(v$labels$y, "Level")
+  expect_true(all(c("#AA0000", "#0000AA") %in% v$scales$get_scales("colour")$palette(2)))
+})
+
+test_that("run files are combined: MetaboAnalyst layout, name matching, repeated samples, batch names", {
+  dir <- tempfile(); dir.create(dir)
+  mk <- function(f, samples, cls, vals, feats = c("Leucine__", "Valine__", "Proline__"), batch_row = NULL) {
+    rows <- list(c("Samples", samples), c("Class", cls)); if (!is.null(batch_row)) rows <- c(rows, list(c("Batch", batch_row)))
+    rows <- c(rows, lapply(seq_along(feats), function(i) c(feats[i], vals[i, ])))
+    writeLines(vapply(rows, paste, "", collapse = ","), file.path(dir, f))
+  }
+  v1 <- matrix(c(10, 20, 30, 11, 21, 31, 12, 22, 32), 3); v2 <- v1 * 2
+  mk("batch_1.csv", c("a@V1", "b@V1", "QC@1"), c("S", "C", "QC"), v1)
+  mk("batch_2.csv", c("c@V1", "d@V1", "QC@2"), c("S", "C", "QC"), v2, feats = c("leucine", "Valine__", "Proline__"))
+  mk("all.csv", c("a@V1", "b@V1", "QC@1", "e@V1"), c("S", "C", "QC", "S"), cbind(v1, c(5, 6, 7)), batch_row = c("B1", "B1", "B1", "B3"))
+  r <- read_runs(file.path(dir, c("batch_1.csv", "batch_2.csv", "all.csv")), c("batch_1.csv", "batch_2.csv", "all.csv"))
+  d <- r$data
+  expect_equal(nrow(d), 7); expect_equal(names(d)[1:3], c("Sample", "Batch", "Class"))
+  expect_setequal(unique(d$Batch), c("B1", "batch_2", "B3")); expect_equal(sum(d$Sample == "a@V1"), 1)
+  expect_equal(r$files$`Repeated samples dropped`, c(0L, 0L, 3L))
+  expect_true(any(grepl("'leucine' = 'Leucine__'", r$notes))); expect_equal(d$Leucine__[d$Sample == "c@V1"], 20)
+  expect_true(all(is.numeric(d$Valine__)))
+  # signal outliers and duplicate variables
+  X <- data.frame(a = c(100, 110, 5, 105), b = c(200, 210, 9, 190), c = c(50, 52, 2, 49))
+  so <- sample_signal_outliers(X, rep("B", 4), c("s1", "s2", "s3", "s4")); expect_equal(so$Sample, "s3")
+  dv <- duplicate_variables(data.frame(x = c(1, 2, 3, 4), y = c(1, 2, 3, 4.01), z = c(9, 1, 5, 2))); expect_equal(nrow(dv), 1)
+  # normalisation
+  Y <- rbind(c(10, 20, 30), c(20, 40, 60), c(10, 20, 30)); nz <- batch_normalise(Y, "pqn"); expect_equal(nz$factor, c(1, 2, 1)); expect_equal(nz$X[2, ], c(10, 20, 30))
+  expect_equal(batch_normalise(Y, "median")$X[2, ], batch_normalise(Y, "median")$X[1, ])
+  # qPCR runs
+  q1 <- data.frame(Well = "A1", Run = "1", Sample = "s", Group = "g", Gene = "x", Type = "Unknown", Cq = 20, Quantity = NA)
+  qq <- combine_qpcr_runs(list(q1, q1), c("plate1", "plate2")); expect_equal(qq$Run, c("plate1", "plate2"))
+})
+
+test_that("batch correction warns about failed injections, and PQN removes dilution", {
+  d <- batch_example(); v <- setdiff(names(d)[vapply(d, is.numeric, TRUE)], c("Day", "Group"))
+  d[3, v] <- d[3, v] / 20                                                   # one diluted sample
+  r <- run_batch(d, list(batch = "Day", group = "Group", transform = "log2", method = "lm"))
+  expect_true(any(grepl("overall signal very different", r$notes$text)))
+  rn <- run_batch(d, list(batch = "Day", group = "Group", transform = "log2", method = "lm", normalise = "pqn"))
+  expect_true(any(grepl("normalised first", rn$notes$text))); expect_gt(max(rn$norm_factor) / min(rn$norm_factor), 10)
+  expect_match(batch_sentence(rn), "^Samples were first normalised")
+})
+
+test_that("removed batches are reported in the methods sentence", {
+  r <- run_batch(batch_example(), list(batch = "Day", group = "Group", transform = "log2", method = "lm")); r$removed <- "Day 4"
+  expect_match(batch_sentence(r), "^Batch Day 4 was removed before correction")
+})
+
+test_that("batch graphs follow the batch order", {
+  r <- run_batch(batch_example(), list(batch = "Day", group = "Group", transform = "log2", method = "lm"))
+  ord <- rev(levels(r$batch))
+  v <- batch_plot_variable(r, r$vars[1], list(group_order = ord)); expect_equal(levels(v$data$Batch), ord)
+  p <- batch_plot_pca(r, list(group_order = ord)); expect_equal(levels(p$data$Batch), ord)
+})

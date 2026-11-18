@@ -124,15 +124,15 @@ plot_grouped <- function(tbl, spec, result) {
     if (spec$error != "none") p <- p + ggplot2::geom_errorbar(ggplot2::aes(ymin = lo, ymax = hi), width = 0.08,
                                                                linewidth = spec$line_width, position = pd2)
   } else if (gt == "grouped_bar") {
-    p <- p + ggplot2::geom_col(data = sm, ggplot2::aes(x = A, y = center, fill = B, colour = B), inherit.aes = FALSE,
+    p <- p + outlined(ggplot2::geom_col, spec, data = sm, ggplot2::aes(x = A, y = center, fill = B, colour = B), inherit.aes = FALSE,
                                position = pd, width = dw * spec$bar_width / 0.6 * 0.9, linewidth = spec$line_width,
-                               alpha = if (spec$fill_style == "outline") 0 else spec$bar_alpha)
+                               alpha = fill_alpha(spec))
     if (spec$error != "none") p <- p + err
     if (spec$show_points) p <- p + pts
   } else if (gt == "grouped_box") {
-    p <- p + ggplot2::geom_boxplot(position = pd, width = dw * 0.9, linewidth = spec$line_width,
-                                   alpha = if (spec$fill_style == "outline") 0 else spec$bar_alpha,
-                                   outlier.shape = if (spec$show_points) NA else 19)
+    p <- p + outlined(ggplot2::geom_boxplot, spec, position = pd, width = dw * 0.9, linewidth = spec$line_width,
+                                   alpha = fill_alpha(spec),
+                                   outlier.shape = if (spec$show_points) NA else 19, outlier.fill = NA)
     if (spec$show_points) p <- p + pts
   } else {
     if (spec$show_points) p <- p + pts
@@ -140,7 +140,7 @@ plot_grouped <- function(tbl, spec, result) {
     p <- p + ggplot2::geom_errorbar(data = sm, inherit.aes = FALSE, ggplot2::aes(x = A, ymin = center, ymax = center, group = B),
                                     position = pd, width = spec$err_width * dw * 2, linewidth = spec$line_width * 1.4, colour = "black")
   }
-  p <- p + ggplot2::scale_colour_manual(values = cols, aesthetics = c("colour", "fill"))
+  p <- p + colour_fill_scales(if (gt %in% c("grouped_bar", "grouped_box")) spec else utils::modifyList(spec, list(fill_style = "filled")), lvB, cols)
   if (gt != "interaction" && isTRUE(spec$sig_show) && !is.null(result$posthoc$Within)) {
     post <- result$posthoc
     off <- function(b) (match(b, lvB) - (nB + 1) / 2) * dw / nB

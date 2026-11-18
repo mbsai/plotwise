@@ -31,6 +31,6 @@ out <- c("# References", "",
   "The qPCR and batch-correction modules use simulated teaching data (clearly labelled in the app):", "",
   paste0("- **", QPCR_EXAMPLE_INFO$label, "**: ", QPCR_EXAMPLE_INFO$source),
   paste0("- **", BATCH_EXAMPLE_INFO$label, "**: ", BATCH_EXAMPLE_INFO$source), "",
-  "## Software", "", paste0("- ", cite(c("r_core", "survival_pkg", "emmeans", "proc"))), "")
+  "## Software", "", paste0("- ", cite(c("r_core", "survival_pkg", "emmeans", "proc", "janitor"))), "")
 writeLines(out, "docs/REFERENCES.md")
 cat("wrote docs/REFERENCES.md\n")

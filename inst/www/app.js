@@ -87,3 +87,11 @@ $(document).on("shown.bs.tab", ".navbar .dropdown-item", function () {
     });
   }, 50);
 });
+
+// Colour swatches: set a colour picker and tell Shiny
+function pwSetColour(id, hex) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.value = hex.toLowerCase();
+  $(el).trigger("change");
+}

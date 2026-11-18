@@ -7,7 +7,7 @@
 #   plotwise.digits  : "data" (raw-data decimals + 1) | "auto" (about 4 significant digits) | "0".."4" fixed decimals
 #   plotwise.data_dec: decimals found in the raw data (set by run_analysis)
 
-P_STYLES <- c("GraphPad style: 4 decimals, <0.0001" = "graphpad",
+P_STYLES <- c("Four decimals: P = 0.0321, P < 0.0001 (default)" = "graphpad",
               "APA 7th ed.: 3 decimals, no leading zero, < .001" = "apa",
               "NEJM / medical journals: 2 decimals (3 if < 0.01), <0.001" = "nejm")
 DIGIT_MODES <- c("One more decimal than my raw data (recommended)" = "data",

@@ -36,16 +36,25 @@ record_effect <- function(res) {
 exact_csv <- function(d) {
   d <- as.data.frame(d, check.names = FALSE)
   txt <- which(!vapply(d, is.numeric, TRUE))          # only text columns are quoted
-  for (nm in names(d)) if (is.numeric(d[[nm]])) {
-    v <- d[[nm]]; s <- format(v, digits = 15, trim = TRUE, scientific = FALSE)
+  cols <- lapply(d, function(v) {                            # a list, not d[[nm]] <- ...: fast with thousands of columns
+    if (!is.numeric(v)) return(v)
+    s <- format(v, digits = 15, trim = TRUE, scientific = FALSE)
     bad <- function(s) any(is.finite(v) & suppressWarnings(as.numeric(s)) != v, na.rm = TRUE)
     if (bad(s)) s <- formatC(v, digits = 17, format = "g")
     if (bad(s)) s <- sprintf("%a", v)                       # hexadecimal: always exact
-    s[is.na(v)] <- "NA"; d[[nm]] <- s
-  }
-  con <- textConnection("out", "w", local = TRUE)
-  utils::write.csv(d, con, row.names = FALSE, quote = if (length(txt)) txt else FALSE); close(con)
-  paste(out, collapse = "\n")
+    s[is.na(v)] <- "NA"; s })
+  d <- structure(cols, names = names(d), class = "data.frame", row.names = .set_row_names(nrow(d)))
+  f <- tempfile(fileext = ".csv"); on.exit(unlink(f))                 # a file, not a textConnection: fast for large tables
+  utils::write.csv(d, f, row.names = FALSE, quote = if (length(txt)) txt else FALSE, fileEncoding = "UTF-8")
+  out <- readChar(f, file.size(f), useBytes = TRUE)                   # byte for byte: keeps \r\n inside text cells
+  Encoding(out) <- "UTF-8"; sub("\n$", "", out)
+}
+
+#' An R raw string literal holding `txt`: r"-(...)-" with enough dashes that the closing
+#' marker never occurs in the text (notes can contain ")---").
+raw_string <- function(txt) {
+  n <- 3; while (grepl(paste0(")", strrep("-", n), "\""), txt, fixed = TRUE)) n <- n + 1
+  paste0("r\"", strrep("-", n), "(", txt, ")", strrep("-", n), "\"")
 }
 
 q <- function(x) paste(deparse(x, width.cutoff = 500L), collapse = "")
@@ -267,7 +276,8 @@ record_code <- function(tbl, test, opts, res, rd) {
 #' Full analysis record. advice = advise(tbl, goal) at the time of the run (optional).
 analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
   rd <- record_data(tbl, if (res$test %in% c("describe", "mixed_model") && tbl$type == "nested") "describe" else res$test, opts, res)
-  pk <- unique(c(RECORD_PACKAGES[[res$test]] %||% character(), if (tbl$type == "nested" && res$test != "mixed_model") RECORD_PACKAGES[[res$test]]))
+  pk <- unique(c(RECORD_PACKAGES[[res$test]] %||% character(), if (tbl$type == "nested" && res$test != "mixed_model") RECORD_PACKAGES[[res$test]],
+                 if (is.data.frame(tbl$prep_log) && any(grepl("janitor::", tbl$prep_log$Change))) "janitor"))   # data cleaning
   ver <- data.frame(Software = c("Plotwise", "R", pk), Version = c(pw_version(), paste(R.version$major, R.version$minor, sep = "."),
                     vapply(pk, function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "not installed"), "")), row.names = NULL)
   code <- record_code(tbl, test, opts, res, rd)
@@ -278,7 +288,7 @@ analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
     if (!is.null(pk) && length(pk)) sprintf("# Packages: %s", paste(sprintf("%s %s", ver$Software[-(1:2)], ver$Version[-(1:2)]), collapse = ", ")),
     sprintf("# Data (embedded below; also exported as plotwise_data.csv): %s", rd$note),
     "# Run with: Rscript this_file.R", "",
-    sprintf("d <- read.csv(text = r\"---(%s)---\", check.names = FALSE, stringsAsFactors = FALSE,\n              colClasses = %s)", exact_csv(rd$data),
+    sprintf("d <- read.csv(text = %s, check.names = FALSE, stringsAsFactors = FALSE,\n              colClasses = %s)", raw_string(exact_csv(rd$data)),
             q(vapply(rd$data, function(v) if (is.numeric(v)) "numeric" else "character", ""))),
     "", code, "",
     "# The numbers Plotwise reported (for checking):",

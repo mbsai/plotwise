@@ -13,7 +13,7 @@ Requires R ≥ 4.5 (the current and previous R release; see "Which R versions" i
 ```r
 install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales",
                    "car", "rstatix", "emmeans", "survival", "boot", "patchwork", "pROC",
-                   "readxl", "writexl", "svglite", "htmltools", "nlme", "MASS"))
+                   "readxl", "writexl", "svglite", "htmltools", "nlme", "MASS", "ggrepel", "janitor"))
 ```
 
 Then, from this folder:

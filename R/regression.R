@@ -156,21 +156,31 @@ run_logistic <- function(tbl, alpha = 0.05) {
 }
 
 # Plots -------------------------------------------------------------------------------------
-#' Forest plot of coefficients (linear) or odds ratios (logistic) with 95% CIs
+FOREST_COLS <- c("p < α" = "#2457C5", "not significant" = "#FFFFFF")
+
+#' Forest plot of coefficients (linear) or odds ratios (logistic) with 95% CIs. Options:
+#' fo_sort ("model" order or by "estimate"), fo_values (estimate and CI next to each term),
+#' fo_ref_line (line at no effect), colours from the colour pickers (significant, not).
 plot_forest <- function(result, spec) {
   m <- result$main; lin <- identical(result$extra$kind, "linear")
   m$est <- if (lin) m$Estimate else m$`Odds ratio`
-  m$Term <- factor(m$Term, levels = rev(m$Term))
-  m$sig <- ifelse(m$`p value` < (result$alpha %||% 0.05), "p < α", "not significant")
-  p <- ggplot2::ggplot(m, ggplot2::aes(x = est, y = Term)) +
-    ggplot2::geom_vline(xintercept = if (lin) 0 else 1, linetype = "dashed", colour = "grey50") +
-    ggplot2::geom_errorbar(ggplot2::aes(xmin = `CI lower`, xmax = `CI upper`), width = 0.2, linewidth = spec$line_width, orientation = "y") +
-    ggplot2::geom_point(ggplot2::aes(fill = sig), shape = 21, size = spec$point_size * 1.3, colour = "black") +
-    ggplot2::scale_fill_manual(values = c("p < α" = "#2457C5", "not significant" = "white"), name = NULL) +
-    ggplot2::labs(x = spec$x_title %||% if (lin) sprintf("Change in %s (95%% CI)", result$extra$frame$y) else "Odds ratio (95% CI, log scale)",
-                  y = NULL, caption = if (lin) "Adjusted for the other predictors in the model." else sprintf("Odds of %s = '%s', adjusted for the other predictors.", result$extra$frame$y, result$extra$event))
-  if (!lin) p <- p + ggplot2::scale_x_log10()
-  p
+  ord <- if (identical(spec$fo_sort, "estimate")) order(m$est) else rev(seq_len(nrow(m)))
+  f2 <- function(x) formatC(x, digits = 2, format = "f")
+  m$lab <- if (isTRUE(spec$fo_values)) sprintf("%s   %s (%s to %s)", m$Term, f2(m$est), f2(m$`CI lower`), f2(m$`CI upper`)) else m$Term
+  m$lab <- factor(m$lab, levels = m$lab[ord])
+  m$sig <- factor(ifelse(m$`p value` < (result$alpha %||% 0.05), "p < α", "not significant"), levels = names(FOREST_COLS))
+  cols <- FOREST_COLS; cu <- spec$colors %||% character()
+  for (i in seq_along(cols)) if (length(cu) >= i && !is.na(cu[i]) && nzchar(cu[i])) cols[i] <- cu[i]
+  p <- ggplot2::ggplot(m, ggplot2::aes(x = est, y = lab)) +
+    (if (isTRUE(spec$fo_ref_line %||% TRUE)) ggplot2::geom_vline(xintercept = if (lin) 0 else 1, linetype = "dashed", colour = "grey50", linewidth = spec$line_width * 0.7)) +
+    ggplot2::geom_errorbar(ggplot2::aes(xmin = `CI lower`, xmax = `CI upper`), width = spec$err_width %||% 0.2, linewidth = spec$line_width, orientation = "y") +
+    ggplot2::geom_point(ggplot2::aes(fill = sig), shape = if (as.integer(spec$point_shape %||% 16) %in% c(15, 0)) 22 else if (as.integer(spec$point_shape %||% 16) %in% c(17, 2)) 24 else if (as.integer(spec$point_shape %||% 16) == 18) 23 else 21,
+                        size = spec$point_size * 1.3, colour = "black", stroke = spec$line_width * 0.8) +
+    ggplot2::scale_fill_manual(values = cols, name = NULL, drop = FALSE) +
+    ggplot2::labs(x = spec$x_title %||% if (lin) sprintf("Change in %s\n(95%% CI)", result$extra$frame$y) else "Odds ratio\n(95% CI, log scale)",
+                  y = spec$y_title, caption = if (lin) "Adjusted for the other predictors in the model." else sprintf("Odds of %s = '%s', adjusted for the other predictors.", result$extra$frame$y, result$extra$event))
+  xl <- c(spec$y_min %||% NA, spec$y_max %||% NA); xl <- if (all(is.na(xl))) NULL else xl      # "Y min / max" set the effect axis
+  p + if (!lin) ggplot2::scale_x_log10(limits = xl, oob = scales::oob_keep) else ggplot2::scale_x_continuous(limits = xl, oob = scales::oob_keep)
 }
 
 #' Linear model diagnostics: residuals vs fitted, and normal Q-Q plot of residuals
@@ -178,7 +188,7 @@ plot_reg_diagnostics <- function(result, spec) {
   fit <- result$extra$fit
   d <- data.frame(fitted = stats::fitted(fit), resid = stats::residuals(fit), std = stats::rstandard(fit))
   d$q <- stats::qqnorm(d$std, plot.it = FALSE)$x
-  base <- ggplot2::theme_classic(base_size = spec$base_size, base_family = spec$font_family)
+  base <- ggplot2::theme_classic(base_size = spec$base_size, base_family = spec$font_family) + axis_text_theme(spec)
   a <- ggplot2::ggplot(d, ggplot2::aes(fitted, resid)) + ggplot2::geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") +
     ggplot2::geom_point(size = spec$point_size * 0.8, alpha = 0.8) +
     ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "#D55E00", linewidth = 0.7) +

@@ -146,6 +146,8 @@ REFS <- list(
   lord2020       = "Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.",
   goedhart2021   = "Goedhart J. SuperPlotsOfData: a web app for the transparent display and quantitative comparison of continuous data from different conditions. Mol Biol Cell. 2021;32(6):470-474.",
   cleveland1985  = "Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.",
+  dieterle2006   = "Dieterle F, Ross A, Schlotterbeck G, Senn H. Probabilistic quotient normalization as robust method to account for dilution of complex biological mixtures. Application in 1H NMR metabonomics. Anal Chem. 2006;78(13):4281-4290. doi:10.1021/ac051632c",
+  janitor        = "Firke S. janitor: Simple Tools for Examining and Cleaning Dirty Data. R package version 2.2.1. 2024. https://CRAN.R-project.org/package=janitor",
   r_core         = "R Core Team. R: A Language and Environment for Statistical Computing. Vienna: R Foundation for Statistical Computing. https://www.R-project.org/"
 )
 
@@ -189,7 +191,7 @@ TEST_REFS <- list(
 MODULE_REFS <- list(
   "qPCR relative quantification (MIQE 2.0)" = c("bustin2025", "bustin2009", "hellemans2007", "vandesompele2002", "ruijter2021", "ruiz2021", "pfaffl2001", "livak2001", "dunnett1955", "lefever2009", "untergasser2023"),
   "qPCR standard curves, LOD and LOQ" = c("bustin2025", "forootan2017", "taylor2019", "draper_smith"),
-  "Batch correction" = c("johnson2007", "leek2010", "nygaard2016", "ritchie2015", "yu2023"),
+  "Batch correction" = c("johnson2007", "leek2010", "nygaard2016", "ritchie2015", "yu2023", "dieterle2006"),
   "Propensity score matching" = c("rosenbaum1983", "austin2011", "austin2011cal", "austin2009", "stuart2010", "rubin2001", "abadie2022", "ho2011", "rosenbaum1989", "hansen2006", "rubin_thomas2000", "kuhn1955", "strobe2007")
 )
 

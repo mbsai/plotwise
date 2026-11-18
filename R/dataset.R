@@ -14,7 +14,8 @@
 COLUMN_TYPES <- c(number = "Number", count = "Count", binary = "Two categories", category = "Category", ordinal = "Ordered category",
                   date = "Date", id = "ID", text = "Free text", empty = "Empty")
 
-MISSING_WORDS <- c("", "na", "n/a", "n.a.", "nan", "null", "missing", "-", "--", "---", ".", "?", "not available", "not done", "#n/a", "#value!", "#div/0!")
+MISSING_WORDS <- c("", "na", "n/a", "n.a.", "nan", "null", "missing", "-", "--", "---", ".", "?", "not available", "not done", "#n/a", "#value!", "#div/0!",
+                   "not stated", "not known", "unknown", "not recorded")
 BELOW_LOD_WORDS <- c("nd", "n.d.", "not detected", "bdl", "<lod", "<loq", "bql", "below detection")
 ORDERED_SETS <- list(
   c("none", "mild", "moderate", "severe"), c("low", "medium", "high"), c("low", "moderate", "high"), c("very low", "low", "medium", "high", "very high"),
@@ -134,9 +135,14 @@ detect_column <- function(v, name) {
 }
 
 parse_dates <- function(s) {
-  for (f in c("%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y", "%m/%d/%Y", "%Y/%m/%d", "%d-%m-%Y", "%d %b %Y", "%d-%b-%Y")) {
+  s <- as.character(s)
+  if (!length(s) || stats::median(nchar(s), na.rm = TRUE) > 30) return(NULL)            # free text, not dates
+  s[!is.na(s) & nchar(s) > 40] <- NA                                                       # strptime fails on very long strings
+  for (f in c("%Y-%m-%d", "%d/%m/%Y", "%d.%m.%Y", "%m/%d/%Y", "%Y/%m/%d", "%d-%m-%Y", "%d %b %Y", "%d-%b-%Y",
+              "%d-%b-%y", "%d %b %y", "%d/%m/%y", "%d.%m.%y")) {
     d <- as.Date(s, format = f, optional = TRUE)
-    if (mean(!is.na(d)) >= 0.9) return(d)
+    y <- as.integer(format(d, "%Y"))
+    if (mean(!is.na(d)) >= 0.9 && all(is.na(y) | (y >= 1900 & y <= 2100))) return(d)     # "12-Sep-23" is not year 23
   }
   NULL
 }

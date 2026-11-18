@@ -128,3 +128,38 @@ body { background: #F6F8FB; }
 .pw-prob { border-left: 3px solid #E8A33D; padding: .15rem .5rem; margin-bottom: .35rem; background: #FFF9EF; border-radius: 0 6px 6px 0; }
 .pw-prob .form-group, .pw-prob .checkbox { margin-bottom: .1rem; }
 .pw-reasons { font-size: .9rem; }
+
+/* Collapsible cards (Analyze page) */
+.pw-ccard > .card-header { padding: 0; }
+.pw-ccard-toggle { all: unset; box-sizing: border-box; cursor: pointer; display: flex; width: 100%; align-items: center; justify-content: space-between;
+                   padding: .55rem 1rem; font-weight: 500; }
+.pw-ccard-toggle:focus-visible { outline: 2px solid #2457C5; outline-offset: -2px; }
+.pw-ccard-chev { transition: transform .2s; color: #5B6B82; }
+.pw-ccard-toggle.collapsed .pw-ccard-chev { transform: rotate(-90deg); }
+.pw-gopts { border-left: 3px solid #C9D8F5; padding-left: .6rem; margin-top: .25rem; }
+
+/* Colour swatches under each colour picker */
+.pw-colours-sw { display: block; }
+.pw-colour-row { margin-bottom: .45rem; }
+.pw-swatches { display: grid; grid-template-columns: repeat(8, 15px); gap: 3px; margin: .2rem 0 0 1.9rem; }
+.pw-swatch { width: 15px; height: 15px; padding: 0; border: 1px solid rgba(0,0,0,.25); border-radius: 3px; cursor: pointer; }
+.pw-swatch:hover, .pw-swatch:focus-visible { outline: 2px solid #2457C5; outline-offset: 1px; }
+.pw-patterns .form-group { margin-bottom: .35rem; }
+.pw-data-toolbar { flex: 0 0 auto !important; }
+.pw-data-toolbar .btn { flex: 0 0 auto; }
+
+/* Data cleaning (assistant step 1) */
+.pw-clean-item { border-bottom: 1px solid #EEF1F6; padding: .25rem 0; }
+.pw-clean-item .form-group, .pw-clean-item .checkbox { margin-bottom: .1rem; }
+.pw-clean-opts { margin: .1rem 0 .4rem 1.6rem; max-width: 560px; }
+.pw-found { color: #B45309; font-size: .85rem; }
+.pw-clean-item .text-muted { font-size: .85rem; }
+.pw-tabyl table { font-size: .85rem; }
+
+/* Flip dialog: sample groups in columns */
+.pw-flip-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 .75rem; }
+.pw-flip-groups .form-group { margin-bottom: .35rem; }
+
+/* Sidebar settings in collapsible boxes (module pages) */
+.pw-side-acc .accordion-button { padding: .5rem .75rem; font-weight: 600; font-size: .92rem; }
+.pw-side-acc .accordion-body { padding: .6rem .75rem; }

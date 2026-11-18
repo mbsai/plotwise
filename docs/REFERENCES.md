@@ -264,6 +264,7 @@ references under **Method & references** on every result, on the Sample size pag
 - Nygaard V, Rødland EA, Hovig E. Methods that remove batch effects while retaining group differences may lead to exaggerated confidence in downstream analyses. Biostatistics. 2016;17:29-39.
 - Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Res. 2015;43:e47.
 - Yu Y, Zhang N, Mai Y, Ren L, Chen Q, Cao Z, et al. Correcting batch effects in large-scale multiomics studies using a reference-material-based ratio method. Genome Biol. 2023;24:201.
+- Dieterle F, Ross A, Schlotterbeck G, Senn H. Probabilistic quotient normalization as robust method to account for dilution of complex biological mixtures. Application in 1H NMR metabonomics. Anal Chem. 2006;78(13):4281-4290. doi:10.1021/ac051632c
 
 **Propensity score matching**
 
@@ -637,4 +638,5 @@ The qPCR and batch-correction modules use simulated teaching data (clearly label
 - Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
 - Lenth RV. emmeans: Estimated Marginal Means, aka Least-Squares Means. R package. https://CRAN.R-project.org/package=emmeans
 - Robin X, Turck N, Hainard A, et al. pROC: an open-source package for R and S+ to analyze and compare ROC curves. BMC Bioinformatics. 2011;12:77.
+- Firke S. janitor: Simple Tools for Examining and Cleaning Dirty Data. R package version 2.2.1. 2024. https://CRAN.R-project.org/package=janitor
 

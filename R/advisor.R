@@ -36,6 +36,24 @@ TESTS <- list(
   logistic        = list(label = "Logistic regression (odds ratios)", family = "dataset", kind = "parametric")
 )
 
+#' Why some tests are reported as a pair ("X + Y"): what each part does. Shown as a "?" next
+#' to the test name. Plain-language summaries of the standard rationale in the textbooks cited
+#' on the Learn page (Motulsky; Altman; Kirkwood & Sterne; Collett).
+TEST_COMBO_WHY <- list(
+  anova = "One-way ANOVA answers one question: does any group mean differ from the others? It does not say which. Tukey's test then compares every pair of groups while keeping the overall chance of a false positive at 5%; running separate t tests for each pair would not.",
+  welch_anova = "Welch's ANOVA tests whether any group means differ without assuming equal SDs. Games-Howell then compares every pair of groups, also without assuming equal SDs, and keeps the overall chance of a false positive at 5%.",
+  kruskal = "Kruskal-Wallis is the rank-based test of whether any group differs; it does not say which. Dunn's test then compares pairs of groups on the same ranks, with p values adjusted for the number of comparisons.",
+  twoway_anova = "Two-way ANOVA tests the effect of each factor and their interaction (whether the effect of one depends on the other). Sidak's comparisons then compare the levels of one factor within each level of the other, with p values adjusted for the number of comparisons.",
+  twoway_log = "Analysing log values turns fold (multiplicative) effects into additive ones and evens out the spread when SDs grow with the mean; the two-way ANOVA is then run on the log values.",
+  km_logrank = "Kaplan-Meier estimates each group's survival curve, correctly using subjects whose event was not seen (censored). It describes the curves but does not test them. The log-rank (Mantel-Cox) test then compares the whole curves, weighting every event time equally; it is most powerful when the hazards are proportional (curves do not cross).",
+  km_gehan = "Kaplan-Meier estimates each group's survival curve, correctly using censored subjects, but does not test them. The Gehan-Breslow-Wilcoxon test compares the curves giving more weight to early events, when more subjects are at risk; it suits curves that cross or hazards that are not proportional.",
+  roc = "The ROC curve plots sensitivity against 1 − specificity at every possible cut-off. The area under it (AUC) sums this up in one number: the probability that a randomly chosen positive scores higher than a randomly chosen negative (0.5 = no better than chance, 1 = perfect).",
+  boot_diff = "The bootstrap resamples your data to give a confidence interval for the size of the difference (how big). The permutation test shuffles the group labels to give a p value (how surprising, if there were no difference). Neither assumes a normal distribution.",
+  boot_cor = "Resampling the pairs gives confidence intervals for the correlation and the slope without assuming that the data are normally distributed.",
+  dose_response = "The 4-parameter logistic curve fits the bottom, the top, the steepness (Hill slope) and the EC50/IC50: the concentration giving a response halfway between bottom and top.",
+  volcano = "With many variables, some reach p < 0.05 by chance alone. Adjusting the p values for the false discovery rate (Benjamini-Hochberg) controls the expected share of false findings among the variables called significant."
+)
+
 #' Goals offered for each table type, in plain words.
 GOALS <- list(
   column = c("Compare groups" = "compare",

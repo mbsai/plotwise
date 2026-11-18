@@ -41,24 +41,61 @@ export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
               input[[paste0(id, "_h")]] %||% 4, input[[paste0(id, "_dpi")]] %||% 300)
   })
 
-style_ui <- function(id, groups = TRUE) bslib::accordion(open = FALSE, class = "mb-2",
-  bslib::accordion_panel("Adjust the graph", icon = shiny::icon("sliders"),
-    bslib::layout_columns(col_widths = c(4, 4, 4),
-      shiny::selectInput(paste0(id, "_palette"), "Colours", names(PALETTES), selected = "Colour-blind safe (Okabe-Ito)"),
-      shiny::sliderInput(paste0(id, "_base"), "Font size", 8, 24, 12, step = 1, ticks = FALSE),
-      shiny::sliderInput(paste0(id, "_pt"), "Point size", 0.5, 6, 2.5, step = 0.25, ticks = FALSE)),
-    bslib::layout_columns(col_widths = c(4, 4, 4),
-      shiny::selectInput(paste0(id, "_theme"), "Style", c("Classic" = "classic", "Box" = "bw", "Minimal" = "minimal", "Journal (compact)" = "journal")),
-      shiny::textInput(paste0(id, "_title"), "Title", ""),
-      shiny::textInput(paste0(id, "_ytitle"), "Y-axis title", ""))))
+#' The Graph page's style panels for a module graph, inside one "Adjust the graph" panel.
+#' prefix ends with "_" (e.g. "btp_"); bars = offer bar fills and patterns; sig = significance panel.
+module_style_ui <- function(prefix, palette = "Colour-blind safe (Okabe-Ito)", base_size = 12, bars = FALSE, sig = FALSE, order = FALSE) {
+  bslib::accordion(open = FALSE, class = "mb-2 pw-mod-style",
+    bslib::accordion_panel("Adjust the graph (same options as the Graph page)", icon = shiny::icon("sliders"),
+      bslib::accordion(open = FALSE, multiple = TRUE, !!!style_panels(prefix, module = TRUE, palette = palette, base_size = base_size, bars = bars, sig = sig, order = order))))
+}
 
-style_spec <- function(input, id) {
-  s <- list(palette = input[[paste0(id, "_palette")]] %||% "Colour-blind safe (Okabe-Ito)", base_size = input[[paste0(id, "_base")]] %||% 12,
-            point_size = input[[paste0(id, "_pt")]] %||% 2.5, theme = input[[paste0(id, "_theme")]] %||% "classic",
-            title = input[[paste0(id, "_title")]] %||% "")
-  yt <- input[[paste0(id, "_ytitle")]] %||% ""
-  if (nzchar(yt)) s$y_title <- yt
-  s
+#' Colour (and pattern) pickers of a module graph: one per item, e.g. per group or batch.
+#' items() returns the names; returns a function giving the graph spec (spec$colors, spec$patterns, ...).
+module_style_server <- function(input, output, prefix, items, palette = "Colour-blind safe (Okabe-Ito)", order_items = items, order_label = "Order of groups") {
+  # group order (like the Graph page): up / down, reverse, A to Z, data order; colours stay with their group
+  ord <- shiny::reactiveVal(NULL)
+  current <- function() { it <- order_items() %||% character(); ord_levels(it, ord()) }
+  output[[paste0(prefix, "order_ui")]] <- shiny::renderUI({
+    o <- current(); if (length(o) < 2) return(shiny::p(class = "small text-muted", "Nothing to reorder."))
+    mv <- function(i, d) sprintf("Shiny.setInputValue('%sorder_move', {i: %d, d: %d}, {priority: 'event'})", prefix, i, d)
+    shiny::tagList(shiny::p(class = "small mb-1", order_label),
+      shiny::tags$ul(class = "pw-order-list", lapply(seq_along(o), function(i) shiny::tags$li(shiny::span(class = "name", o[i]),
+        shiny::tags$button(type = "button", title = "Move up", onclick = mv(i, -1), disabled = if (i == 1) NA, "\u2191"),
+        shiny::tags$button(type = "button", title = "Move down", onclick = mv(i, 1), disabled = if (i == length(o)) NA, "\u2193")))),
+      shiny::div(class = "d-flex gap-1",
+        shiny::actionButton(paste0(prefix, "order_rev"), "Reverse", class = "btn-sm btn-outline-secondary"),
+        shiny::actionButton(paste0(prefix, "order_az"), "A\u2192Z", class = "btn-sm btn-outline-secondary"),
+        shiny::actionButton(paste0(prefix, "order_reset"), "Data order", class = "btn-sm btn-outline-secondary")),
+      shiny::p(class = "small text-muted mt-1", "Colours stay with their group when you reorder."))
+  })
+  shiny::observeEvent(input[[paste0(prefix, "order_move")]], { m <- input[[paste0(prefix, "order_move")]]; o <- current(); j <- m$i + m$d
+    if (j >= 1 && j <= length(o)) { o[c(m$i, j)] <- o[c(j, m$i)]; ord(o) } })
+  shiny::observeEvent(input[[paste0(prefix, "order_rev")]], ord(rev(current())))
+  shiny::observeEvent(input[[paste0(prefix, "order_az")]], ord(sort(current())))
+  shiny::observeEvent(input[[paste0(prefix, "order_reset")]], ord(NULL))
+  output[[paste0(prefix, "colour_pickers")]] <- shiny::renderUI({
+    nm <- items(); shiny::req(length(nm))
+    pal <- input[[paste0(prefix, "palette")]] %||% palette; cols <- palette_colors(pal, length(nm)); sw <- scheme_swatches(pal)
+    shiny::div(class = "pw-colours pw-colours-sw", lapply(seq_along(nm), function(i) { id <- paste0(prefix, "col_", i)
+      shiny::div(class = "pw-colour-row", colour_input(id, nm[i], cols[i]),
+        shiny::div(class = "pw-swatches", lapply(sw, function(h) shiny::tags$button(type = "button", class = "pw-swatch", title = h, style = sprintf("background:%s", h),
+                                                                                  onclick = sprintf("pwSetColour('%s','%s')", id, h))))) }))
+  })
+  output[[paste0(prefix, "pattern_pickers")]] <- shiny::renderUI({
+    nm <- items(); shiny::req(length(nm), identical(input[[paste0(prefix, "fill_style")]], "pattern"))
+    shiny::div(class = "pw-patterns", lapply(seq_along(nm), function(i)
+      shiny::selectInput(paste0(prefix, "pat_", i), nm[i], PATTERNS, selected = shiny::isolate(input[[paste0(prefix, "pat_", i)]]) %||% rep_len(PATTERN_CYCLE, i)[i], width = "100%")))
+  })
+  function() {
+    it <- shiny::isolate(items()) %||% character(); n <- length(it)
+    s <- style_spec_from(input, prefix, n, n)
+    if (n) {                                          # colours and patterns by name, so they follow their group when reordered
+      s$color_map <- stats::setNames(palette_colors(s$palette %||% palette, n, s$colors), it)
+      if (length(s$patterns)) s$pattern_names <- stats::setNames(s$patterns, it)
+    }
+    if (!is.null(ord())) s$group_order <- current()
+    s
+  }
 }
 
 #' Preview drawn at the export size (inches, from the export controls) and scaled to fit,
@@ -83,9 +120,37 @@ mod_grid <- function(d, height = 460, ro = character()) {
 as_chr_df <- function(d) { d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   d[] <- lapply(d, function(v) { v <- as.character(v); v[is.na(v)] <- ""; v }); d }
 
+#' Excel files written by some instrument software (e.g. Bio-Rad CFX Maestro) store their parts with
+#' Windows paths ("xl\\workbook.xml") and in a different letter case from the names the workbook
+#' refers to ("sharedstrings.xml" vs "/xl/sharedStrings.xml"). Excel accepts them; readxl does
+#' not. Returns `path` if readxl can open it, otherwise a repaired copy (paths with "/", part
+#' names in the case the workbook uses).
+excel_path <- function(path) {
+  if (!grepl("\\.xlsx?$", path, ignore.case = TRUE) && !identical(tolower(tools::file_ext(path)), "")) return(path)
+  ok <- tryCatch({ readxl::read_excel(path, n_max = 1, .name_repair = "minimal"); TRUE }, error = function(e) FALSE)
+  if (ok) return(path)
+  ents <- tryCatch(zip::zip_list(path)$filename, error = function(e) NULL)
+  if (is.null(ents)) return(path)                                    # not a zip (old .xls): leave it to readxl
+  tmp <- tempfile("xlsx_in"); dir.create(tmp); zip::unzip(path, exdir = tmp)
+  fixed <- gsub("\\", "/", ents, fixed = TRUE)
+  src <- file.path(tmp, ents); miss <- !file.exists(src); src[miss] <- file.path(tmp, fixed[miss])
+  # names the workbook refers to: content-type part names and relationship targets
+  xml_txt <- unlist(lapply(src[grepl("(\\.rels|content_types\\].xml)$", fixed, ignore.case = TRUE)], function(f) paste(readLines(f, warn = FALSE), collapse = " ")))
+  refs <- unique(sub("^/", "", unlist(regmatches(xml_txt, gregexpr("(?<=(PartName|Target)=\")[^\"]+", xml_txt, perl = TRUE)))))
+  want <- fixed
+  for (i in seq_along(want)) { hit <- refs[tolower(refs) == tolower(want[i]) | tolower(paste0("xl/", refs)) == tolower(want[i])]
+    if (length(hit)) want[i] <- if (startsWith(tolower(hit[1]), "xl/") || !startsWith(tolower(want[i]), "xl/")) hit[1] else paste0("xl/", hit[1]) }
+  want[tolower(want) == "[content_types].xml"] <- "[Content_Types].xml"
+  out_dir <- tempfile("xlsx_out"); dir.create(out_dir)
+  for (i in seq_along(want)) { dst <- file.path(out_dir, want[i]); dir.create(dirname(dst), recursive = TRUE, showWarnings = FALSE); file.copy(src[i], dst) }
+  out <- tempfile(fileext = ".xlsx"); zip::zip(out, files = want, root = out_dir, mode = "mirror")
+  out
+}
+
 read_any <- function(path, name) {
   ext <- tolower(tools::file_ext(name))
   if (ext %in% c("xlsx", "xls")) {
+    path <- excel_path(path)
     # instrument exports often have a block of run information above the table: find the header row
     raw <- as.data.frame(readxl::read_excel(path, col_names = FALSE, .name_repair = "minimal"))
     hdr <- which(apply(raw, 1, function(r) { r <- tolower(trimws(as.character(r)))
@@ -122,13 +187,16 @@ ui_qpcr <- function() {
         shiny::div(class = "d-flex gap-1 mb-2",
           shiny::actionButton("qp_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
           shiny::actionButton("qp_template", "Empty template", class = "btn-sm btn-outline-secondary")),
-        shiny::fileInput("qp_import", "Import instrument export (CSV / Excel)", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::fileInput("qp_import", "Import instrument export(s): one file, or one per run/plate", accept = c(".csv", ".xlsx", ".xls", ".txt"), multiple = TRUE),
         shiny::uiOutput("qp_undo"),
         shiny::uiOutput("qp_data_note"),
         shiny::hr(class = "my-2"),
         shiny::selectizeInput("qp_refs", "Reference genes", choices = NULL, multiple = TRUE,
                               options = list(placeholder = "Pick 2–3 validated genes")),
         shiny::selectInput("qp_control", "Control group (= 1)", choices = NULL),
+        shiny::radioButtons("qp_wells", "Wells with the same sample name are",
+          c("Technical replicates of one sample (same cDNA)" = "tech", "Separate biological samples (cultures, animals...)" = "bio")),
+        shiny::uiOutput("qp_wells_note"),
         shiny::radioButtons("qp_compare", "Compare", c("Each group with the control (Dunnett)" = "control", "All pairs of groups (Tukey)" = "all")),
         bslib::accordion(open = FALSE,
           bslib::accordion_panel("PCR efficiencies", icon = shiny::icon("percent"),
@@ -217,33 +285,44 @@ ui_batch <- function() {
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "Batch correction",
         shiny::p(class = "small text-muted", "Remove differences caused by measuring samples on different days, plates, kit lots, instruments or by different people."),
-        shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
-          shiny::actionButton("bt_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
-          shiny::actionButton("bt_from_main", "Use my Multivariable table", class = "btn-sm btn-outline-secondary")),
-        shiny::fileInput("bt_import", "Import CSV / Excel (one row per sample)", accept = c(".csv", ".xlsx", ".xls", ".txt")),
-        shiny::uiOutput("bt_undo"),
-        shiny::hr(class = "my-2"),
-        shiny::selectInput("bt_batch", "Batch column", choices = NULL),
-        shiny::selectInput("bt_group", "Group column (biology to keep)", choices = NULL),
-        shiny::selectizeInput("bt_vars", "Variables to correct", choices = NULL, multiple = TRUE),
-        shiny::radioButtons("bt_transform", "Transform before correcting",
-          c("None" = "none", "log2 (concentrations, intensities, expression)" = "log2", "log10" = "log10")),
-        shiny::radioButtons("bt_method", "Method",
-          c("ComBat: adjusts batch means and variances" = "combat", "Linear model: adjusts batch means only" = "lm",
-            "Reference sample measured in every batch (bridging)" = "reference")),
-        shiny::conditionalPanel("input.bt_method == 'reference'",
-          shiny::div(class = "small text-muted mb-1", "A sample that is not part of the comparison (pooled QC, reference material, calibrator) measured in every batch. Controls are not suitable: they are needed for the comparison."),
-          shiny::selectInput("bt_ref_col", "Column that identifies the reference", choices = NULL),
-          shiny::selectizeInput("bt_ref_value", "Reference sample", choices = NULL),
-          shiny::checkboxInput("bt_keep_ref", "Keep the reference rows in the corrected data", FALSE)),
-        shiny::conditionalPanel("input.bt_method != 'reference'",
-          shiny::checkboxInput("bt_protect", "Keep group differences (recommended)", TRUE)),
-        shiny::checkboxInput("bt_back", "Return corrected values in the original units", TRUE),
+        bslib::accordion(id = "bt_side", multiple = TRUE, open = TRUE, class = "pw-side-acc",
+          bslib::accordion_panel("1. Data", value = "data", icon = shiny::icon("table"),
+            shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
+              shiny::actionButton("bt_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
+              shiny::actionButton("bt_from_main", "Use my Multivariable table", class = "btn-sm btn-outline-secondary")),
+            shiny::fileInput("bt_import", "Import CSV / Excel: one file, or one file per batch (select several)", accept = c(".csv", ".xlsx", ".xls", ".txt"), multiple = TRUE),
+            shiny::p(class = "small text-muted mt-n2", "Samples in rows, or features in rows with a 'Class' row (MetaboAnalyst layout). Several files are stacked, one batch per file."),
+            shiny::uiOutput("bt_undo"),
+            shiny::uiOutput("bt_remove_ui")),
+          bslib::accordion_panel("2. Columns", value = "cols", icon = shiny::icon("table-columns"),
+            shiny::selectInput("bt_batch", "Batch column", choices = NULL),
+            shiny::selectInput("bt_group", "Group column (biology to keep)", choices = NULL),
+            shiny::selectizeInput("bt_vars", "Variables to correct", choices = NULL, multiple = TRUE)),
+          bslib::accordion_panel("3. Before correcting", value = "prep", icon = shiny::icon("scale-balanced"),
+            shiny::selectInput("bt_normalise", "Sample normalisation",
+              c("None" = "none", "PQN: probabilistic quotient (metabolomics)" = "pqn", "Median of each sample" = "median", "Total signal of each sample" = "sum")),
+            shiny::radioButtons("bt_transform", "Transform",
+              c("None" = "none", "log2 (concentrations, intensities, expression)" = "log2", "log10" = "log10"))),
+          bslib::accordion_panel("4. Method", value = "method", icon = shiny::icon("wand-magic-sparkles"),
+            shiny::radioButtons("bt_method", NULL,
+              c("ComBat: adjusts batch means and variances" = "combat", "Linear model: adjusts batch means only" = "lm",
+                "Reference sample measured in every batch (bridging)" = "reference")),
+            shiny::conditionalPanel("input.bt_method == 'reference'",
+              shiny::div(class = "small text-muted mb-1", "A sample that is not part of the comparison (pooled QC, reference material, calibrator) measured in every batch. Controls are not suitable: they are needed for the comparison."),
+              shiny::selectInput("bt_ref_col", "Column that identifies the reference", choices = NULL),
+              shiny::selectizeInput("bt_ref_value", "Reference sample", choices = NULL)),
+            shiny::conditionalPanel("input.bt_method != 'reference'",
+              shiny::checkboxInput("bt_protect", "Keep group differences (recommended)", TRUE))),
+          bslib::accordion_panel("5. Output", value = "out", icon = shiny::icon("file-export"),
+            shiny::checkboxInput("bt_back", "Return corrected values in the original units", TRUE),
+            shiny::conditionalPanel("input.bt_method == 'reference'",
+              shiny::checkboxInput("bt_keep_ref", "Keep the reference rows in the corrected data", FALSE)))),
         shiny::actionButton("bt_run", "Correct batch effects", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
       ),
       bslib::navset_card_tab(id = "bt_tabs",
         bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
           shiny::p(class = "small text-muted", "One row per sample: a batch column (e.g. Day), an optional group column (e.g. Treatment) and one column per measured variable."),
+          shiny::uiOutput("bt_checks"),
           rhandsontable::rHandsontableOutput("bt_grid")),
         bslib::nav_panel("Design check", value = "design", icon = shiny::icon("table-cells"), shiny::uiOutput("bt_design")),
         bslib::nav_panel("Before / after", value = "compare", icon = shiny::icon("chart-simple"), shiny::uiOutput("bt_compare")),
@@ -394,7 +473,9 @@ modules_server <- function(input, output, session, ctx) {
     qp$data <- as_chr_df(d); qp$ver <- qp$ver + 1; qp$res <- NULL; qp$err <- NULL
     if (!is.null(source)) qp$source <- source
   }
-  qp_std <- shiny::reactive({ shiny::req(qp$data); tryCatch(qpcr_standardise(qp$data), error = function(e) structure(list(msg = conditionMessage(e)), class = "qp_err")) })
+  qp_std <- shiny::reactive({ shiny::req(qp$data)
+    tryCatch({ s <- qpcr_standardise(qp$data); if (identical(input$qp_wells, "bio")) qpcr_wells_as_bio(s) else s },
+             error = function(e) structure(list(msg = conditionMessage(e)), class = "qp_err")) })
   shiny::observeEvent(input$qp_example, {
     qp_set(qpcr_example(), "example", source = "example", keep_history = FALSE); qp$eff_manual <- list()
     pw_log("INFO", "qpcr_example")
@@ -407,17 +488,45 @@ modules_server <- function(input, output, session, ctx) {
            "template", source = "template", keep_history = FALSE); qp$eff_manual <- list()
   })
   shiny::observeEvent(input$qp_import, {
-    d <- tryCatch(read_any(input$qp_import$datapath, input$qp_import$name), error = function(e) {
-      pw_log_error(e, "qpcr_import_failed"); shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
-    shiny::req(d)
-    s <- tryCatch(qpcr_standardise(d), error = function(e) { shiny::showNotification(conditionMessage(e), type = "error", duration = 12); NULL })
-    shiny::req(s)
+    f <- input$qp_import
+    tabs <- lapply(seq_len(nrow(f)), function(i) {
+      d <- tryCatch(read_any(f$datapath[i], f$name[i]), error = function(e) {
+        pw_log_error(e, "qpcr_import_failed"); shiny::showNotification(sprintf("Could not read %s: %s", f$name[i], conditionMessage(e)), type = "error"); NULL })
+      if (is.null(d)) return(NULL)
+      tryCatch(qpcr_standardise(d), error = function(e) { shiny::showNotification(sprintf("%s: %s", f$name[i], conditionMessage(e)), type = "error", duration = 12); NULL }) })
+    shiny::req(all(!vapply(tabs, is.null, TRUE)))
+    if (length(tabs) == 1) return(qp_finish_import(tabs[[1]]))
+    # several run files: what does the same sample name in different files mean?
+    qp_pending(list(tabs = tabs, labels = tools::file_path_sans_ext(f$name)))
+    shared <- qpcr_shared_samples(tabs)
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("layer-group"), sprintf(" %d run files", length(tabs))), size = "m",
+      shiny::p(if (length(shared)) sprintf("%d sample name(s) appear in more than one file (%s). How are the files related?", length(shared), paste(utils::head(shared, 6), collapse = ", "))
+               else "No sample name appears in more than one file. How are the files related?"),
+      shiny::radioButtons("qp_files_rep", NULL, width = "100%", selected = if (length(shared)) character() else "different", c(
+        "Technical replicates: the same samples (same RNA / cDNA) were run again in each file. Their wells are averaged; n does not increase." = "technical",
+        "Biological replicates: each file is a separate experiment (new cultures, animals, extractions). Each file's samples count as separate biological replicates." = "biological",
+        "Different samples or genes in each file (the plate was full). Files are simply combined." = "different")),
+      shiny::p(class = "small text-muted", "Each file is treated as its own run (plate). If the same samples or genes are compared across plates, include an inter-run calibrator (Type 'IRC') on every plate so the plates can be aligned (Hellemans et al. 2007)."),
+      footer = shiny::tagList(shiny::modalButton("Cancel"), shiny::actionButton("qp_files_go", "Combine", class = "btn-primary"))))
+  })
+  qp_pending <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$qp_files_go, {
+    pend <- qp_pending(); shiny::req(pend)
+    if (is.null(input$qp_files_rep) || !nzchar(input$qp_files_rep)) { shiny::showNotification("Choose how the files are related.", type = "warning"); return() }
+    shiny::removeModal()
+    s <- combine_qpcr_runs(pend$tabs, pend$labels, input$qp_files_rep)
+    if (identical(input$qp_files_rep, "technical")) shiny::updateRadioButtons(session, "qp_wells", selected = "tech")
+    qp_pending(NULL); qp_finish_import(s, sprintf("Combined %d run files (%s).", length(pend$tabs),
+      c(technical = "same samples re-run: wells averaged per sample", biological = "separate experiments: each file's samples are separate biological replicates",
+        different = "different samples or genes per file")[[input$qp_files_rep]]))
+  })
+  qp_finish_import <- function(s, msg = NULL) {
     pw_log("INFO", "qpcr_import_ok", rows = nrow(s), genes = length(unique(s$Gene)))
     out <- s; out$Cq <- ifelse(is.na(out$Cq), "Undetermined", format(out$Cq, trim = TRUE)); out$Quantity <- ifelse(is.na(out$Quantity), "", format(out$Quantity, trim = TRUE, scientific = FALSE))
     qp_set(out, "import", source = "import"); qp$eff_manual <- list()
     bslib::nav_select("qp_tabs", "plan")
-    shiny::showNotification(sprintf("Read %d wells, %d genes. Check the Type column: Unknown, Standard, NTC, NoRT, IRC.", nrow(s), length(unique(s$Gene))), duration = 8)
-  })
+    shiny::showNotification(paste(msg, sprintf("Read %d wells, %d genes. Check the Type column: Unknown, Standard, NTC, NoRT, IRC.", nrow(s), length(unique(s$Gene)))), duration = 10)
+  }
   # undo / redo for the qPCR grid (the global shortcuts route here while this page is open)
   qp_restore <- function(from, to) {
     st <- qp[[from]]; if (!length(st)) { shiny::showNotification("Nothing to undo/redo.", duration = 2); return() }
@@ -445,6 +554,15 @@ modules_server <- function(input, output, session, ctx) {
       shiny::icon("dna", class = "fa-2x text-muted"), shiny::p(class = "mt-2", "Load the example, start from the empty template, or import your instrument's export."))))
     info <- if (identical(qp$source, "example")) shiny::div(class = "alert alert-info small py-2", shiny::strong(QPCR_EXAMPLE_INFO$label), shiny::br(), QPCR_EXAMPLE_INFO$what, shiny::br(), shiny::em(QPCR_EXAMPLE_INFO$source))
     shiny::tagList(intro, info)
+  })
+  output$qp_wells_note <- shiny::renderUI({
+    shiny::req(qp$data)
+    if (identical(input$qp_wells, "bio"))
+      return(shiny::p(class = "small text-muted", shiny::icon("circle-info"), " Replicate k = the k-th well (in well order) of that sample, for every gene. Check that the plate layout matches, so replicate 1 of every gene comes from the same culture."))
+    s <- tryCatch(qpcr_standardise(qp$data), error = function(e) NULL)
+    if (!is.null(s) && qpcr_replicates_ambiguous(s))
+      shiny::div(class = "alert alert-warning small py-2", shiny::icon("triangle-exclamation"),
+        " Each group has one sample name with several wells, so they are treated as technical replicates (n = 1 per group: no statistics). If the wells are separate cultures or animals, choose 'Separate biological samples'.")
   })
   output$qp_data_note <- shiny::renderUI({
     s <- qp_std(); if (inherits(s, "qp_err")) return(shiny::div(class = "alert alert-warning small py-2", s$msg))
@@ -635,7 +753,7 @@ modules_server <- function(input, output, session, ctx) {
         shiny::conditionalPanel("input.qp_plot_type == 'dots' || input.qp_plot_type == 'bars'", shiny::checkboxInput("qp_stars", "Show significance stars (vs control)", TRUE))),
       if (r$mode$nmin < 2) shiny::div(class = "small text-muted mb-2", "One biological replicate per group: no error bars can be shown. Technical-replicate SD or SEM must not be used instead."),
       shiny::div(class = "small text-muted mb-2", "Error bars come from the biological replicates on the log scale, so they are asymmetric. Fold change \u00B1 SEM is not offered: it hides the spread of the data and is often computed from technical replicates."),
-      style_ui("qpe"),
+      module_style_ui("qpe_", bars = TRUE, sig = TRUE, order = TRUE),
       preview_output("qp_expr_plot"),
       export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4),
       shiny::div(class = "pw-report small mb-1", id = "qp-legend-now", shiny::uiOutput("qp_legend_now", inline = TRUE)),
@@ -652,9 +770,11 @@ modules_server <- function(input, output, session, ctx) {
           shiny::p(class = "small text-muted", "Quantity per reaction in the units of your standards, with 95% prediction intervals (MIQE 2.0). Values outside the quantifiable range are marked."),
           mod_table(r$absolute, digits = list(`Mean Cq` = 2, Quantity = "g", PI_lo = "g", PI_hi = "g")))))
   })
+  # colour and pattern pickers for the qPCR graph (one per group, control first)
+  qpe_spec <- module_style_server(input, output, "qpe_", function() qp$res$groups, order_label = "Order of groups on the X axis")
   qp_main_plot <- shiny::reactive({
     r <- qp$res; shiny::req(r); g <- input$qp_plot_genes %||% r$targets; shiny::req(length(g))
-    sp <- style_spec(input, "qpe")
+    sp <- qpe_spec()
     switch(input$qp_plot_type %||% "dots",
       fc = qpcr_plot_foldchange(r, sp, genes = g), fcbars = qpcr_plot_foldchange(r, sp, genes = g, style = "bars"),
       abs = qpcr_plot_absolute(r, sp, genes = intersect(g, unique(r$absolute$Gene))),
@@ -723,7 +843,7 @@ modules_server <- function(input, output, session, ctx) {
     content = function(file) utils::write.csv(qp_std(), file, row.names = FALSE, na = "Undetermined"))
 
   # =========================== Batch correction ===============================================
-  bt <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, undo = list(), redo = list(), source = NULL)
+  bt <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, undo = list(), redo = list(), source = NULL, combine = NULL, removed = character())
   bt_set <- function(d, source, keep_history = TRUE) {
     if (keep_history && !is.null(bt$data)) { bt$undo <- utils::tail(c(bt$undo, list(bt$data)), 50); bt$redo <- list() } else { bt$undo <- list(); bt$redo <- list() }
     bt$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE); bt$ver <- bt$ver + 1; bt$res <- NULL; bt$source <- source
@@ -733,8 +853,25 @@ modules_server <- function(input, output, session, ctx) {
     bt[[to]] <- c(bt[[to]], list(bt$data)); bt$data <- st[[length(st)]]; bt[[from]] <- st[-length(st)]; bt$ver <- bt$ver + 1; bt$res <- NULL
   }
   output$bt_undo <- shiny::renderUI({ shiny::req(bt$data); hist_btns("bt", length(bt$undo), length(bt$redo)) })
+  # remove whole batches (e.g. a batch whose QC samples failed); undoable like any other edit
+  output$bt_remove_ui <- shiny::renderUI({
+    d <- bt$data; shiny::req(d, input$bt_batch %in% names(d))
+    tb <- table(trimws(as.character(d[[input$bt_batch]]))); if (length(tb) < 3) return(NULL)
+    shiny::div(class = "mt-2",
+      shiny::selectizeInput("bt_remove", "Remove batch(es)", stats::setNames(names(tb), sprintf("%s (n = %d)", names(tb), as.integer(tb))), multiple = TRUE,
+                            options = list(placeholder = "e.g. a batch whose QC samples failed")),
+      shiny::conditionalPanel("input.bt_remove && input.bt_remove.length > 0",
+        shiny::actionButton("bt_remove_go", "Remove these batches", class = "btn-sm btn-outline-danger w-100")))
+  })
+  shiny::observeEvent(input$bt_remove_go, {
+    d <- bt$data; rm_b <- input$bt_remove; shiny::req(d, length(rm_b), input$bt_batch %in% names(d))
+    b <- trimws(as.character(d[[input$bt_batch]]))
+    if (length(setdiff(unique(b), rm_b)) < 2) { shiny::showNotification("At least two batches must remain.", type = "warning"); return() }
+    n <- sum(b %in% rm_b); bt_set(d[!(b %in% rm_b), , drop = FALSE], "remove batch"); bt$removed <- unique(c(bt$removed, rm_b))
+    shiny::showNotification(sprintf("Removed %s (%d samples). Undo restores them.", paste(rm_b, collapse = ", "), n), duration = 6)
+  })
   shiny::observeEvent(input$bt_example, {
-    bt_set(batch_example(), "example", keep_history = FALSE); pw_log("INFO", "batch_example")
+    bt$combine <- NULL; bt$removed <- character(); bt_set(batch_example(), "example", keep_history = FALSE); pw_log("INFO", "batch_example")
     shiny::updateRadioButtons(session, "bt_transform", selected = "log2")
     guide("Batch example loaded", "Twelve metabolites measured on three days, with a pooled QC sample measured twice a day. Day is the batch, Group is the biology to keep, and the values are concentrations, so log2 is selected. Try ComBat first, then the 'Reference sample' method with the pooled QC.",
           list(list(id = "bt_tabs:design", label = "Check the design", why = "Is every group present in every batch?"),
@@ -743,14 +880,44 @@ modules_server <- function(input, output, session, ctx) {
   shiny::observeEvent(input$bt_from_main, {
     tb <- ctx$main_table()
     if (is.null(tb) || tb$type != "multivariable") { shiny::showNotification("Open a Multivariable table on the Data page first (one row per sample).", type = "warning"); return() }
-    bt_set(tb$data, "main"); shiny::showNotification("Copied your Multivariable table. Add a batch column if it has none (right-click a column header is not needed: edit the file and import it, or type it in the grid).", duration = 8)
+    bt$combine <- NULL; bt_set(tb$data, "main"); shiny::showNotification("Copied your Multivariable table. Add a batch column if it has none (right-click a column header is not needed: edit the file and import it, or type it in the grid).", duration = 8)
   })
   shiny::observeEvent(input$bt_import, {
-    d <- tryCatch({ ext <- tolower(tools::file_ext(input$bt_import$name))
-      if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(input$bt_import$datapath), check.names = FALSE)
-      else utils::read.csv(input$bt_import$datapath, check.names = FALSE, stringsAsFactors = FALSE, sep = if (ext == "txt") "\t" else ",") },
-      error = function(e) { shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
-    shiny::req(d); bt_set(d, "import"); pw_log("INFO", "batch_import_ok", rows = nrow(d), cols = ncol(d))
+    f <- input$bt_import
+    res <- tryCatch(if (nrow(f) > 1) read_runs(f$datapath, f$name)
+                    else { r <- read_run_table(f$datapath, f$name); list(data = r$data, files = data.frame(File = f$name, Layout = r$layout, Samples = nrow(r$data), check.names = FALSE), notes = character()) },
+      error = function(e) { shiny::showNotification(paste("Could not read the file(s):", conditionMessage(e)), type = "error"); NULL })
+    shiny::req(res); bt$combine <- res[c("files", "notes")]; bt$removed <- character(); bt_set(res$data, "import")
+    pw_log("INFO", "batch_import_ok", files = nrow(f), rows = nrow(res$data), cols = ncol(res$data))
+    if (nrow(f) > 1) shiny::showNotification(sprintf("Combined %d files: %d samples, %d variables.", nrow(f), nrow(res$data), sum(vapply(res$data, is.numeric, TRUE))), duration = 6)
+  })
+  # checks on the loaded data: how the files were combined, duplicate variables, failed injections
+  output$bt_checks <- shiny::renderUI({
+    d <- bt$data; shiny::req(d); cb <- bt$combine
+    bcol <- input$bt_batch; nums <- names(d)[vapply(d, is.numeric, TRUE)]
+    so <- if (!is.null(bcol) && bcol %in% names(d) && length(nums) >= 3) sample_signal_outliers(d[nums], d[[bcol]], as.character(d[[1]])) else NULL
+    dv <- if (length(nums) >= 2 && length(nums) <= 2000) duplicate_variables(d[nums]) else NULL
+    if (is.null(cb) && !NROW(so) && !NROW(dv)) return(NULL)
+    shiny::div(class = "mb-3",
+      if (!is.null(cb) && nrow(cb$files) > 1) shiny::div(class = "alert alert-info small py-2 mb-2",
+        shiny::strong(sprintf("Combined from %d files. ", nrow(cb$files))), shiny::HTML(knitr_table(cb$files)),
+        if (length(cb$notes)) shiny::tags$ul(class = "mb-0", lapply(cb$notes, shiny::tags$li))),
+      if (NROW(so)) shiny::div(class = "alert alert-warning small py-2 mb-2",
+        shiny::strong(sprintf("%d sample(s) with an overall signal far from the rest of their batch", nrow(so))),
+        " (median of all variables, more than 5\u00D7 lower or higher). Usually a failed, diluted or wrongly loaded injection, not a batch effect. ",
+        "Sample normalisation (PQN) corrects pure dilution; when only some variables collapse, the measurement failed and the sample is better left out.",
+        shiny::HTML(knitr_table(so)),
+        shiny::actionButton("bt_drop_outliers", "Leave these samples out (Undo is available)", class = "btn-sm btn-outline-danger")),
+      if (NROW(dv)) shiny::div(class = "alert alert-secondary small py-2 mb-2",
+        shiny::strong("Variables that look like the same measurement under two names"),
+        " (same value within 2% in at least 95% of samples, e.g. isobaric compounds): keep one of each pair to avoid counting it twice. ",
+        shiny::HTML(knitr_table(dv))))
+  })
+  shiny::observeEvent(input$bt_drop_outliers, {
+    d <- bt$data; shiny::req(d, input$bt_batch %in% names(d)); nums <- names(d)[vapply(d, is.numeric, TRUE)]
+    so <- sample_signal_outliers(d[nums], d[[input$bt_batch]], as.character(d[[1]])); shiny::req(nrow(so))
+    bt_set(d[!(as.character(d[[1]]) %in% so$Sample), , drop = FALSE], "drop outliers")
+    shiny::showNotification(sprintf("Left out %d sample(s): %s.", nrow(so), paste(utils::head(so$Sample, 10), collapse = ", ")), duration = 6)
   })
   output$bt_grid <- rhandsontable::renderRHandsontable({
     bt$ver; d <- shiny::isolate(bt$data); if (is.null(d)) return(NULL)
@@ -784,9 +951,14 @@ modules_server <- function(input, output, session, ctx) {
     shiny::req(bt$data)
     r <- tryCatch(run_batch(bt$data, list(batch = input$bt_batch, group = input$bt_group, vars = input$bt_vars, transform = input$bt_transform,
                                           method = input$bt_method, protect = isTRUE(input$bt_protect), back = isTRUE(input$bt_back),
-                                          ref_col = input$bt_ref_col, ref_value = input$bt_ref_value, keep_ref = isTRUE(input$bt_keep_ref))),
+                                          ref_col = input$bt_ref_col, ref_value = input$bt_ref_value, keep_ref = isTRUE(input$bt_keep_ref),
+                                          normalise = input$bt_normalise %||% "none")),
                   error = function(e) { pw_log_error(e, "batch_failed"); shiny::showNotification(conditionMessage(e), type = "error", duration = 10); NULL })
-    shiny::req(r); bt$res <- r
+    shiny::req(r)
+    gone <- setdiff(bt$removed, unique(trimws(as.character(bt$data[[input$bt_batch]]))))       # removed and still absent (not undone)
+    if (length(gone)) { r$removed <- gone
+      r$notes <- rbind(data.frame(level = "info", text = sprintf("Batch(es) removed before correction: %s. Report this and the reason (e.g. failed QC samples).", paste(gone, collapse = ", ")), stringsAsFactors = FALSE), r$notes) }
+    bt$res <- r
     pw_log("INFO", "batch_run", method = r$method, batches = length(r$n_batches), vars = length(r$vars), confounding = r$confounding$level)
     bslib::nav_select("bt_tabs", if (r$confounding$level == "complete" && r$method != "reference") "design" else "compare")
   }
@@ -817,10 +989,11 @@ modules_server <- function(input, output, session, ctx) {
       notes_ui(r$notes),
       shiny::h5(class = "mt-3", "PCA before and after"),
       shiny::p(class = "small text-muted", "Before correction, samples often cluster by batch. Afterwards they should mix across batches, while the groups you kept stay apart if they really differ."),
-      style_ui("btp"),
+      module_style_ui("btp_", order = TRUE),
       preview_output("bt_pca_plot"), export_ui("btp", 9, 4),
       shiny::h5(class = "mt-3", "One variable"),
       shiny::selectInput("bt_var_show", NULL, r$vars, width = "240px"),
+      module_style_ui("btv_", order = TRUE),
       preview_output("bt_var_plot"), export_ui("btv", 8, 3.5),
       if (!is.null(r$reference)) shiny::tagList(shiny::h5(class = "mt-3", sprintf("Reference sample (%s)", r$ref_label)),
         shiny::p(class = "small text-muted", "How much the reference itself differed between batches before correction (this is the batch effect being removed), and how well its replicates agreed within a batch."),
@@ -829,8 +1002,11 @@ modules_server <- function(input, output, session, ctx) {
       shiny::p(class = "small text-muted", "Partial η² of batch after group, for each variable (0 = no batch effect left)."),
       mod_table(transform(r$share, Before = 100 * Before, After = 100 * After) |> stats::setNames(c("Variable", "Before (%)", "After (%)")), digits = list(`Before (%)` = 1, `After (%)` = 1)))
   })
-  bt_pca_obj <- shiny::reactive({ shiny::req(bt$res); batch_plot_pca(bt$res, style_spec(input, "btp")) })
-  bt_var_obj <- shiny::reactive({ shiny::req(bt$res, input$bt_var_show); batch_plot_variable(bt$res, input$bt_var_show, style_spec(input, "btp")) })
+  btp_spec <- module_style_server(input, output, "btp_", function() levels(bt$res$batch), order_label = "Order of batches (legend)")
+  btv_spec <- module_style_server(input, output, "btv_", function() if (is.null(bt$res$group)) "All samples" else unique(as.character(bt$res$group)),
+                                  order_items = function() levels(bt$res$batch), order_label = "Order of batches on the X axis")
+  bt_pca_obj <- shiny::reactive({ shiny::req(bt$res); batch_plot_pca(bt$res, btp_spec()) })
+  bt_var_obj <- shiny::reactive({ shiny::req(bt$res, input$bt_var_show); batch_plot_variable(bt$res, input$bt_var_show, btv_spec()) })
   output$bt_pca_plot <- preview_image(bt_pca_obj, input, session, "btp")
   output$bt_var_plot <- preview_image(bt_var_obj, input, session, "btv")
   output$btp_dl <- export_handler(input, "btp", bt_pca_obj, "plotwise_batch_pca")
@@ -893,7 +1069,7 @@ modules_server <- function(input, output, session, ctx) {
   })
   shiny::observeEvent(input$ps_import, {
     d <- tryCatch({ ext <- tolower(tools::file_ext(input$ps_import$name))
-      if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(input$ps_import$datapath), check.names = FALSE)
+      if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(excel_path(input$ps_import$datapath)), check.names = FALSE)
       else utils::read.csv(input$ps_import$datapath, check.names = FALSE, stringsAsFactors = FALSE, sep = if (ext == "txt") "\t" else ",") },
       error = function(e) { shiny::showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); NULL })
     shiny::req(d); ps_set(d, "import"); pw_log("INFO", "psm_import_ok", rows = nrow(d), cols = ncol(d))
@@ -970,14 +1146,16 @@ modules_server <- function(input, output, session, ctx) {
     shiny::tagList(
       shiny::p(sprintf("Treated: %d (%d matched). Controls: %d (%d used).", n[["treated"]], n[["treated_matched"]], n[["control"]], n[["control_matched"]])),
       shiny::p(class = "small text-muted", "Treated subjects are above the line, controls below. Matching works where both groups have subjects with similar scores; treated subjects in regions without controls cannot be matched well."),
-      style_ui("psh"), preview_output("ps_hist_plot"), export_ui("psh", 8, 4),
+      module_style_ui("psh_", bars = TRUE), preview_output("ps_hist_plot"), export_ui("psh", 8, 4),
       bslib::accordion(open = FALSE, bslib::accordion_panel("Propensity score model (logistic regression)",
         mod_table(data.frame(Term = names(stats::coef(r$model)), `Odds ratio` = exp(stats::coef(r$model)),
                              p = summary(r$model)$coefficients[match(names(stats::coef(r$model)), rownames(summary(r$model)$coefficients)), 4], check.names = FALSE),
                   digits = list(`Odds ratio` = 3)),
         shiny::p(class = "small text-muted", "The model only needs to balance the covariates; its p values and odds ratios are not the result of interest."))))
   })
-  ps_hist_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_ps(ps$res, style_spec(input, "psh")) })
+  psh_spec <- module_style_server(input, output, "psh_", function() c(sprintf("Control (%s)", ps$res$prep$control), sprintf("Treated (%s)", ps$res$prep$treated)))
+  psl_spec <- module_style_server(input, output, "psl_", function() c("Before matching", "After matching"))
+  ps_hist_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_ps(ps$res, psh_spec()) })
   output$ps_hist_plot <- preview_image(ps_hist_obj, input, session, "psh")
   output$psh_dl <- export_handler(input, "psh", ps_hist_obj, "plotwise_propensity_scores")
 
@@ -990,11 +1168,11 @@ modules_server <- function(input, output, session, ctx) {
         switch(r$verdict, good = "All covariates are balanced (< 0.1).", moderate = "Some covariates are still imbalanced (0.1 to 0.25): adjust for them in the outcome analysis or change the settings.",
                poor = "Balance is poor (> 0.25): change the propensity model or settings before estimating the effect.")),
       notes_ui(r$notes),
-      style_ui("psl"), preview_output("ps_love_plot"), export_ui("psl", 6, max(3, 0.28 * nrow(b) + 1.2)),
+      module_style_ui("psl_"), preview_output("ps_love_plot"), export_ui("psl", 6, max(3, 0.28 * nrow(b) + 1.2)),
       shiny::p(class = "small text-muted", "SMD = difference in means divided by the pooled SD before matching (the same denominator before and after). For categories, each level is shown as a proportion."),
       mod_table(b, digits = list(`Treated mean (before)` = 2, `Control mean (before)` = 2, `SMD before` = 2, `Treated mean (after)` = 2, `Control mean (after)` = 2, `SMD after` = 2, `Variance ratio after` = 2)))
   })
-  ps_love_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_love(ps$res, style_spec(input, "psl")) })
+  ps_love_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_love(ps$res, psl_spec()) })
   output$ps_love_plot <- preview_image(ps_love_obj, input, session, "psl")
   output$psl_dl <- export_handler(input, "psl", ps_love_obj, "plotwise_balance_love_plot")
 

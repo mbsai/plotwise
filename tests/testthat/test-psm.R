@@ -107,3 +107,24 @@ test_that("optimal matching on the example ignores the caliper and says so", {
   expect_true(any(grepl("no caliper", r$notes$text)))
   expect_match(psm_methods_text(r), "optimal matching")
 })
+
+test_that("PSM graphs follow the Graph-page settings (colours, patterns, titles)", {
+  covs <- c("Age", "Weight (lb)", "Race", "Hypertension")
+  r <- run_psm(psm_example(), list(treat = "Smoker", covs = covs))
+  h <- psm_plot_ps(r, list(colors = c("#0000FF", "#FF0000"), fill_style = "pattern", patterns = c("dots", "crosshatch"), outline_mode = "black", x_title = "PS"))
+  fv <- h$scales$get_scales("fill")$palette(2); expect_true(all(vapply(fv, function(f) inherits(f, "GridPattern"), TRUE))); expect_equal(h$labels$x, "PS")
+  h2 <- psm_plot_ps(r, list(colors = c("#0000FF", "#FF0000")))
+  pal <- h2$scales$get_scales("fill")$palette(2); expect_equal(unname(pal[grepl("^Control", names(pal))]), "#0000FF")
+  l <- psm_plot_love(r, list(colors = c("#123456", "#654321"), x_title = "|SMD|"))
+  expect_equal(unname(l$scales$get_scales("colour")$palette(2)), c("#123456", "#654321")); expect_equal(l$labels$x, "|SMD|")
+  f <- tempfile(fileext = ".png"); expect_no_error(ggplot2::ggsave(f, h, width = 6, height = 3, dpi = 50))
+  expect_equal(length(style_panels("psl_", module = TRUE, bars = FALSE, sig = FALSE)), 5)
+  expect_false(grepl("psl_fill_style", as.character(htmltools::tagList(style_panels("psl_", module = TRUE, bars = FALSE)))))
+})
+
+test_that("module graph helpers exist and build their controls", {
+  expect_true(exists("module_style_ui") && exists("module_style_server"))
+  h <- as.character(module_style_ui("psh_", bars = TRUE))
+  expect_true(grepl("psh_fill_style", h)); expect_true(grepl("psh_colour_pickers", h))
+  expect_false(grepl("psh_sig_size", h))
+})

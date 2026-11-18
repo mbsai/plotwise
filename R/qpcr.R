@@ -24,7 +24,9 @@ QPCR_COLUMNS <- list(
 QPCR_TYPES <- c("Unknown", "Standard", "NTC", "NoRT", "Negative", "Positive", "IRC")
 QPCR_REF_HINTS <- c("ACTB", "GAPDH", "B2M", "HPRT1", "HPRT", "RPL13A", "RPLP0", "RPS18", "18S", "RN18S1", "TBP",
                     "YWHAZ", "UBC", "PPIA", "SDHA", "HMBS", "GUSB", "PGK1", "TUBB", "EF1A", "EEF1A1", "UBQ10",
-                    "ACT2", "PP2A", "GUS", "16S", "GYRB", "RPOB", "REF", "HKG")
+                    "ACT2", "PP2A", "GUS", "16S", "GYRB", "RPOB", "REF", "HKG",
+                    # bacteria (common housekeeping genes for RT-qPCR in E. coli, Klebsiella, Acinetobacter, Pseudomonas, ...)
+                    "GAPA", "RECA", "RPOD", "RHO", "PROC", "FTSZ", "GMK", "IDNT", "RRSA", "16SRRNA", "RPSL", "GYRA")
 
 gmean <- function(x) { x <- x[is.finite(x) & x > 0]; if (length(x)) exp(mean(log(x))) else NA_real_ }
 sd_or_na <- function(x) if (sum(is.finite(x)) >= 2) stats::sd(x, na.rm = TRUE) else NA_real_
@@ -74,6 +76,30 @@ qpcr_standardise <- function(d) {
   res <- res[res$Gene != "" & (res$Sample != "" | res$Type %in% c("NTC", "NoRT", "Negative", "Standard")), , drop = FALSE]
   rownames(res) <- NULL
   res
+}
+
+#' Wells that share a sample name, read as separate biological samples instead of technical
+#' replicates: the k-th well (in well order) of a sample becomes replicate k of that sample,
+#' for every gene, so "parent" becomes "parent #1", "parent #2", ... This assumes the same plate
+#' layout for every gene (replicate k of each gene comes from the same culture / cDNA).
+qpcr_wells_as_bio <- function(d) {
+  u <- d$Type == "Unknown" & d$Sample != ""
+  if (!any(u)) return(d)
+  wk <- function(w) { r <- toupper(sub("^([A-Za-z]+).*$", "\\1", w)); c <- suppressWarnings(as.integer(sub("^[A-Za-z]+0*", "", w)))
+    if (all(grepl("^[A-Za-z]+[0-9]+$", w))) order(r, c) else seq_along(w) }
+  idx <- integer(nrow(d))
+  for (k in split(which(u), paste(d$Run[u], d$Sample[u], d$Gene[u], sep = "\r"))) idx[k[wk(d$Well[k])]] <- seq_along(k)
+  d$Sample[u] <- sprintf("%s #%d", d$Sample[u], idx[u])
+  d
+}
+
+#' Is it unclear whether wells are technical or biological replicates? (every group has a single
+#' sample name, with several wells per sample and gene)
+qpcr_replicates_ambiguous <- function(d) {
+  u <- d[d$Type == "Unknown" & d$Group != "", ]
+  if (!nrow(u)) return(FALSE)
+  nb <- tapply(u$Sample, u$Group, function(x) length(unique(x)))
+  all(nb == 1) && stats::median(table(paste(u$Run, u$Sample, u$Gene))) >= 2
 }
 
 #' Problems that stop the analysis (errors) or deserve a look (notes), before running.
@@ -318,7 +344,7 @@ run_qpcr <- function(d, opts = list()) {
   Qs[is.nan(Qs)] <- NA
   smeta <- unique(sam[, c("Sample", "Group")])
   smeta <- smeta[match(rownames(Qs), smeta$Sample), ]
-  ref_info <- NULL; nf_test <- NULL
+  ref_info <- NULL; nf_test <- NULL; ref_shift <- NULL
   if (length(refs) == 0) {
     add("danger", "No reference gene selected, so quantities are not normalised. Differences in RNA input or RT yield will then look like expression changes. MIQE 2.0 recommends normalising to validated reference genes.")
     NF <- rep(1, nrow(Qs))
@@ -341,6 +367,20 @@ run_qpcr <- function(d, opts = list()) {
       if (worstM > 1 || worstCV > 0.5) add("warning", sprintf("Reference genes are not stable together (highest geNorm M = %.2f, CV = %.2f; acceptable: M < 1 and CV < 0.5 for heterogeneous samples, M < 0.5 and CV < 0.25 for similar samples). Consider dropping %s.", worstM, worstCV, utils::tail(gr$ranking, 1)))
       else if (worstM > 0.5 || worstCV > 0.25) add("info", sprintf("Reference gene stability is acceptable for heterogeneous samples (highest M = %.2f, CV = %.2f) but above the stricter limits for similar samples (M < 0.5, CV < 0.25).", worstM, worstCV))
     }
+    if (length(refs) >= 2 && sum(ok) >= 3 && sum(ok) < 6)
+      add("info", sprintf("Reference stability (geNorm M, CV) rests on only %d samples, so it is imprecise; see also how much the reference genes shift between groups.", sum(ok)))
+    # descriptive check, possible even with one sample per group: how far do the reference genes move?
+    refCq_grp <- sapply(refs, function(g) tapply(sam$`Mean Cq`[sam$Gene == g], factor(sam$Group[sam$Gene == g], levels = groups), mean, na.rm = TRUE))
+    refCq_grp <- matrix(refCq_grp, nrow = length(groups), dimnames = list(groups, refs))
+    shift <- apply(refCq_grp, 2, function(x) diff(range(x, na.rm = TRUE)))
+    nf_grp <- tapply(log2(NF), factor(smeta$Group, levels = groups), mean, na.rm = TRUE)
+    ref_shift <- list(cq = refCq_grp, shift = shift, nf_fold = 2^(max(nf_grp, na.rm = TRUE) - min(nf_grp, na.rm = TRUE)),
+                      nf_rel = 2^(nf_grp - nf_grp[[control]]))
+    n_per <- table(factor(smeta$Group, levels = groups))
+    if (any(n_per < 2) && any(shift > 1, na.rm = TRUE)) add("warning", sprintf("Reference gene Cq differs between groups by up to %s cycles (%s); the normalisation factor differs up to %.1f-fold (%s). If the same amount of RNA went into every RT, the reference genes respond to the treatment and the fold changes of the targets are biased by that factor; if input differed, normalisation corrects it. MIQE 2.0: validate reference genes for each experimental condition.%s",
+      formatC(max(shift, na.rm = TRUE), format = "f", digits = 1), paste(sprintf("%s %s", names(shift), formatC(shift, format = "f", digits = 1)), collapse = ", "),
+      ref_shift$nf_fold, paste(sprintf("%s %.2f\u00D7", names(ref_shift$nf_rel), ref_shift$nf_rel), collapse = ", "),
+      " With one sample per group this cannot be tested; with 2+ biological replicates per group Plotwise tests the normalisation factor instead."))
     # does the normalisation factor itself change with the treatment?
     nf_df <- data.frame(y = log2(NF), g = factor(smeta$Group, levels = groups))[is.finite(log2(NF)), ]
     nf_df$g <- droplevels(nf_df$g); tb <- table(nf_df$g)
@@ -349,7 +389,7 @@ run_qpcr <- function(d, opts = list()) {
       gm <- tapply(nf_df$y, nf_df$g, mean)
       nf_test <- list(p = a$`Pr(>F)`[1], F = a$`F value`[1], df1 = a$Df[1], df2 = a$Df[2],
                       fold = 2^(max(gm, na.rm = TRUE) - min(gm, na.rm = TRUE)))
-      if (nf_test$p < o$alpha) add("warning", sprintf("The normalisation factor differs between groups (one-way ANOVA %s; up to %.2f-fold). The reference genes may respond to the treatment, or RNA input differed between groups. Validate the reference genes for this experiment.", paste("p", p_eq(nf_test$p)), nf_test$fold))
+      if (isTRUE(nf_test$p < o$alpha)) add("warning", sprintf("The normalisation factor differs between groups (one-way ANOVA %s; up to %.2f-fold). The reference genes may respond to the treatment, or RNA input differed between groups. Validate the reference genes for this experiment.", paste("p", p_eq(nf_test$p)), nf_test$fold))
     }
   }
   NRQ <- Qs / NF
@@ -409,8 +449,9 @@ run_qpcr <- function(d, opts = list()) {
             else emmeans::contrast(em, method = "trt.vs.ctrl", ref = 1, adjust = "dunnettx")
       s <- summary(ct, infer = c(TRUE, TRUE), level = o$conf)
       lab <- if (o$compare == "all") "One-way ANOVA + Tukey" else "One-way ANOVA + Dunnett vs control"
-      cmp <- gsub(" - ", " vs ", as.character(s$contrast), fixed = TRUE)
-      parts <- strsplit(cmp, " vs ", fixed = TRUE)
+      parts <- lapply(strsplit(as.character(s$contrast), " - ", fixed = TRUE),          # emmeans writes "AB-" as "(AB-)"
+                      function(p) ifelse(!p %in% levels(x$Group) & sub("^\\((.*)\\)$", "\\1", p) %in% levels(x$Group), sub("^\\((.*)\\)$", "\\1", p), p))
+      cmp <- vapply(parts, paste, "", collapse = " vs ")
       n1 <- vapply(parts, function(p) sum(x$Group == p[1]), 0); n2 <- vapply(parts, function(p) sum(x$Group == p[2]), 0)
       stats_tab <- rbind(stats_tab, data.frame(Gene = g, Comparison = cmp, n1 = n1, n2 = n2, log2FC = s$estimate, FC = 2^s$estimate,
         FC_lo = 2^s$lower.CL, FC_hi = 2^s$upper.CL, Test = lab,
@@ -449,7 +490,7 @@ run_qpcr <- function(d, opts = list()) {
                        switch(mode$norm, multi = sprintf(", normalised to %d reference genes", length(refs)), single = ", normalised to one reference gene", none = ", not normalised"))
   res <- list(opts = o, refs = refs, targets = targets, genes = genes, groups = groups, control = control, mode = mode,
               efficiency = eff, curves = curves, controls = controls, reps = reps, irc = irc_tab, calibration = cf_tab,
-              ref_info = ref_info, nf_test = nf_test, nf = data.frame(Sample = rownames(Qs), Group = smeta$Group, NF = NF), nrq = long, stats = stats_tab, summary = summ, absolute = abs_tab,
+              ref_info = ref_info, nf_test = nf_test, ref_shift = ref_shift, nf = data.frame(Sample = rownames(Qs), Group = smeta$Group, NF = NF), nrq = long, stats = stats_tab, summary = summ, absolute = abs_tab,
               repeatability = repeat_tab, n_bio = nbio, n_wells = nrow(d), runs = unique(d$Run), notes = notes)
   res$checklist <- miqe_checklist(res)
   res
@@ -487,7 +528,13 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
   else out[[1]] <- step("PCR efficiency", "limited", sprintf("Efficiency known for %s; not for %s.", paste(genes[src != "none"], collapse = ", "), paste(genes[src == "none"], collapse = ", ")),
       "Known efficiencies are used; 100% is assumed for the others.", "Report which genes used measured and which assumed efficiencies.")
   # 2. reference genes
-  out[[2]] <- if (length(refs) >= 2) step("Reference genes", "ideal", sprintf("%d reference genes: %s.", length(refs), paste(refs, collapse = ", ")),
+  shift <- vapply(refs, function(g) { m <- tapply(u$Cq[u$Gene == g], u$Group[u$Gene == g], mean, na.rm = TRUE); diff(range(m, na.rm = TRUE)) }, 0)
+  moved <- if (min(tapply(u$Sample, u$Group, function(x) length(unique(x)))) < 2) refs[is.finite(shift) & shift > 1] else character()   # with 2+ per group the run tests the normalisation factor
+  out[[2]] <- if (length(refs) >= 2 && length(moved)) step("Reference genes", "limited",
+      sprintf("%d reference genes: %s. Their Cq differs between groups by up to %.1f cycles (%s).", length(refs), paste(refs, collapse = ", "), max(shift), paste(sprintf("%s %.1f", moved, shift[moved]), collapse = ", ")),
+      "Normalise to their geometric mean, and report how much the normalisation factor differs between groups (tested when there are 2+ samples per group).",
+      "Show the reference genes' Cq per group (supplement). If equal RNA went into each RT, a shift means the references respond to the treatment: validate other reference genes, or report the targets also per µg RNA, and interpret fold changes smaller than the shift with caution.")
+    else if (length(refs) >= 2) step("Reference genes", "ideal", sprintf("%d reference genes: %s.", length(refs), paste(refs, collapse = ", ")),
       "Normalise to their geometric mean; check stability (geNorm M, CV) and that the normalisation factor does not change with the treatment.",
       "Name the reference genes, how they were validated (geNorm M/CV in this data set or a cited validation), and the normalisation method.")
     else if (length(refs) == 1) step("Reference genes", "limited", sprintf("One reference gene: %s.", refs),
@@ -504,7 +551,8 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
     else if (min(nb) == 2) step("Biological replicates", "limited", paste(sprintf("%s: %d", names(nb), nb), collapse = ", "),
       "Tests can be run but have very little power and unreliable confidence intervals.",
       "Show both replicates as points (no SEM bars), describe the result as preliminary, and avoid strong conclusions from p values.")
-    else step("Biological replicates", "missing", paste(sprintf("%s: %d", names(nb), nb), collapse = ", "),
+    else step("Biological replicates", "missing", paste0(paste(sprintf("%s: %d", names(nb), nb), collapse = ", "),
+        if (qpcr_replicates_ambiguous(d)) ". Each group has one sample name with several wells, which Plotwise reads as technical replicates. If those wells are separate cultures or animals, choose 'Wells with the same sample name are: separate biological samples'." else ""),
       "No statistical test: fold changes are reported descriptively, without confidence intervals.",
       "Show the value of each sample (bars or dots) without error bars. Do not use technical-replicate SD or SEM as error bars: they show pipetting precision, not biological variation. Describe the experiment as preliminary / a single experiment.")
   # 4. technical replicates
@@ -569,9 +617,14 @@ qpcr_methods_text <- function(res) {
   irc <- if (!is.null(res$calibration)) " Differences between plates were removed with an inter-run calibrator measured on every plate (Hellemans et al., 2007)." else ""
   ref <- if (length(res$refs) >= 2) {
     ri <- res$ref_info
-    stab <- if (!is.null(ri)) sprintf(" Their expression stability was confirmed in this sample set (geNorm M %.2f to %.2f; CV of normalised quantities %.2f to %.2f%s).",
+    nf_diff <- !is.null(res$nf_test) && isTRUE(res$nf_test$p < res$opts$alpha)
+    moved <- is.null(res$nf_test) && !is.null(res$ref_shift) && any(res$ref_shift$shift > 1, na.rm = TRUE)
+    stab <- if (!is.null(ri)) sprintf(" Their expression stability was %s in this sample set (geNorm M %.2f to %.2f; CV of normalised quantities %.2f to %.2f%s%s).%s",
+      if (nf_diff || moved) "assessed" else "confirmed",
       min(ri$table$`geNorm M`), max(ri$table$`geNorm M`), min(ri$table$`CV of normalised quantity`), max(ri$table$`CV of normalised quantity`),
-      if (!is.null(res$nf_test)) sprintf("; the normalisation factor %s between groups, %s", if (res$nf_test$p < res$opts$alpha) "DIFFERED [explain]" else "did not differ", paste("p", p_eq(res$nf_test$p))) else "") else ""
+      if (moved) sprintf("; their Cq differed between groups by up to %.1f cycles", max(res$ref_shift$shift)) else "",
+      if (!is.null(res$nf_test)) sprintf("; the normalisation factor %s between groups, %s", if (nf_diff) sprintf("differed up to %.1f-fold", res$nf_test$fold) else "did not differ", paste("p", p_eq(res$nf_test$p))) else "",
+      if (nf_diff || moved) " [Explain: equal RNA input per RT, or not? If input was equal, the reference genes respond to the treatment and the fold changes below are biased; give them with this caveat or validate other reference genes.]" else "") else ""
     sprintf(" Target quantities were normalised to the geometric mean of %d reference genes (%s) (Vandesompele et al., 2002).%s", length(res$refs), paste(res$refs, collapse = ", "), stab)
   } else if (length(res$refs) == 1) sprintf(" Target quantities were normalised to %s [justify the use of a single reference gene].", res$refs)
   else " Target quantities were not normalised to reference genes [justify]."
@@ -583,7 +636,8 @@ qpcr_methods_text <- function(res) {
   reps <- stats::median(res$reps$Wells[res$reps$Type == "Unknown"])
   ctrl <- if (!is.null(res$controls)) sprintf(" Each plate included %s.", paste(unique(c(NTC = "no-template controls", NoRT = "no-RT controls", Negative = "negative controls")[unique(res$controls$Control)]), collapse = " and ")) else ""
   paste0("Cq values were determined with [instrument and software, version] using [baseline correction method and threshold setting]. ",
-         sprintf("Each of %s biological replicates per group was measured in %s technical replicate wells.%s ", paste(unique(res$n_bio), collapse = "/"), reps, ctrl),
+         sprintf("Each of %s biological replicate%s per group was measured in %s.%s ", paste(unique(res$n_bio), collapse = "/"), if (all(res$n_bio == 1)) "" else "s",
+                 if (reps == 1) "a single well" else sprintf("%s technical replicate wells", reps), ctrl),
          eff_txt, if (ddcq) " Technical replicates were averaged and \u0394Cq = Cq(target) \u2212 mean Cq(reference genes) was calculated per sample; per-sample \u0394Cq values are given in Supplementary Table [x]."
                   else " Cq values were converted to efficiency-corrected target quantities (Q = E^-Cq) and technical replicates were averaged as quantities.",
          irc, ref, stat,
@@ -597,8 +651,9 @@ qpcr_legend_text <- function(res, gene = NULL, style = "dots", error = "ci", axi
   test <- unique(res$stats$Test[res$stats$Gene %in% genes]); test <- test[!grepl("^Descriptive", test)]
   what <- if (identical(res$mode$eff, "assumed")) "Relative expression (2^\u2212\u0394\u0394Cq, 100% PCR efficiency assumed)" else "Relative expression"
   norm <- if (length(res$refs)) sprintf("normalised to %s", if (length(res$refs) > 1) sprintf("the geometric mean of %s", paste(res$refs, collapse = " and ")) else res$refs) else "not normalised to a reference gene"
-  err <- if (res$mode$nmin < 2 || error == "none") "No error bars are shown" else if (error == "sd") "error bars show the geometric SD (mean \u00B1 1 SD on the log scale)" else "error bars show 95% confidence intervals"
-  ctr <- if (style == "bars") "bars show geometric means" else "horizontal lines show geometric means"
+  err <- if (res$mode$nmin < 2) "no error bars are shown (one biological replicate per group)" else if (error == "none") "no error bars are shown" else if (error == "sd") "error bars show the geometric SD (mean \u00B1 1 SD on the log scale)" else "error bars show 95% confidence intervals"
+  ctr <- if (res$mode$nmin < 2) (if (style == "bars") "bars show each group's value" else "horizontal lines mark each group's value")
+         else if (style == "bars") "bars show geometric means" else "horizontal lines show geometric means"
   pts <- ""
   sprintf("%s of %s, %s and shown relative to the mean of %s (= 1) on a %s axis. Each point is one biological replicate (the mean of its technical replicates)%s; %s; %s. %s. %s",
           what, paste(genes, collapse = ", "), norm, res$control, if (axis == "linear") "linear" else "log2",
@@ -693,6 +748,21 @@ miqe_checklist <- function(res) {
 qpcr_spec <- function(spec = list()) utils::modifyList(utils::modifyList(default_spec("column"),
   list(legend_pos = "none", base_size = 12, palette = "Colour-blind safe (Okabe-Ito)")), spec)
 
+#' Bar fill opacity in qPCR graphs: patterns opaque, outline-only empty, filled a little stronger
+#' than on the Graph page (bars stand alone, without a box behind them)
+qpcr_bar_alpha <- function(spec) if (identical(spec$fill_style, "pattern")) 1 else if (identical(spec$fill_style, "outline")) 0 else min(1, (spec$bar_alpha %||% 0.35) + 0.3)
+#' Per-group patterns (Graph-style "Patterns"), in group order
+qpcr_pattern_map <- function(spec, groups) {
+  pt <- if (!is.null(spec$pattern_names)) unname(spec$pattern_names[groups]) else (spec$patterns %||% character())[seq_along(groups)]
+  stats::setNames(ifelse(!is.na(pt) & pt %in% PATTERNS, pt, rep_len(PATTERN_CYCLE, length(groups))), groups)
+}
+#' Y limits from "Y min / Y max" (NULL = automatic); on a log axis only positive values make sense
+qpcr_ylim <- function(spec, log) {
+  lo <- spec$y_min %||% NA; hi <- spec$y_max %||% NA
+  if (log) { if (is.finite(lo) && lo <= 0) lo <- NA; if (is.finite(hi) && hi <= 0) hi <- NA; if (all(is.na(c(lo, hi)))) NULL else c(lo, hi) }
+  else c(if (is.finite(lo)) lo else 0, hi)
+}
+
 log2_breaks <- function(lims) {
   lo <- floor(log2(lims[1])); hi <- ceiling(log2(lims[2]))
   step <- max(1, ceiling((hi - lo) / 7))
@@ -713,38 +783,41 @@ qpcr_plot_expression <- function(res, spec = list(), genes = NULL, show_stars = 
   genes <- genes %||% res$targets
   d <- res$nrq[res$nrq$Gene %in% genes & is.finite(res$nrq$NRQ), ]
   d$Gene <- factor(d$Gene, levels = genes)
+  d$Group <- factor(as.character(d$Group), levels = ord_levels(levels(d$Group), spec$group_order))      # "Group order"
   s <- res$summary[res$summary$Gene %in% genes, ]
   s$Group <- factor(s$Group, levels = levels(d$Group)); s$Gene <- factor(s$Gene, levels = genes)
   s$x <- as.numeric(s$Group)
   s$lo <- switch(error, ci = s$CI_lo, sd = s$SD_lo, NA_real_); s$hi <- switch(error, ci = s$CI_hi, sd = s$SD_hi, NA_real_)
   logax <- axis != "linear"
   base <- if (logax) 1 else 0
-  cols <- stats::setNames(palette_colors(spec$palette, length(levels(d$Group))), levels(d$Group))
+  cols <- group_cols(spec, levels(d$Group))            # by name: colours follow their group when reordered
+  ew <- spec$err_width %||% 0.25
   set.seed(1)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = Group, y = NRQ, colour = Group))
   if (logax) p <- p + ggplot2::geom_hline(yintercept = 1, linetype = if (style == "bars") "solid" else "dashed", colour = if (style == "bars") "black" else "grey60", linewidth = 0.4)
   if (style == "bars") {
     w <- spec$bar_width / 2
     p <- p + ggplot2::geom_rect(data = s, ggplot2::aes(xmin = x - w, xmax = x + w, ymin = base, ymax = `Relative expression`, fill = Group),
-                                inherit.aes = FALSE, colour = "black", linewidth = spec$line_width * 0.8, alpha = spec$bar_alpha + 0.3) +
-      ggplot2::scale_fill_manual(values = cols, guide = "none")
+                                inherit.aes = FALSE, colour = outline_arg(spec)$colour %||% "black", linewidth = spec$line_width * 0.8,
+                                alpha = qpcr_bar_alpha(spec)) +
+      ggplot2::scale_fill_manual(values = fill_values(utils::modifyList(spec, list(pattern_map = qpcr_pattern_map(spec, levels(d$Group)))), levels(d$Group), cols), guide = "none")
   }
   if (any(is.finite(s$lo)))
     p <- p + ggplot2::geom_errorbar(data = s[is.finite(s$lo), ], ggplot2::aes(x = Group, ymin = if (style == "bars") `Relative expression` else lo, ymax = hi),
-                                    inherit.aes = FALSE, width = if (style == "bars") 0.25 else 0.18, linewidth = spec$line_width, colour = "black")
+                                    inherit.aes = FALSE, width = if (style == "bars") ew else ew * 0.72, linewidth = spec$line_width, colour = "black")
   if (style == "bars" && any(is.finite(s$lo)) && logax)   # on a log axis show the lower arm too (asymmetric)
     p <- p + ggplot2::geom_errorbar(data = s[is.finite(s$lo), ], ggplot2::aes(x = Group, ymin = lo, ymax = `Relative expression`),
-                                    inherit.aes = FALSE, width = 0.25, linewidth = spec$line_width, colour = "black")
+                                    inherit.aes = FALSE, width = ew, linewidth = spec$line_width, colour = "black")
   if (style != "bars")
     p <- p + ggplot2::geom_errorbar(data = s, ggplot2::aes(x = Group, ymin = `Relative expression`, ymax = `Relative expression`), inherit.aes = FALSE,
-                                    width = 0.42, linewidth = spec$line_width * 1.5, colour = "black")
+                                    width = ew * 1.7, linewidth = spec$line_width * 1.5, colour = "black")
   if (style == "bars") { if (show_points) p <- p + ggplot2::geom_jitter(width = spec$jitter, height = 0, size = spec$point_size * 0.85, alpha = spec$point_alpha, shape = spec$point_shape, colour = "black") }
   else p <- p + ggplot2::geom_jitter(width = spec$jitter, height = 0, size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape) +
     ggplot2::scale_colour_manual(values = cols)
   p <- p +
-    (if (logax) ggplot2::scale_y_continuous(transform = "log2", breaks = log2_breaks, labels = log2_labels,
-                                            expand = ggplot2::expansion(mult = c(0.08, if (show_stars) 0.18 else 0.08)))
-     else ggplot2::scale_y_continuous(limits = c(0, NA), expand = ggplot2::expansion(mult = c(0, if (show_stars) 0.15 else 0.05)))) +
+    (if (logax) ggplot2::scale_y_continuous(transform = "log2", breaks = log2_breaks, labels = log2_labels, oob = scales::oob_keep,
+                                            limits = qpcr_ylim(spec, TRUE), expand = ggplot2::expansion(mult = c(0.08, if (show_stars) 0.18 else 0.08)))
+     else ggplot2::scale_y_continuous(limits = qpcr_ylim(spec, FALSE), oob = scales::oob_keep, expand = ggplot2::expansion(mult = c(0, if (show_stars) 0.15 else 0.05)))) +
     ggplot2::labs(x = spec$x_title %||% NULL, y = spec$y_title %||% qpcr_ylab(res))
   if (length(genes) > 1) p <- p + ggplot2::facet_wrap(~Gene, scales = "free_y")
   if (show_stars && !is.null(res$stats)) {
@@ -753,8 +826,9 @@ qpcr_plot_expression <- function(res, spec = list(), genes = NULL, show_stars = 
       st$Group <- factor(sub(" vs .*$", "", st$Comparison), levels = levels(d$Group)); st$Gene <- factor(st$Gene, levels = genes)
       fmax <- function(v) if (any(is.finite(v))) max(v[is.finite(v)]) else NA_real_
       top <- pmax(tapply(d$NRQ, d$Gene, fmax), tapply(s$hi, s$Gene, fmax), na.rm = TRUE)
-      st$y <- top[as.character(st$Gene)] * if (logax) 1.35 else 1.08
-      st$lab <- p_stars(st$p)
+      off <- spec$sig_offset %||% 0                                   # "Move stars down / up"
+      st$y <- if (logax) top[as.character(st$Gene)] * 1.35 * 2^(3 * off) else top[as.character(st$Gene)] * (1.08 + off)
+      st$lab <- if (identical(spec$sig_style, "p")) paste0("p ", vapply(st$p, p_eq, "")) else p_stars(st$p)
       st <- st[st$lab != "ns", ]
       if (nrow(st)) p <- p + ggplot2::geom_text(data = st, ggplot2::aes(x = Group, y = y, label = lab), inherit.aes = FALSE, size = spec$sig_size, colour = "black")
     }
@@ -773,23 +847,25 @@ qpcr_plot_foldchange <- function(res, spec = list(), genes = NULL, style = "poin
   st <- res$stats
   if (is.null(st) || !nrow(st)) stop("No comparisons to plot.", call. = FALSE)
   st <- st[grepl(sprintf(" vs %s$", res$control), st$Comparison) & st$Gene %in% (genes %||% res$targets), ]
-  st$Group <- factor(sub(" vs .*$", "", st$Comparison), levels = setdiff(res$groups, res$control))
+  st$Group <- factor(sub(" vs .*$", "", st$Comparison), levels = setdiff(ord_levels(res$groups, spec$group_order), res$control))
   gl <- intersect(res$targets, st$Gene); st$Gene <- factor(st$Gene, levels = gl)
   k <- nlevels(st$Group); wd <- 0.75 / k
   st$x <- as.numeric(st$Gene) + (as.numeric(st$Group) - (k + 1) / 2) * wd
-  cols <- palette_colors(spec$palette, length(res$groups))[-1]
+  cols <- unname(group_cols(spec, res$groups)[levels(st$Group)])
   p <- ggplot2::ggplot(st, ggplot2::aes(x = x, y = FC, colour = Group, fill = Group)) +
     ggplot2::geom_hline(yintercept = 1, linetype = if (style == "bars") "solid" else "dashed", colour = if (style == "bars") "black" else "grey50", linewidth = 0.4)
-  if (style == "bars") p <- p + ggplot2::geom_rect(ggplot2::aes(xmin = x - wd * 0.45, xmax = x + wd * 0.45, ymin = 1, ymax = FC), colour = "black",
-                                                   linewidth = spec$line_width * 0.8, alpha = spec$bar_alpha + 0.3)
+  if (style == "bars") p <- p + ggplot2::geom_rect(ggplot2::aes(xmin = x - wd * 0.45, xmax = x + wd * 0.45, ymin = 1, ymax = FC), colour = outline_arg(spec)$colour %||% "black",
+                                                   linewidth = spec$line_width * 0.8, alpha = qpcr_bar_alpha(spec))
   if (any(is.finite(st$FC_lo))) p <- p + ggplot2::geom_errorbar(data = st[is.finite(st$FC_lo), ], ggplot2::aes(ymin = FC_lo, ymax = FC_hi),
-                                                               width = wd * 0.4, linewidth = spec$line_width, colour = "black")
+                                                               width = wd * 1.6 * (spec$err_width %||% 0.25), linewidth = spec$line_width, colour = "black")
   if (style != "bars") p <- p + ggplot2::geom_point(size = spec$point_size * 1.3)
   if (style != "bars") p <- p + ggplot2::scale_colour_manual(values = stats::setNames(cols[seq_len(k)], levels(st$Group)))
   p <- p +
-    ggplot2::scale_fill_manual(values = stats::setNames(cols[seq_len(k)], levels(st$Group))) +
+    ggplot2::scale_fill_manual(values = if (style == "bars") fill_values(utils::modifyList(spec, list(pattern_map = qpcr_pattern_map(spec, res$groups)[levels(st$Group)])),
+                                                                         levels(st$Group), stats::setNames(cols[seq_len(k)], levels(st$Group)))
+                                        else stats::setNames(cols[seq_len(k)], levels(st$Group))) +
     ggplot2::scale_x_continuous(breaks = seq_along(gl), labels = gl, expand = ggplot2::expansion(add = 0.5)) +
-    ggplot2::scale_y_continuous(transform = "log2", breaks = log2_breaks, labels = log2_labels) +
+    ggplot2::scale_y_continuous(transform = "log2", breaks = log2_breaks, labels = log2_labels, limits = qpcr_ylim(spec, TRUE), oob = scales::oob_keep) +
     ggplot2::labs(x = NULL, y = spec$y_title %||% sprintf("Fold change vs %s%s%s", res$control, if (identical(res$mode$eff, "assumed")) " (2^−ΔΔCq)" else "",
                                                         if (any(is.finite(st$FC_lo))) " (95% CI)" else ""), colour = NULL, fill = NULL)
   apply_theme(p, spec) + ggplot2::theme(axis.text.x = ggplot2::element_text(face = "italic"))
@@ -802,9 +878,9 @@ qpcr_plot_absolute <- function(res, spec = list(), genes = NULL) {
   spec <- qpcr_spec(spec)
   a <- res$absolute[res$absolute$Gene %in% (genes %||% unique(res$absolute$Gene)) & is.finite(res$absolute$Quantity), ]
   a <- stats::aggregate(Quantity ~ Gene + Sample + Group, a, function(q) exp(mean(log(q))))
-  a$Group <- factor(a$Group, levels = res$groups); a$Gene <- factor(a$Gene, levels = intersect(res$genes, a$Gene))
+  a$Group <- factor(a$Group, levels = ord_levels(res$groups, spec$group_order)); a$Gene <- factor(a$Gene, levels = intersect(res$genes, a$Gene))
   gm <- stats::aggregate(Quantity ~ Gene + Group, a, function(q) exp(mean(log(q))))
-  cols <- stats::setNames(palette_colors(spec$palette, length(res$groups)), res$groups)
+  cols <- group_cols(spec, res$groups)
   set.seed(1)
   p <- ggplot2::ggplot(a, ggplot2::aes(Group, Quantity, colour = Group)) +
     ggplot2::geom_errorbar(data = gm, ggplot2::aes(ymin = Quantity, ymax = Quantity), width = 0.42, linewidth = spec$line_width * 1.5, colour = "black") +
@@ -851,9 +927,25 @@ qpcr_plot_refs <- function(res, spec = list()) {
     ggplot2::geom_col(width = 0.6, fill = "#2457C5", alpha = 0.8) +
     ggplot2::geom_hline(yintercept = c(0.5, 1), linetype = c("dashed", "dotted"), colour = "grey40") +
     ggplot2::annotate("text", x = 0.5, y = c(0.5, 1), label = c("similar samples", "heterogeneous samples"), hjust = 0, vjust = -0.4, size = 3, colour = "grey30") +
-    ggplot2::labs(x = "Least stable ← → most stable", y = "geNorm M (lower = more stable)") +
+    ggplot2::labs(x = "Least \u2190 \u2192 most stable", y = "geNorm M (lower = more stable)") +
     ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.1)), limits = c(0, max(1.1, max(t$`geNorm M`) * 1.1)))
-  apply_theme(p, spec) + ggplot2::theme(axis.text.x = ggplot2::element_text(face = "italic"))
+  p <- apply_theme(p, spec) + ggplot2::theme(axis.text.x = ggplot2::element_text(face = "italic"))
+  # Cq of each reference gene per group: shows a treatment effect even with one sample per group
+  rp <- res$reps[res$reps$Type == "Unknown" & res$reps$Gene %in% res$refs & is.finite(res$reps$`Mean Cq`), ]
+  if (!nrow(rp)) return(p)
+  rp$Group <- factor(rp$Group, levels = res$groups)
+  cols <- stats::setNames(palette_colors(spec$palette %||% "Colour-blind safe (Okabe-Ito)", length(res$groups)), res$groups)
+  q <- ggplot2::ggplot(rp, ggplot2::aes(x = Group, y = `Mean Cq`, colour = Group)) +
+    ggplot2::stat_summary(fun = mean, geom = "crossbar", width = 0.5, linewidth = 0.4, colour = "black") +
+    ggplot2::geom_point(size = 2.4, position = ggplot2::position_jitter(width = 0.08, height = 0, seed = 1)) +
+    ggplot2::facet_wrap(~Gene, nrow = 1) + ggplot2::scale_colour_manual(values = cols, guide = "none") +
+    ggplot2::scale_y_reverse() +
+    ggplot2::labs(x = NULL, y = "Cq (axis reversed)", title = "Reference gene Cq by group",
+                  caption = if (!is.null(res$ref_shift)) paste(strwrap(sprintf("Largest shift between groups: %.1f cycles (%s). Ideally reference genes do not change with the treatment.",
+                                                                  max(res$ref_shift$shift), names(which.max(res$ref_shift$shift))), 60), collapse = "\n"))
+  q <- apply_theme(q, spec) + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold.italic"),
+                                              plot.title = ggplot2::element_text(size = (spec$base_size %||% 12) * 0.9))
+  patchwork::wrap_plots(p, q, nrow = 1, widths = c(1, 1.6))
 }
 
 # Example ----------------------------------------------------------------------------------

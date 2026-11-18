@@ -501,6 +501,7 @@ run_pca <- function(tbl, opts) {
             sprintf("PC1 is driven mostly by: %s.", paste(top1, collapse = ", ")),
             if (length(top2)) sprintf("PC2 is driven mostly by: %s.", paste(top2, collapse = ", ")),
             if (!is.null(s$group)) "Look at the scores plot: if groups form separate clouds, they differ in their overall profile." else NULL)
+  if (length(s$dropped_vars)) summ <- c(summ, sprintf("%d variable%s with missing values %s left out.", length(s$dropped_vars), if (length(s$dropped_vars) == 1) "" else "s", if (length(s$dropped_vars) == 1) "was" else "were"))
   new_result("pca", main = var_tab, summary = summ,
              report = sprintf("Principal component analysis of %d standardised variables (n = %d) showed that the first two components explained %.1f%% of the variance.",
                               ncol(X), nrow(X), 100 * sum(ve[1:min(2, length(ve))])),

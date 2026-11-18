@@ -208,7 +208,7 @@ test_that("fallbacks: 100% efficiency equals 2^-ddCq, n = 1 is descriptive, sing
   r1 <- run_qpcr(d1, list(refs = "GAPDH"))
   expect_true(all(is.na(r1$stats$p))); expect_true(all(grepl("^Descriptive", r1$stats$Test)))
   expect_match(qpcr_methods_text(r1), "no statistical test")
-  expect_match(qpcr_legend_text(r1), "No error bars")
+  expect_match(qpcr_legend_text(r1), "no error bars")
   expect_equal(r1$mode$norm, "single")
   r3 <- run_qpcr(qpcr_standardise(qpcr_example())[qpcr_standardise(qpcr_example())$Sample %in% c("Ctrl-1", "H1-1", "H4-1") , ], list(refs = "GAPDH"))
   expect_true(all(grepl("^Descriptive", r3$stats$Test[r3$stats$Gene == "HSPA1A"])))
@@ -222,4 +222,97 @@ test_that("bar graphs, fold-change bars and absolute quantities build", {
   s <- r$summary[1, ]
   expect_equal(s$SD_hi, 2^(s$`Mean log2 NRQ` + s$`SD log2 NRQ`))
   expect_match(qpcr_legend_text(r, style = "bars", error = "sd"), "geometric SD")
+})
+
+test_that("CFX-style Excel files (Windows paths, lowercase part names) are repaired and read", {
+  skip_on_os("windows")                                   # needs file names containing a backslash
+  ok <- tempfile(fileext = ".xlsx"); writexl::write_xlsx(data.frame(Well = c("B01", "B02"), Target = "gapA", Sample = c("a", "b"), Cq = c(20.1, 21.3)), ok)
+  src <- tempfile(); dir.create(src); zip::unzip(ok, exdir = src)
+  files <- list.files(src, recursive = TRUE, all.files = TRUE)
+  bad_dir <- tempfile(); dir.create(bad_dir); bad_names <- character()
+  for (f in files) {
+    nm <- gsub("/", "\\", f, fixed = TRUE); nm <- sub("sharedStrings", "sharedstrings", nm); nm <- sub("[Content_Types]", "[content_types]", nm, fixed = TRUE)
+    file.copy(file.path(src, f), file.path(bad_dir, nm)); bad_names <- c(bad_names, nm)
+  }
+  skip_if(!nzchar(Sys.which("zip")), "no zip program")
+  bad <- tempfile(fileext = ".xlsx"); old <- setwd(bad_dir); utils::zip(bad, files = bad_names, flags = "-q"); setwd(old)
+  expect_error(readxl::read_excel(bad))
+  d <- read_any(bad, "export.xlsx")
+  expect_equal(d$Cq, c(20.1, 21.3)); expect_equal(d$Sample, c("a", "b"))
+  expect_identical(excel_path(ok), ok)
+})
+
+test_that("replicate wells, reference-gene shift and group names with + / - (CFX gentamicin layout)", {
+  set.seed(5)
+  cq <- function(base, sh) base + sh + stats::rnorm(3, 0, 0.1)
+  grp <- c("parent", "AB-", "AB+"); refsh <- c(parent = 0, `AB-` = 0.2, `AB+` = -3)        # reference gene drops 3 cycles in AB+
+  d <- do.call(rbind, lapply(seq_along(grp), function(i) rbind(
+    data.frame(Well = paste0("B0", (3 * i - 2):(3 * i)), Target = "tgt", Content = "Unkn", Sample = grp[i], `Biological Set Name` = grp[i], Cq = cq(24, c(0, -2, -5)[i]), check.names = FALSE),
+    data.frame(Well = paste0("C0", (3 * i - 2):(3 * i)), Target = "gapA", Content = "Unkn", Sample = grp[i], `Biological Set Name` = grp[i], Cq = cq(22, refsh[[grp[i]]]), check.names = FALSE),
+    data.frame(Well = paste0("D0", (3 * i - 2):(3 * i)), Target = "gyrB", Content = "Unkn", Sample = grp[i], `Biological Set Name` = grp[i], Cq = cq(22.5, refsh[[grp[i]]] * 0.7), check.names = FALSE))))
+  s <- qpcr_standardise(d)
+  expect_setequal(qpcr_guess_refs(unique(s$Gene)), c("gapA", "gyrB")); expect_true(qpcr_replicates_ambiguous(s))
+  r <- run_qpcr(s, list(control = "parent"))
+  expect_true(all(r$n_bio == 1)); expect_true(all(grepl("Descriptive", r$stats$Test)))
+  expect_true(any(grepl("Reference gene Cq differs between groups", r$notes$text))); expect_gt(max(r$ref_shift$shift), 2.5)
+  expect_equal(qpcr_assess(s)$steps$Status[qpcr_assess(s)$steps$Step == "Reference genes"], "limited")
+  expect_match(qpcr_legend_text(r), "no error bars are shown \\(one biological replicate")
+  b <- qpcr_wells_as_bio(s)
+  expect_equal(sort(unique(b$Sample[b$Gene == "tgt"])), sort(unique(b$Sample[b$Gene == "gapA"])))
+  expect_equal(b$Well[b$Sample == "AB+ #1"], c("B07", "C07", "D07"))
+  rb <- run_qpcr(b, list(control = "parent"))
+  expect_true(all(rb$n_bio == 3)); expect_setequal(rb$stats$Comparison, c("AB- vs parent", "AB+ vs parent")); expect_true(all(rb$stats$n1 == 3))
+  expect_lt(rb$nf_test$p, 0.05); expect_match(qpcr_methods_text(rb), "stability was assessed"); expect_match(qpcr_methods_text(rb), "measured in a single well")
+  expect_s3_class(qpcr_plot_refs(rb), "patchwork")
+})
+
+test_that("qPCR graphs follow the Graph-page settings (colours, patterns, outline, limits, stars)", {
+  r <- run_qpcr(qpcr_standardise(qpcr_example()))
+  sp <- list(colors = c("#111111", "#222222", "#333333"), fill_style = "pattern", outline_mode = "custom", outline_col = "#8B0000",
+             y_min = 0.25, y_max = 64, err_width = 0.4, sig_style = "p", sig_offset = 0.2, legend_pos = "bottom", base_size = 10)
+  p <- qpcr_plot_expression(r, sp, style = "bars")
+  rect <- Filter(function(l) inherits(l$geom, "GeomRect"), p$layers)[[1]]
+  expect_equal(rect$aes_params$colour, "#8B0000"); expect_equal(rect$aes_params$alpha, 1)
+  fills <- p$scales$get_scales("fill")$palette(3); expect_true(any(vapply(fills, function(f) inherits(f, "GridPattern"), TRUE)))
+  expect_equal(p$scales$get_scales("y")$limits, log2(c(0.25, 64)))
+  lab <- unlist(lapply(p$layers, function(l) if (inherits(l$geom, "GeomText")) l$data$lab)); expect_true(all(grepl("^p ", lab)))
+  pd <- qpcr_plot_expression(r, list(colors = c("#111111", "#222222", "#333333")))
+  expect_equal(unname(pd$scales$get_scales("colour")$palette(3)), c("#111111", "#222222", "#333333"))
+  expect_s3_class(qpcr_plot_foldchange(r, sp, style = "bars"), "ggplot")
+  f <- tempfile(fileext = ".png"); expect_no_error(ggplot2::ggsave(f, p, width = 6, height = 4, dpi = 50))
+  # module controls exist with their own prefix, and are read back like the Graph page's
+  h <- as.character(htmltools::tagList(style_panels("qpe_", module = TRUE)))
+  expect_true(grepl("qpe_fill_style", h)); expect_false(grepl("\"g_", h)); expect_false(grepl("qpe_y_break", h))
+  inp <- list(qpe_palette = "Bold", qpe_col_1 = "#000000", qpe_fill_style = "pattern", qpe_pat_2 = "dots", qpe_y_min = 1, qpe_axis_text_scale = 150, qpe_title = "")
+  s <- style_spec_from(inp, "qpe_", 3, 3)
+  expect_equal(s$palette, "Bold"); expect_equal(s$colors[1], "#000000"); expect_equal(s$patterns[2], "dots"); expect_equal(s$axis_text_scale, 1.5); expect_equal(s$y_min, 1)
+})
+
+test_that("several qPCR run files: technical replicates are averaged, biological replicates kept apart", {
+  mk <- function(cq_shift) qpcr_standardise(data.frame(
+    Well = c("A1", "A2", "B1", "B2", "C1", "C2", "D1"), Sample = c("ctrl", "trt", "ctrl", "trt", "cal", "cal", ""), Group = c("C", "T", "C", "T", "", "", ""),
+    Target = c("tgt", "tgt", "ref", "ref", "tgt", "ref", "tgt"), Content = c("Unkn", "Unkn", "Unkn", "Unkn", "IRC", "IRC", "NTC"),
+    Cq = c(25, 22, 20, 20, 23, 21, NA) + cq_shift))
+  r1 <- mk(0); r2 <- mk(0.3)
+  expect_equal(qpcr_shared_samples(list(r1, r2)), c("ctrl", "trt"))
+  tech <- combine_qpcr_runs(list(r1, r2), c("run1", "run2"), "technical")
+  expect_setequal(unique(tech$Run), c("run1", "run2")); expect_setequal(unique(tech$Sample[tech$Type == "Unknown"]), c("ctrl", "trt"))
+  bio <- combine_qpcr_runs(list(r1, r2), c("run1", "run2"), "biological")
+  expect_setequal(unique(bio$Sample[bio$Type == "Unknown"]), c("ctrl (run1)", "trt (run1)", "ctrl (run2)", "trt (run2)"))
+  expect_equal(unique(bio$Sample[bio$Type == "IRC"]), "cal")                       # calibrators keep their name
+  rb <- run_qpcr(bio, list(refs = "ref", control = "C")); expect_equal(as.integer(rb$n_bio), c(2L, 2L))
+  rt <- run_qpcr(tech, list(refs = "ref", control = "C")); expect_equal(as.integer(rt$n_bio), c(1L, 1L))
+})
+
+test_that("qPCR graphs follow the group order, and colours / patterns stay with their group", {
+  r <- run_qpcr(qpcr_standardise(qpcr_example()))
+  ord <- rev(r$groups)
+  cm <- stats::setNames(c("#111111", "#222222", "#333333"), r$groups)
+  p <- qpcr_plot_expression(r, list(group_order = ord, color_map = cm))
+  expect_equal(levels(p$data$Group), ord)
+  pal <- p$scales$get_scales("colour")$palette(3); expect_equal(unname(pal[ord]), unname(cm[ord]))
+  b <- qpcr_plot_expression(r, list(group_order = ord, fill_style = "pattern", pattern_names = stats::setNames(c("dots", "solid", "grid"), r$groups)), style = "bars")
+  expect_true(inherits(b$scales$get_scales("fill")$palette(3)[[r$groups[1]]], "GridPattern"))      # control keeps "dots" wherever it is
+  f <- qpcr_plot_foldchange(r, list(group_order = ord)); expect_equal(levels(f$data$Group), setdiff(ord, r$control))
+  h <- as.character(module_style_ui("qpe_", order = TRUE)); expect_true(grepl("qpe_order_ui", h))
 })

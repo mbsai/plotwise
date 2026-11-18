@@ -11,6 +11,6 @@ Encoding: UTF-8
 Depends: R (>= 4.5)
 Imports: shiny (>= 1.8), bslib (>= 0.8), shinyjs, rhandsontable, ggplot2 (>= 3.5),
     scales, car, rstatix, emmeans, survival, boot, patchwork (>= 1.2), pROC, readxl, writexl, svglite, htmltools,
-    nlme, MASS
+    nlme, MASS, ggrepel, janitor, tidyr, dplyr, stringr, rlang, zip
 Suggests: testthat (>= 3.0.0), MatchIt, optmatch, clue, sandwich, lme4, pbkrtest, limma, sva
 Config/testthat/edition: 3

@@ -1,5 +1,5 @@
 # Data assistant (interface) -----------------------------------------------------------------------
-# Three steps on the Data page: (1) check the columns: types, problem cells and fixes, reshaping;
+# Steps on the Data page: (0) clean the data (R/cleaning.R, janitor); (1) check the columns: types, problem cells and fixes, reshaping;
 # (2) choose roles: outcome, predictors, ID, time + event, reference levels; (3) the
 # recommendation with its reasons, and "Build this analysis", which loads the matching table
 # into the usual Analyze / Graph workflow. The engine is R/dataset.R.
@@ -8,13 +8,14 @@ GOAL_FOR_TABLE <- c(column = "compare", nested = "compare", grouped = "twoway", 
                     multivariable = "pca", dataset = "regression_multi")
 
 assistant_server <- function(input, output, session, rv, ctx) {
-  as <- shiny::reactiveValues(active = FALSE, raw = NULL, data = NULL, prof = NULL, log = NULL, name = NULL, types = list(), ver = 0)
+  as <- shiny::reactiveValues(active = FALSE, raw = NULL, data = NULL, prof = NULL, log = NULL, name = NULL, types = list(), ver = 0,
+                              code = character(), from = NULL)
   close_notif <- function() NULL
 
   start <- function(d, name, why = NULL) {
     d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
     names(d) <- make.unique(ifelse(is.na(names(d)) | names(d) == "", "Column", names(d)), sep = " ")
-    as$raw <- d; as$data <- d; as$name <- name; as$types <- list(); as$active <- TRUE
+    as$raw <- d; as$data <- d; as$name <- name; as$types <- list(); as$active <- TRUE; as$code <- character(); as$from <- why %||% "file"
     as$log <- data.frame(Column = character(), Change = character(), Cells = integer(), stringsAsFactors = FALSE)
     reprofile(); bslib::nav_select("nav", "data")
     pw_log("INFO", "assistant_open", rows = nrow(d), cols = ncol(d), from = why %||% "file")
@@ -43,6 +44,21 @@ assistant_server <- function(input, output, session, rv, ctx) {
   shiny::observeEvent(input$as_from_table, { shiny::req(rv$tbl); start(rv$tbl$data, sprintf("current %s table", TABLE_TYPES[[rv$tbl$type]]$label), "table") })
   shiny::observeEvent(input$as_from_import, { shiny::req(rv$last_import); shiny::removeNotification("as_offer"); start(rv$last_import$data, rv$last_import$name, "import") })
   shiny::observeEvent(input$as_close, { as$active <- FALSE })
+  # Data page toolbar: the current table in the assistant, optionally straight into the layout dialog
+  from_table <- function() {
+    if (is.null(rv$tbl)) { open_blank(); return(FALSE) }
+    start(rv$tbl$data, sprintf("current %s table", TABLE_TYPES[[rv$tbl$type]]$label), "table"); TRUE
+  }
+  shiny::observeEvent(input$data_assistant, from_table())
+  shiny::observeEvent(input$data_clean, { if (from_table()) shiny::updateTabsetPanel(session, "as_step", selected = "clean") else
+    shiny::showNotification("Enter or import data first, or import a file in the assistant.", type = "warning") })
+  shiny::observeEvent(input$data_reshape, {
+    if (!from_table()) { shiny::showNotification("Enter or import data first (or import a file in the assistant), then change its layout.", type = "warning"); return() }
+    nums <- names(as$prof)[vapply(as$prof, function(c) c$type %in% c("number", "count"), TRUE)]
+    if (rv$tbl$type == "column") return(reshape_modal("long", nums, "Group", "Value"))   # every column is a group
+    sg <- suggest_long(as$data, as$prof); if (!length(sg)) sg <- nums
+    reshape_modal("long", if (length(sg) >= 2) sg)
+  })
 
   # ---- the card -------------------------------------------------------------------------------
   output$assistant_ui <- shiny::renderUI({
@@ -57,10 +73,125 @@ assistant_server <- function(input, output, session, rv, ctx) {
         shiny::actionButton("as_example", "Try an example (birth weight data)", class = "btn-outline-primary mb-3"),
         if (!is.null(rv$tbl)) shiny::actionButton("as_from_table", "Use my current table", class = "btn-outline-secondary mb-3")))))
     bslib::card(class = "pw-assistant mb-3", head,
-      bslib::navset_pill(id = "as_step",
-        bslib::nav_panel("1. Columns", value = "cols", shiny::uiOutput("as_cols")),
-        bslib::nav_panel("2. Roles", value = "roles", shiny::uiOutput("as_roles")),
-        bslib::nav_panel("3. Recommendation", value = "rec", shiny::uiOutput("as_rec"))))
+      bslib::navset_pill(id = "as_step", selected = shiny::isolate(input$as_step) %||% "clean",
+        bslib::nav_panel("1. Clean", value = "clean", shiny::uiOutput("as_clean")),
+        bslib::nav_panel("2. Columns", value = "cols", shiny::uiOutput("as_cols")),
+        bslib::nav_panel("3. Roles", value = "roles", shiny::uiOutput("as_roles")),
+        bslib::nav_panel("4. Recommendation", value = "rec", shiny::uiOutput("as_rec"))))
+  })
+
+  # ---- step 0: cleaning (janitor) ------------------------------------------------------------------
+  CLEAN_ORDER <- c("empty", "names", "squish", "na_codes", "categories", "fill_down", "excel_dates", "text_dates", "dupes", "constant", "drop_na")
+  output$as_clean <- shiny::renderUI({
+    as$ver; d <- shiny::isolate(as$data); shiny::req(d)
+    sc <- tryCatch(clean_scan(d), error = function(e) NULL); shiny::req(sc)
+    nm <- names(d); tc <- text_cols(d)
+    found <- function(txt, n) shiny::span(class = if (n > 0) "pw-found" else "text-muted", txt)
+    item <- function(id, label, finding, checked, ...) shiny::div(class = "pw-clean-item",
+      shiny::checkboxInput(paste0("cl_", id), shiny::span(shiny::strong(label), " ", finding), value = checked, width = "100%"),
+      shiny::conditionalPanel(sprintf("input.cl_%s", id), shiny::div(class = "pw-clean-opts", ...)))
+    merges <- sc$categories
+    shiny::tagList(
+      shiny::p(class = "small text-muted", "Tick the steps to apply, then 'Apply cleaning'. Plotwise checked the table first: what it found is shown next to each step. Every change is logged, kept in the analysis record, and can be downloaded as an R script that repeats it on the original data."),
+      item("empty", "Remove empty rows and columns", found(sprintf("(%d empty row%s, %d empty column%s)", sc$empty_rows, if (sc$empty_rows == 1) "" else "s", length(sc$empty_cols), if (length(sc$empty_cols) == 1) "" else "s"),
+           sc$empty_rows + length(sc$empty_cols)), sc$empty_rows + length(sc$empty_cols) > 0,
+           shiny::p(class = "small text-muted mb-0", "Cells with only spaces count as empty. Uses janitor::remove_empty.")),
+      item("names", "Clean column names", found(sprintf("(%d with extra spaces or repeated)", sc$names_messy), sc$names_messy), sc$names_messy > 0,
+           shiny::selectInput("cl_names_style", NULL, CLEAN_NAME_STYLES, width = "100%"),
+           shiny::p(class = "small text-muted mb-0", "Column names become axis titles, so 'Tidy only' is usually best. The other styles use janitor::clean_names and drop symbols such as brackets and %.")),
+      item("squish", "Remove extra spaces in text cells", found(sprintf("(%d cell%s)", sc$spaces, if (sc$spaces == 1) "" else "s"), sc$spaces), sc$spaces > 0,
+           shiny::p(class = "small text-muted mb-0", "' Male' and 'Male ' become 'Male' (stringr::str_squish).",
+                    if (length(sc$free_text)) sprintf(" Free-text columns (%s) keep their line breaks; only repeated spaces are removed.", paste(sc$free_text, collapse = ", ")))),
+      item("na_codes", "Treat codes as missing values", found(if (length(sc$codes)) sprintf("(possible codes: %s)", paste(unique(unlist(sc$codes)), collapse = ", ")) else "(none spotted)", length(sc$codes)), FALSE,
+           shiny::textInput("cl_na_values", "Codes (comma-separated)", paste(unique(unlist(sc$codes)), collapse = ", "), placeholder = "e.g. -99, 999, ."),
+           shiny::selectizeInput("cl_na_cols", "Only in these columns (empty = all)", nm, selected = names(sc$codes), multiple = TRUE),
+           shiny::p(class = "small text-muted mb-0", "Check first: a value such as 999 may be a real measurement in some columns.")),
+      item("categories", "Make category spellings consistent", found(if (length(merges)) sprintf("(%s)", paste(sprintf("%s: %s", names(merges), vapply(merges, function(m) paste(sprintf("'%s'", c(m$from, unique(m$to))), collapse = " / "), "")), collapse = "; ")) else "(none found)", length(merges)),
+           length(merges) > 0,
+           shiny::selectizeInput("cl_cat_cols", "Columns", setdiff(tc, sc$free_text), selected = names(merges), multiple = TRUE),
+           shiny::radioButtons("cl_cat_target", "Merge into", c("The most common spelling" = "common", "Capitalised (Male)" = "sentence",
+                                                               "lower case (male)" = "lower", "UPPER CASE (MALE)" = "upper"), inline = TRUE),
+           shiny::p(class = "small text-muted mb-0", "Spellings that differ only in capitals or spaces are merged into the most common one. Typos with other letters ('Contrl') are not changed: see 'Count the values' below.")),
+      item("fill_down", "Fill blank cells with the value above", found(if (length(sc$blanks_below)) sprintf("(gaps in: %s)", paste(sc$blanks_below, collapse = ", ")) else "", length(sc$blanks_below)), FALSE,
+           shiny::selectizeInput("cl_fill_cols", "Columns", nm, selected = sc$blanks_below, multiple = TRUE),
+           shiny::p(class = "small text-muted mb-0", "For group labels written once per block, as in merged Excel cells (tidyr::fill). Do not use it for measurements: a missing value would be copied from the row above.")),
+      item("excel_dates", "Convert Excel date numbers to dates", found(if (length(sc$excel_dates)) sprintf("(looks like dates: %s)", paste(sc$excel_dates, collapse = ", ")) else "", length(sc$excel_dates)), FALSE,
+           shiny::selectizeInput("cl_date_cols", "Columns", nm, selected = sc$excel_dates, multiple = TRUE),
+           shiny::p(class = "small text-muted mb-0", "Excel stores 1 Jan 2023 as 44927 (janitor::excel_numeric_to_date).")),
+      item("text_dates", "Convert text to dates", found(if (length(sc$text_dates)) sprintf("(looks like dates: %s)", paste(sc$text_dates, collapse = ", ")) else "", length(sc$text_dates)), length(sc$text_dates) > 0,
+           shiny::selectizeInput("cl_tdate_cols", "Columns", tc, selected = sc$text_dates, multiple = TRUE),
+           shiny::radioButtons("cl_tdate_order", "Dates are written", c("Day, month, year (12-09-2023, 12-Sep-23)" = "dmy", "Month, day, year (09/12/2023)" = "mdy",
+                                                                     "Year, month, day (2023-09-12)" = "ymd"), inline = FALSE),
+           shiny::p(class = "small text-muted mb-0", "Cells that cannot be read as a date become missing and are counted in the log (lubridate::parse_date_time).")),
+      item("dupes", "Remove duplicate rows", found(sprintf("(%d row%s identical to an earlier one)", sc$dup_rows, if (sc$dup_rows == 1) "" else "s"), sc$dup_rows), FALSE,
+           shiny::selectizeInput("cl_dup_cols", "Rows count as duplicates when these columns match (empty = every column)", nm, multiple = TRUE),
+           shiny::actionLink("cl_show_dupes", "Show the duplicates (janitor::get_dupes)"),
+           shiny::p(class = "small text-muted mb-0", "The first copy is kept. Identical values are not always errors: two animals can weigh the same.")),
+      item("constant", "Remove columns with only one value", found(if (length(sc$constant)) sprintf("(%s)", paste(sc$constant, collapse = ", ")) else "", length(sc$constant)), FALSE,
+           shiny::p(class = "small text-muted mb-0", "A column with the same value in every row cannot explain anything (janitor::remove_constant).")),
+      item("drop_na", "Remove rows with a missing value in", found("", 0), FALSE,
+           shiny::selectizeInput("cl_dropna_cols", "Columns", nm, multiple = TRUE),
+           shiny::p(class = "small text-muted mb-0", "Analyses already leave out missing values where they occur; remove rows only if they should not be used at all (tidyr::drop_na).")),
+      shiny::div(class = "d-flex flex-wrap gap-2 mt-2",
+        shiny::actionButton("cl_apply", "Apply cleaning", class = "btn-primary", icon = shiny::icon("broom")),
+        shiny::downloadButton("cl_script", "Cleaning script (R)", class = "btn-outline-secondary"),
+        shiny::actionButton("cl_reset", "Start again from the original data", class = "btn-outline-secondary", icon = shiny::icon("rotate-left")),
+        if (identical(as$from, "table") && !is.null(rv$tbl)) shiny::actionButton("cl_back", sprintf("Use the cleaned data in my %s table", TABLE_TYPES[[rv$tbl$type]]$label), class = "btn-outline-primary"),
+        shiny::actionButton("cl_next", "Next: check columns \u2192", class = "btn-outline-primary ms-auto")),
+      shiny::p(class = "small text-muted mt-1 mb-0", shiny::icon("lock"), " The cleaning script contains your original data, so it runs on its own. Store and share it like the original file (e.g. patient records)."),
+      shiny::div(class = "mt-3", shiny::strong(class = "small", "Count the values in a column (janitor::tabyl): spot typos and rare categories"),
+        shiny::div(class = "d-flex gap-2 align-items-start mt-1", shiny::selectInput("cl_tabyl_col", NULL, nm, selected = c(tc, nm)[1], width = "260px"),
+                   shiny::uiOutput("cl_tabyl"))),
+      if (!is.null(as$log) && nrow(as$log)) shiny::div(class = "mt-3", shiny::strong(class = "small", "Changes made (kept in the analysis record):"), shiny::HTML(knitr_table(as$log))))
+  })
+  output$cl_tabyl <- shiny::renderUI({
+    d <- as$data; c <- input$cl_tabyl_col; shiny::req(d, c %in% names(d))
+    t <- as.data.frame(janitor::tabyl(d, !!rlang::sym(c)), check.names = FALSE)
+    names(t)[1] <- "Value"; t$percent <- sprintf("%.1f%%", 100 * t$percent); if ("valid_percent" %in% names(t)) t$valid_percent <- ifelse(is.na(t$valid_percent), "", sprintf("%.1f%%", 100 * t$valid_percent))
+    t <- t[order(-t$n), , drop = FALSE]; more <- nrow(t) - 15
+    shiny::div(class = "pw-tabyl", shiny::HTML(knitr_table(utils::head(t, 15))), if (more > 0) shiny::span(class = "small text-muted", sprintf("\u2026 and %d more values", more)))
+  })
+  shiny::observeEvent(input$cl_show_dupes, {
+    d <- as$data; keys <- input$cl_dup_cols %||% character()
+    dd <- tryCatch(as.data.frame(if (length(keys)) janitor::get_dupes(d, dplyr::all_of(keys)) else suppressMessages(janitor::get_dupes(d)), check.names = FALSE), error = function(e) NULL)
+    shiny::showModal(shiny::modalDialog(title = "Duplicate rows", easyClose = TRUE, size = "l",
+      if (is.null(dd) || !nrow(dd)) shiny::p("No duplicates.") else shiny::tagList(shiny::p(class = "small text-muted", sprintf("%d rows in %d groups; dupe_count = copies of that row.", nrow(dd), nrow(unique(dd[setdiff(names(dd), "dupe_count")])))),
+                                                                          shiny::div(class = "table-responsive", shiny::HTML(knitr_table(utils::head(dd, 60)))))))
+  })
+  shiny::observeEvent(input$cl_apply, {
+    d <- as$data; shiny::req(d)
+    opts <- list(empty = list(step = "empty"), names = list(step = "names", style = input$cl_names_style %||% "tidy"), squish = list(step = "squish"),
+                 na_codes = list(step = "na_codes", codes = input$cl_na_values %||% "", columns = input$cl_na_cols), categories = list(step = "categories", columns = input$cl_cat_cols, target = input$cl_cat_target %||% "common"),
+                 fill_down = list(step = "fill_down", columns = input$cl_fill_cols), excel_dates = list(step = "excel_dates", columns = input$cl_date_cols),
+                 text_dates = list(step = "text_dates", columns = input$cl_tdate_cols, order = input$cl_tdate_order %||% "dmy"),
+                 dupes = list(step = "dupes", columns = input$cl_dup_cols), constant = list(step = "constant"), drop_na = list(step = "drop_na", columns = input$cl_dropna_cols))
+    todo <- CLEAN_ORDER[vapply(CLEAN_ORDER, function(id) isTRUE(input[[paste0("cl_", id)]]), TRUE)]
+    if (!length(todo)) { shiny::showNotification("Tick at least one step.", type = "warning"); return() }
+    res <- tryCatch({ log <- NULL; code <- character()
+      for (id in todo) { r <- clean_step(d, opts[[id]]); d <- r$data; log <- rbind(log, r$log); code <- c(code, r$code) }
+      list(d = d, log = log, code = code) }, error = function(e) { pw_log_error(e, "clean_failed", steps = paste(todo, collapse = "+"))
+        shiny::showNotification(paste("Cleaning failed:", conditionMessage(e), paste(deparse(conditionCall(e)), collapse = " ")), type = "error"); NULL })
+    shiny::req(res)
+    as$data <- res$d; as$log <- rbind(as$log, res$log); as$code <- c(as$code, res$code); as$types <- as$types[intersect(names(as$types), names(res$d))]
+    reprofile(); pw_log("INFO", "clean_apply", steps = paste(todo, collapse = "+"))
+    shiny::showNotification(sprintf("Cleaning applied: %d step%s, %d row%s \u00D7 %d column%s now.", length(todo), if (length(todo) == 1) "" else "s",
+                                    nrow(res$d), if (nrow(res$d) == 1) "" else "s", ncol(res$d), if (ncol(res$d) == 1) "" else "s"), duration = 5)
+  })
+  shiny::observeEvent(input$cl_reset, {
+    shiny::req(as$raw); as$data <- as$raw; as$types <- list(); as$code <- character()
+    as$log <- data.frame(Column = character(), Change = character(), Cells = integer(), stringsAsFactors = FALSE); reprofile()
+    shiny::showNotification("Back to the original data; all changes undone.", duration = 4)
+  })
+  shiny::observeEvent(input$cl_next, bslib::nav_select("as_step", "cols"))
+  shiny::observeEvent(input$cl_back, {
+    shiny::req(as$data, rv$tbl)
+    ctx$replace_data(as$data, as$log)
+    as$active <- FALSE
+    shiny::showNotification("The cleaned data are now in your table (Undo is available).", duration = 5)
+  })
+  output$cl_script <- shiny::downloadHandler(filename = function() "plotwise_cleaning.R", content = function(file) {
+    writeLines(cleaning_script(as$raw, as$code,
+      as$name %||% "original data"), file)
   })
 
   # ---- step 1: columns ----------------------------------------------------------------------------
@@ -112,14 +243,16 @@ assistant_server <- function(input, output, session, rv, ctx) {
           as$log <- rbind(as$log, data.frame(Column = p[[i]]$name, Change = "Number codes treated as categories", Cells = 0L)) }
       }
     }
+    n0 <- nrow(as$log)
     if (length(fx)) { af <- apply_fixes(d, p, do.call(rbind, fx)); as$data <- af$data; as$log <- rbind(as$log, af$log) }
+    if (nrow(as$log) > n0) as$code <- c(as$code, paste0("# Done in Plotwise (Columns step), not scripted: ", as$log$Column[(n0 + 1):nrow(as$log)], ": ", as$log$Change[(n0 + 1):nrow(as$log)]))
     reprofile()
     shiny::showNotification(if (length(fx) || length(as$types)) "Changes applied. Check the columns again, then choose roles." else "Nothing to change.", duration = 3)
   })
   shiny::observeEvent(input$as_next1, bslib::nav_select("as_step", "roles"))
 
   # ---- reshape dialog ---------------------------------------------------------------------------
-  reshape_modal <- function(dir = "long", values = NULL) {
+  reshape_modal <- function(dir = "long", values = NULL, names_to = "Condition", values_to = "Value") {
     d <- as$data; nm <- names(d)
     shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("right-left"), " Change the data layout"), size = "l", easyClose = TRUE,
       shiny::radioButtons("rs_dir", NULL, c("Wide → long: stack several columns into one" = "long", "Long → wide: spread one column into several" = "wide"), selected = dir, inline = TRUE),
@@ -128,8 +261,8 @@ assistant_server <- function(input, output, session, rv, ctx) {
         bslib::layout_columns(col_widths = c(6, 6),
           shiny::selectizeInput("rs_value_cols", "Columns to stack", nm, selected = values %||% suggest_long(d, as$prof), multiple = TRUE),
           shiny::selectizeInput("rs_id_cols", "Columns to keep on every row (ID, group...)", nm, selected = setdiff(nm, values %||% suggest_long(d, as$prof)), multiple = TRUE)),
-        bslib::layout_columns(col_widths = c(6, 6), shiny::textInput("rs_names_to", "Name for the new label column", "Condition"),
-                              shiny::textInput("rs_values_to", "Name for the new value column", "Value"))),
+        bslib::layout_columns(col_widths = c(6, 6), shiny::textInput("rs_names_to", "Name for the new label column", names_to),
+                              shiny::textInput("rs_values_to", "Name for the new value column", values_to))),
       shiny::conditionalPanel("input.rs_dir == 'wide'",
         shiny::p(class = "small text-muted", "Example: Mouse | Day | Weight  →  Mouse | Day 0 | Day 7 | Day 14 (one row per mouse)."),
         bslib::layout_columns(col_widths = c(4, 4, 4),
@@ -157,6 +290,7 @@ assistant_server <- function(input, output, session, rv, ctx) {
     msg <- if (input$rs_dir == "long") sprintf("Reshaped wide → long: %s stacked into '%s' / '%s'", paste(input$rs_value_cols, collapse = ", "), input$rs_names_to, input$rs_values_to)
            else sprintf("Reshaped long → wide: one column per '%s'%s", input$rs_names_from, if (isTRUE(attr(r, "averaged") > 0)) sprintf(" (%d duplicate cells averaged)", attr(r, "averaged")) else "")
     as$log <- rbind(as$log, data.frame(Column = "(table)", Change = msg, Cells = nrow(r)))
+    as$code <- c(as$code, paste("# Done in Plotwise, not scripted:", msg))
     as$data <- as.data.frame(r, check.names = FALSE); as$types <- list(); reprofile(); shiny::removeModal()
     pw_log("INFO", "assistant_reshape", dir = input$rs_dir)
   })
