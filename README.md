@@ -1,8 +1,7 @@
 # Plotwise (working name)
 
 Plotwise is a free, open-source tool for guided statistics and publication-quality
-graphs, aimed at health-care, biology and other students. R does the computing. It
-works the way GraphPad Prism does: you choose the shape of your data, and the app
+graphs, aimed at health-care, biology and basic science students. R does the computing. You choose the shape of your data, and the app
 leads you through the analysis and the graphs. It uses no AI. All guidance comes from
 explicit rules you can read in `R/advisor.R` and `R/guidance.R`.
 
