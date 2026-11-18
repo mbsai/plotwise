@@ -24,6 +24,7 @@ start_card <- function(type) {
       shiny::actionButton(paste0("start_sample_", type), "Try an example", class = "btn-primary btn-sm"),
       shiny::actionButton(paste0("start_empty_", type), "Enter my own data", class = "btn-outline-primary btn-sm"),
       if (type == "xy") shiny::actionButton("start_sample_dose", "Enzyme-kinetics curve", class = "btn-outline-secondary btn-sm"),
+      if (type == "dataset") shiny::actionButton("start_assistant", "Data assistant", class = "btn-outline-secondary btn-sm", icon = shiny::icon("wand-magic-sparkles")),
       if (type == "column") shiny::actionButton("start_sample_roc", "Diagnostic test (ROC)", class = "btn-outline-secondary btn-sm")
     )
   )
@@ -97,6 +98,7 @@ ui_data <- function() {
         shiny::p(class = "small text-muted",
                  "Tip: you can also copy cells in Excel and paste them straight into the grid (Ctrl/Cmd+V).")
       ),
+      shiny::uiOutput("assistant_ui"),
       shiny::uiOutput("data_messages"),
       bslib::card(full_screen = TRUE,
         bslib::card_header("Enter or paste your values"),

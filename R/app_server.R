@@ -37,7 +37,7 @@ app_server <- function(input, output, session) {
   report_link <- function() shiny::actionLink("report_problem_notif", "Report this problem")
 
   rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL, g_order = NULL, sel = NULL, sel_point = NULL,
-                              dt_path = "start", preset_test = NULL, override_reason = NULL, run_after_reason = FALSE)
+                              dt_path = "start", preset_test = NULL, override_reason = NULL, run_after_reason = FALSE, last_import = NULL)
   grid_version <- shiny::reactiveVal(0)
   refresh_grid <- function() grid_version(grid_version() + 1)
   # The Data-page grid and the Graph-page data panel edit the same table. Each one is
@@ -322,6 +322,8 @@ app_server <- function(input, output, session) {
     if (isTRUE(attr(d, "converted"))) shiny::showNotification("Your file had one group column and one value column, so it was rearranged into one column per group.", duration = 8)
     attr(d, "converted") <- NULL
     remember("import file"); rv$tbl$data <- d; rv$result <- NULL; refresh_grid()
+    raw <- tryCatch(read_any(input$import$datapath, input$import$name), error = function(e) NULL)
+    if (!is.null(raw)) assistant$offer(raw, input$import$name)
   })
 
   valid_msgs <- shiny::reactive({ shiny::req(rv$tbl); tryCatch(validate_table(rv$tbl), error = function(e) conditionMessage(e)) })
@@ -936,7 +938,8 @@ app_server <- function(input, output, session) {
         shiny::tags$dt("References"), shiny::tags$dd(class = "small", paste(cite(TEST_REFS[[n$test]] %||% character()), collapse = " \u2022 "))),
       shiny::div(class = "d-flex gap-2 flex-wrap",
         shiny::actionButton("dt_use_sample", "Try it with sample data", class = "btn-primary"),
-        shiny::actionButton("dt_use_empty", "Enter my own data", class = "btn-outline-primary")))
+        shiny::actionButton("dt_use_empty", "Enter my own data", class = "btn-outline-primary"),
+        if (identical(n$type, "dataset")) shiny::actionButton("dt_use_assistant", "Bring a file to the data assistant", class = "btn-outline-secondary", icon = shiny::icon("wand-magic-sparkles"))))
     shiny::tagList(crumbs, body,
       shiny::div(class = "d-flex gap-2 mt-3",
         if (length(path) > 1) shiny::actionButton("dt_back", "\u2190 Back", class = "btn-sm btn-outline-secondary"),
@@ -964,6 +967,7 @@ app_server <- function(input, output, session) {
     tb <- if (!sample) empty_table(n$type) else example_table(ex)
     if (n$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc") && sample && n$type == "column" && ncol(tb$data) > 2) tb$data <- tb$data[1:2]
     if (n$test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman")) tb$paired <- TRUE
+    if (sample && n$test == "logistic") { tb$roles$outcome <- "Low birth weight"; tb$reference[["Low birth weight"]] <- "Yes" }
     pw_log("INFO", "decision_map_used", test = n$test, sample = sample)
     load_table(tb, popup = FALSE, goal = n$goal, graph = if (n$test == "roc") "roc" else if (n$test == "dose_response") "dose_curve" else NULL)
     rv$preset_test <- n$test
@@ -1131,6 +1135,9 @@ app_server <- function(input, output, session) {
 
   # ---- experimental design: declaration, analysis level, override -------------------------
   dz <- design_server(input, output, session, rv, list(load_table = load_table, remember = remember, rerun_last = rerun_last))
+
+  # ---- data assistant (mixed column types, reshaping, recommendation) -----------------------
+  assistant <- assistant_server(input, output, session, rv, list(load_table = load_table))
 
   # ---- specialised modules (qPCR, batch correction) --------------------------------------
   modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl)))

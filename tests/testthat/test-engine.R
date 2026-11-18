@@ -32,6 +32,7 @@ test_that("every test runs on suitable sample data", {
     if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc")) {
       if (ty == "nested") tb$data <- tb$data[tb$data[[1]] != "Het", ] else tb$data <- tb$data[1:2] }
     if (t == "dose_response") tb <- sample_table("dose")
+    if (t == "logistic") tb$roles$outcome <- "Low birth weight"
     expect_no_error(run_analysis(tb, t, list(mu = 100)))
   }
 })
@@ -45,6 +46,7 @@ test_that("all graph types build", {
   for (ty in names(TABLE_TYPES)) for (gt in GRAPH_TYPES[[ty]]) {
     sp <- default_spec(ty); sp$graph_type <- gt
     tb <- if (gt == "roc") sample_table("roc") else if (gt == "dose_curve") sample_table("dose") else sample_table(ty)
+    if (gt == "pred_prob") tb$roles$outcome <- "Low birth weight"     # predicted probability needs a yes/no outcome
     expect_true(inherits(build_plot(tb, sp), c("ggplot", "patchwork")))
   }
 })

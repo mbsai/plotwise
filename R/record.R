@@ -14,7 +14,7 @@ RECORD_PACKAGES <- list(
   welch_anova = "rstatix", kruskal = "rstatix", rm_anova = "rstatix", friedman = "rstatix",
   twoway_anova = c("car", "emmeans"), twoway_log = c("car", "emmeans"),
   km_logrank = "survival", km_gehan = "survival", reverse_km = "survival",
-  roc = "pROC", volcano = character(), boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
+  roc = "pROC", volcano = character(), multi_linreg = "car", logistic = c("car", "pROC"), boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
 
 #' One number that summarises the effect, for the reproduction check (NA when there is none)
 record_effect <- function(res) {
@@ -76,6 +76,12 @@ record_data <- function(tbl, test, opts = list(), res = NULL) {
                                                        note = "counts: one row per group, one column per outcome", levels = rownames(m)) },
     survival = { l <- survival_long(tbl); list(data = data.frame(time = l$time, event = l$event, group = as.character(l$group)),
                                                note = "one row per subject: time, event (1 = event, 0 = censored) and group", levels = levels(l$group)) },
+    dataset = { rf <- regression_frame(tbl, if (test == "logistic") "logistic" else "linear")
+      d <- tbl$data[c(rf$y, rf$xs)]
+      d <- d[stats::complete.cases(d) & Reduce(`&`, lapply(names(d), function(c) trimws(as.character(d[[c]])) != ""), TRUE), , drop = FALSE]
+      for (c in names(d)) if (!(c %in% rf$cats) && !(test == "logistic" && c == rf$y)) d[[c]] <- suppressWarnings(as.numeric(d[[c]])) else d[[c]] <- trimws(as.character(d[[c]]))
+      list(data = d, note = "one row per observation (complete cases): outcome and predictors", levels = lapply(stats::setNames(rf$cats, rf$cats), function(c) levels(rf$data[[c]])),
+           event = rf$event, frame = rf) },
     multivariable = { s <- multivariable_split(tbl); d <- s$numeric; if (!is.null(s$group)) d <- cbind(group = as.character(s$group), d)
       list(data = d, note = "one row per sample; numeric variables", levels = if (is.null(s$group)) NULL else levels(s$group)) })
 }
@@ -187,6 +193,19 @@ record_code <- function(tbl, test, opts, res, rd) {
     pca = c("X <- d[vapply(d, is.numeric, TRUE)]", "X <- X[vapply(X, function(v) sd(v) > 0, TRUE)]",
             sprintf("pc <- prcomp(X, center = TRUE, scale. = %s)", isTRUE(opts$scale %||% TRUE)), "print(summary(pc))", "print(pc$rotation)",
             "p <- NA; effect <- summary(pc)$importance[2, 1]   # proportion of variance, PC1"),
+    multi_linreg = , logistic = { rf <- rd$frame
+      fml <- paste(sprintf("`%s`", rf$y), "~", paste(sprintf("`%s`", rf$xs), collapse = " + "))
+      c(vapply(rf$cats, function(c) sprintf("d[[%s]] <- factor(d[[%s]], levels = %s)   # first level = reference", q(c), q(c), q(rd$levels[[c]])), ""),
+        if (t == "logistic") sprintf("d[[%s]] <- as.integer(d[[%s]] == %s)   # 1 = the outcome event", q(rf$y), q(rf$y), q(rd$event)),
+        if (t == "multi_linreg") c(sprintf("fit <- lm(%s, data = d)", fml), "print(summary(fit))", sprintf("print(confint(fit, level = %s))", q(1 - alpha)),
+                                   if (length(rf$xs) >= 2) "print(car::vif(fit))", "print(car::ncvTest(fit))",
+                                   "fs <- summary(fit)$fstatistic", "p <- unname(pf(fs[1], fs[2], fs[3], lower.tail = FALSE))   # overall F test",
+                                   "effect <- summary(fit)$r.squared   # R squared")
+        else c(sprintf("fit <- glm(%s, data = d, family = binomial())", fml), "print(summary(fit))",
+               sprintf("ci <- suppressMessages(confint(fit, level = %s))   # profile-likelihood CIs", q(1 - alpha)),
+               "print(exp(cbind(OR = coef(fit), ci)))   # odds ratios", if (length(rf$xs) >= 2) "print(car::vif(fit))",
+               "p <- pchisq(fit$null.deviance - fit$deviance, fit$df.null - fit$df.residual, lower.tail = FALSE)   # likelihood-ratio test",
+               "effect <- as.numeric(pROC::auc(pROC::roc(fit$y, fitted(fit), quiet = TRUE, direction = \"<\")))   # AUC")) },
     volcano = { e <- res$extra
       c(sprintf("groups <- %s   # reference group first", q(e$groups)),
         "num <- d[vapply(d, is.numeric, TRUE)]",
@@ -277,6 +296,10 @@ record_trail <- function(tbl, test, opts, res, advice = NULL) {
               row("Experimental design", if (!isTRUE(d$declared) && tbl$type != "nested") "Not declared"
                   else if (tbl$type == "nested" || d$value == "subsample") sprintf("Several %s per %s (nested); unit = %s", plural_word(2, d$sub_name), d$unit_name, d$unit_name)
                   else sprintf("Each value = one independent %s", d$unit_name)))
+  pl <- tbl$prep_log
+  if (is.data.frame(pl) && nrow(pl))
+    out <- c(out, lapply(seq_len(nrow(pl)), function(i) row("Data preparation", sprintf("%s: %s%s", pl$Column[i], pl$Change[i],
+                                                                                         if (isTRUE(pl$Cells[i] > 0) && pl$Column[i] != "(table)") sprintf(" (%d cells)", pl$Cells[i]) else ""))))
   if (!is.null(advice)) {
     out <- c(out, list(row("Recommended by the advisor", TESTS[[advice$test]]$label)),
              lapply(advice$reasons, function(r) row("Advisor rule", r)))

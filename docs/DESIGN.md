@@ -55,7 +55,7 @@ without changing the statistics.
 | Normality | Shapiro–Wilk, Q-Q plot | D'Agostino, KS |
 | 2 groups | Welch / Student t, paired t, Mann–Whitney, Wilcoxon, bootstrap CI + permutation test | Trimmed means |
 | 3+ groups | One-way ANOVA + Tukey, Welch ANOVA + Games–Howell, Kruskal–Wallis + Dunn, RM ANOVA, Friedman, two-way ANOVA; nested data: tests on unit means, or a linear mixed model (nlme, random intercept per unit) | Two-way repeated measures |
-| Relationships | Pearson, Spearman, simple linear regression, dose-response (4PL, EC50/IC50) | Other nonlinear models, multiple regression, logistic regression |
+| Relationships | Pearson, Spearman, simple linear regression, dose-response (4PL, EC50/IC50); multiple linear and logistic regression on Dataset tables (v0.2) | Other nonlinear models, Poisson and ordinal regression |
 | Survival | Kaplan-Meier, log-rank, Gehan-Breslow-Wilcoxon, Cox HR, reverse KM follow-up | Multivariable Cox, log-rank for trend |
 | Diagnostics | ROC, AUC (DeLong), Youden cut-off | Comparing two ROC curves |
 | Categorical | Chi-square, Fisher, OR/RR (2×2) | McNemar, trend tests |
@@ -120,7 +120,22 @@ Welch or Mann-Whitney on log2 or original values, Benjamini-Hochberg FDR by defa
 clustered heatmap (z-scores per variable, Euclidean or correlation distance, dendrograms, group bar) and a
 correlation heatmap. The volcano analysis has an analysis-record template like every other test.
 
-Planned next: documentation, CI check and release (7).
+Data assistant (v0.2, session 8): `R/dataset.R` detects column types and problem cells, takes roles
+(outcome, predictors, ID, time + event), checks the experimental unit from the ID column, recommends an
+analysis and builds the matching table; it also reshapes long <-> wide. `R/regression.R` adds the
+Dataset table type with multiple linear regression (lm) and logistic regression (glm, profile CIs, LR
+test, AUC), checks (events/observations per parameter, GVIF, Cook's distance, residuals, separation),
+forest, diagnostic and predicted-probability graphs, and analysis-record templates.
+
+The interface (`R/app_assistant.R`) is a three-step card on the Data page: (1) columns, types and
+problem fixes, plus a long <-> wide reshape dialog with a preview; (2) roles and reference levels;
+(3) the recommendation with its reasons, "Build this analysis" and alternatives. It opens from the
+Dataset start card, from a decision-map leaf, or from a notification after a multi-column import.
+Every fix, type change and reshape is logged and appears as "Data preparation" rows in the rule trail
+of the analysis record. Two factors with an ID repeated across one factor (e.g. mouse x day) are
+flagged as repeated measures (no two-way model for that yet); the offered alternative compares the
+between-unit factor on one value per unit. The decision map has a "several predictors" branch
+(multiple linear / logistic regression).
 
 Later (not yet planned in detail): link a saved study plan (planned test and sample size) to the
 analysis and flag deviations.

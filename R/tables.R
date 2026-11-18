@@ -45,6 +45,13 @@ TABLE_TYPES <- list(
     example = "Neurite length of 30 cells from each of 4 mice per genotype; 3 wells per culture",
     goals = "Compare groups with one value per unit (no pseudoreplication), or a mixed model"
   ),
+  dataset = list(
+    label = "Dataset",
+    icon = "\u25A4",
+    what = "One row per observation, one column per variable (numbers and categories mixed). You choose the outcome and the predictors.",
+    example = "Birth weight with mother's age, weight, smoking and hypertension; yield with temperature, pH and strain",
+    goals = "Multiple linear regression, logistic regression (several predictors at once)"
+  ),
   multivariable = list(
     label = "Multivariable",
     icon = "☷",
@@ -109,6 +116,7 @@ sample_table <- function(type) {
       do.call(rbind, lapply(seq_along(mice), function(i) { n <- sample(8:14, 1); m <- 50 - 6 * (geno[i] == "Knockout") - 2 * (geno[i] == "Het") + rnorm(1, 0, 4)
         stats::setNames(data.frame(geno[i], mice[i], round(rnorm(n, m, 9), 1)), c("Genotype", "Mouse", "Neurite length (\u00B5m)")) }))
     }),
+    dataset = { tb <- EXAMPLES$birthwt_reg$build(); tb },
     multivariable = list(type = "multivariable", paired = FALSE, data = {
       n <- 30
       grp <- rep(c("Healthy", "Diabetic", "Obese"), each = 10)
@@ -139,10 +147,13 @@ empty_table <- function(type) {
                          check.names = FALSE),
     survival = data.frame(Time = rep(NA_real_, 12), Event = rep(NA_real_, 12), Group = rep("", 12)),
     nested = data.frame(Group = rep("", 12), Unit = rep("", 12), Value = rep(NA_real_, 12)),
+    dataset = data.frame(Outcome = rep(NA_real_, 12), `Predictor 1` = rep(NA_real_, 12), `Predictor 2` = rep("", 12), check.names = FALSE),
     multivariable = data.frame(Group = rep("", 10), Var1 = rep(NA_real_, 10),
                                Var2 = rep(NA_real_, 10), Var3 = rep(NA_real_, 10))
   )
-  list(type = type, paired = FALSE, data = d)
+  out <- list(type = type, paired = FALSE, data = d)
+  if (type == "dataset") { out$roles <- list(outcome = "Outcome", predictors = c("Predictor 1", "Predictor 2")); out$types <- list(Outcome = "number", `Predictor 1` = "number", `Predictor 2` = "category") }
+  out
 }
 
 # Conversions -------------------------------------------------------------------
@@ -296,6 +307,15 @@ validate_table <- function(tbl) {
       if (nlevels(l$group) < 1) msgs <- c(msgs, "Enter the group of each value.")
       miss_u <- sum(vals & no_unit)
       if (miss_u) msgs <- c(msgs, sprintf("%d value(s) have no Unit and are left out. Fill in which unit each value came from.", miss_u))
+    },
+    dataset = {
+      r <- tbl$roles
+      if (is.null(r$outcome) || !length(r$predictors)) return("Choose the outcome and at least one predictor.")
+      miss <- setdiff(c(r$outcome, r$predictors), names(tbl$data))
+      if (length(miss)) return(sprintf("Column(s) not found: %s.", paste(miss, collapse = ", ")))
+      ok <- stats::complete.cases(tbl$data[c(r$outcome, r$predictors)]) &
+        Reduce(`&`, lapply(c(r$outcome, r$predictors), function(c) trimws(as.character(tbl$data[[c]])) != ""), TRUE)
+      if (sum(ok) < length(r$predictors) + 3) msgs <- c(msgs, sprintf("Need at least %d complete rows for %d predictor(s).", length(r$predictors) + 3, length(r$predictors)))
     },
     multivariable = {
       s <- multivariable_split(tbl)

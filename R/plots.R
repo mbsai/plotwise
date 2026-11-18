@@ -41,6 +41,8 @@ GRAPH_TYPES <- list(
                "Follow-up curve (reverse Kaplan-Meier)" = "reverse_km"),
   contingency = c("Grouped bars (counts)" = "grouped_bar", "Stacked bars (counts)" = "stacked_bar",
                   "Stacked bars (percent)" = "percent_bar"),
+  dataset = c("Forest plot of coefficients / odds ratios" = "forest", "Residual diagnostics (linear regression)" = "reg_diag",
+              "Predicted probability (logistic regression)" = "pred_prob"),
   nested = c("SuperPlot (every sub-sample + unit means)" = "superplot", "Scatter dot plot of unit means" = "dot",
              "Bar graph of unit means with points" = "bar", "Box & whiskers of unit means" = "box"),
   multivariable = c("PCA scores plot" = "pca_scores", "PCA biplot (scores + loadings)" = "pca_biplot",
@@ -95,6 +97,7 @@ colour_groups <- function(tbl) {
     grouped = levels(grouped_long(tbl)$B),
     survival = levels(survival_long(tbl)$group),
     nested = levels(nested_long(tbl)$group),
+    dataset = character(),
     multivariable = { g <- multivariable_split(tbl)$group; if (is.null(g)) "Points" else levels(g) })
 }
 
@@ -108,6 +111,7 @@ order_groups <- function(tbl) {
     xy = list(items = levels(xy_long(tbl)$series), label = "Order of data sets (legend)"),
     survival = list(items = levels(survival_long(tbl)$group), label = "Order of groups (legend)"),
     nested = list(items = levels(nested_long(tbl)$group), label = "Order of groups on the X axis"),
+    dataset = list(items = character(), label = ""),
     multivariable = { g <- multivariable_split(tbl)$group; list(items = if (is.null(g)) character() else levels(g), label = "Order of groups (legend)") })
 }
 
@@ -137,6 +141,15 @@ build_plot <- function(tbl, spec, result = NULL) {
   tbl <- apply_order(tbl, spec$group_order)
   if (identical(spec$graph_type, "estimation")) return(plot_estimation(tbl, spec, result))   # themes its own panels
   if (identical(spec$graph_type, "heatmap")) return(plot_heatmap(tbl, spec))                  # themes its own panels
+  if (tbl$type == "dataset") {
+    if (is.null(result) || !result$test %in% c("multi_linreg", "logistic")) result <- run_analysis(tbl, advise(tbl, "regression_multi")$test)
+    if (identical(spec$graph_type, "reg_diag")) {
+      if (!identical(result$test, "multi_linreg")) stop("Residual diagnostics are for linear regression; for logistic regression use the forest plot or predicted probability.", call. = FALSE)
+      return(plot_reg_diagnostics(result, spec))
+    }
+    if (identical(spec$graph_type, "pred_prob") && !identical(result$test, "logistic")) stop("Predicted probability is for logistic regression.", call. = FALSE)
+    return(apply_theme(if (identical(spec$graph_type, "pred_prob")) plot_predicted_prob(result, spec) else plot_forest(result, spec), utils::modifyList(spec, list(legend_pos = "bottom"))))
+  }
   if (identical(spec$graph_type, "corr_heatmap")) return(plot_corr_heatmap(tbl, spec))
   p <- if (identical(spec$graph_type, "boot_dist")) plot_boot_dist(spec, result) else switch(tbl$type,
     column = plot_column(tbl, spec, result),

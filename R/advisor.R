@@ -31,7 +31,9 @@ TESTS <- list(
   reverse_km      = list(label = "Median follow-up (reverse Kaplan-Meier)", family = "survival", kind = "survival"),
   pca             = list(label = "Principal component analysis (PCA)", family = "multivariable", kind = "multivariate"),
   mixed_model     = list(label = "Linear mixed model (random intercept per unit)", family = "nested", kind = "parametric"),
-  volcano         = list(label = "Volcano analysis: every variable compared between two groups, with false discovery rate", family = "multivariable", kind = "multiple")
+  volcano         = list(label = "Volcano analysis: every variable compared between two groups, with false discovery rate", family = "multivariable", kind = "multiple"),
+  multi_linreg    = list(label = "Multiple linear regression", family = "dataset", kind = "parametric"),
+  logistic        = list(label = "Logistic regression (odds ratios)", family = "dataset", kind = "parametric")
 )
 
 #' Goals offered for each table type, in plain words.
@@ -48,6 +50,7 @@ GOALS <- list(
   survival = c("Compare survival between groups (Kaplan-Meier)" = "km",
                "How long were subjects or samples followed? (reverse Kaplan-Meier)" = "followup"),
   contingency = c("Is the outcome associated with the group?" = "association"),
+  dataset = c("How do several predictors relate to the outcome? (regression)" = "regression_multi"),
   nested = c("Compare groups (one value per experimental unit)" = "compare",
              "Just describe my data" = "describe"),
   multivariable = c("Find patterns / reduce many variables (PCA)" = "pca",
@@ -145,7 +148,7 @@ advise <- function(tbl, goal) {
   a
 }
 
-INDEPENDENCE_TYPES <- c("column", "grouped", "xy", "multivariable")
+INDEPENDENCE_TYPES <- c("column", "grouped", "xy", "multivariable", "dataset")
 INDEPENDENCE_LARGE_N <- 20L   # Plotwise convention: many values per group hint at sub-samples
 
 #' Traffic light: are the values independent experimental units? (Lazic et al. 2018)
@@ -161,6 +164,12 @@ independence_check <- function(tbl) {
                      if (ok) sprintf("Tests use one value per %s, so n is the number of %s, not of %s.", d$unit_name, plural_word(2, d$unit_name), plural_word(2, d$sub_name))
                      else sprintf("Fewer than %d %s in a group: results are descriptive only.", NESTED_MIN_UNITS, plural_word(NESTED_MIN_UNITS, d$unit_name))))
   }
+  if (tbl$type == "dataset" && !is.null(tbl$roles$id) && nzchar(tbl$roles$id) && tbl$roles$id %in% names(tbl$data)) {
+    idv <- trimws(as.character(tbl$data[[tbl$roles$id]]))
+    if (any(duplicated(idv[idv != ""]))) return(check_row(lab, sprintf("'%s' repeats", tbl$roles$id), "bad",
+      sprintf("Several rows share the same '%s'. Regression assumes each row is independent; average the rows of each %s first, or analyse them as nested data.", tbl$roles$id, tbl$roles$id)))
+    return(check_row(lab, sprintf("one row per '%s'", tbl$roles$id), "ok", sprintf("Each row is a different '%s'.", tbl$roles$id)))
+  }
   if (isTRUE(d$from_nested))
     return(check_row(lab, sprintf("one value per %s", d$unit_name), "ok",
                      sprintf("Each value is the mean of one %s's %s.", d$unit_name, plural_word(2, d$sub_name))))
@@ -171,7 +180,7 @@ independence_check <- function(tbl) {
     return(check_row(lab, "sub-samples declared", "bad",
                      "Several values come from the same unit. Use a Nested table (Group, Unit, Value) so Plotwise can analyse one value per unit."))
   n <- tryCatch(switch(tbl$type, column = max(table(column_long(tbl)$group)), grouped = max(table(interaction(grouped_long(tbl)$A, grouped_long(tbl)$B))),
-                       xy = nrow(xy_long(tbl)), multivariable = { s <- multivariable_split(tbl); if (is.null(s$group)) nrow(s$numeric) else max(table(s$group)) }),
+                       xy = nrow(xy_long(tbl)), dataset = nrow(tbl$data), multivariable = { s <- multivariable_split(tbl); if (is.null(s$group)) nrow(s$numeric) else max(table(s$group)) }),
                 error = function(e) NA)
   big <- is.finite(n) && n >= INDEPENDENCE_LARGE_N && tbl$type %in% c("column", "grouped")
   check_row(lab, "not stated", "warn",
@@ -372,6 +381,27 @@ advise_core <- function(tbl, goal) {
     return(list(test = t, reasons = reasons, checks = checks, alternatives = setdiff(c("chisq", "fisher"), t)))
   }
 
+  if (tbl$type == "dataset") {
+    ty <- tbl$types[[tbl$roles$outcome]] %||% (if (is.numeric(tbl$data[[tbl$roles$outcome]])) "number" else "category")
+    yv <- trimws(as.character(tbl$data[[tbl$roles$outcome]])); nlev <- length(unique(yv[!is.na(yv) & yv != ""]))
+    logit <- ty == "binary" || (ty != "number" && ty != "count" && nlev == 2)
+    t <- if (logit) "logistic" else "multi_linreg"
+    rf <- tryCatch(regression_frame(tbl, if (logit) "logistic" else "linear"), error = function(e) NULL)
+    k <- if (is.null(rf)) NA else ncol(stats::model.matrix(rf$formula, rf$data)) - 1
+    per <- if (is.null(rf)) NA else if (logit) min(sum(rf$data[[rf$y]] == 1), sum(rf$data[[rf$y]] == 0)) / k else rf$n_used / k
+    checks <- if (!is.null(rf)) rbind(
+      check_row("Rows used", sprintf("%d of %d (complete cases)", rf$n_used, rf$n_total), if (rf$n_dropped / rf$n_total > 0.2) "warn" else "ok",
+                if (rf$n_dropped) "Rows with a missing value in the outcome or a predictor are left out." else "No missing values in the columns used."),
+      check_row(if (logit) "Events per parameter" else "Observations per parameter", sprintf("%.1f", per), if (per >= REG_MIN_PER_PARAM) "ok" else if (per >= 5) "warn" else "bad",
+                if (per >= REG_MIN_PER_PARAM) "Enough data for the number of predictors." else "Few observations per coefficient: use fewer predictors or more data."))
+    return(list(test = t, checks = checks, alternatives = character(),
+                reasons = c(sprintf("The outcome '%s' is %s and there are %d predictors (%s).", tbl$roles$outcome, if (logit) "a yes/no variable" else "a number",
+                                    length(tbl$roles$predictors), paste(tbl$roles$predictors, collapse = ", ")),
+                            if (logit) "Logistic regression gives an odds ratio for each predictor, adjusted for the others."
+                            else "Multiple linear regression gives the change in the outcome for each predictor, adjusted for the others.",
+                            if (!is.null(rf) && length(rf$cats)) sprintf("Categories are compared with a reference level: %s.", paste(sprintf("%s = %s", rf$cats, vapply(rf$cats, function(c) levels(rf$data[[c]])[1], "")), collapse = "; ")) else NULL,
+                            "Each row must be an independent observation (one animal, patient, sample).")))
+  }
   if (tbl$type == "multivariable" && goal == "volcano") {
     s <- multivariable_split(tbl)
     if (is.null(s$group)) stop("A volcano plot compares two groups: add a text column with the group of each sample (e.g. Control / Treated).")

@@ -137,6 +137,19 @@ EXAMPLES <- list(
     source = "Simulated by Plotwise with log-normal noise. Not real measurements: use it to learn the workflow.",
     build = function() ex_tbl("multivariable", omics_example()),
     goal = "volcano", graph = "volcano", for_tests = c("volcano")),
+  birthwt_reg = list(type = "dataset", label = "Birth weight: mother's age, weight, race, smoking and hypertension", field = "Health",
+    what = "189 births. Outcome: birth weight in grams (linear regression) or low birth weight yes/no (logistic regression); predictors of mixed types, including race as a category.",
+    source = "Hosmer DW, Lemeshow S (1989) Applied Logistic Regression. Wiley. Data from Baystate Medical Center, Springfield, MA (1986). R dataset: MASS::birthwt.",
+    build = function() { b <- MASS::birthwt
+      d <- data.frame(`Birth weight (g)` = b$bwt, `Low birth weight` = ifelse(b$low == 1, "Yes", "No"), `Age (years)` = b$age, `Weight (lb)` = b$lwt,
+                      Race = c("White", "Black", "Other")[b$race], Smoker = ifelse(b$smoke == 1, "Yes", "No"), Hypertension = ifelse(b$ht == 1, "Yes", "No"),
+                      check.names = FALSE)
+      list(type = "dataset", paired = FALSE, data = d,
+           roles = list(outcome = "Birth weight (g)", predictors = c("Age (years)", "Weight (lb)", "Race", "Smoker", "Hypertension")),
+           types = list(`Birth weight (g)` = "number", `Low birth weight` = "binary", `Age (years)` = "number", `Weight (lb)` = "number",
+                        Race = "category", Smoker = "binary", Hypertension = "binary"),
+           reference = list(Race = "White", Smoker = "No", Hypertension = "No", `Low birth weight` = "Yes")) },
+    goal = "regression_multi", graph = "forest", for_tests = c("multi_linreg", "logistic")),
   crabs = list(type = "multivariable", label = "Rock crabs: body measurements of two species and both sexes", field = "Biology",
     what = "Five body measurements (mm) of 200 Leptograpsus crabs: blue and orange forms, males and females (50 each).",
     source = "Campbell NA, Mahon RJ (1974) A multivariate study of variation in two species of rock crab of genus Leptograpsus. Aust J Zool 22:417-425. R dataset: MASS::crabs.",
@@ -161,7 +174,7 @@ example_table <- function(id) {
 #' from a different, independently treated unit, so the design is declared for the user.
 EXAMPLE_UNITS <- list(plantgrowth = "plant", sleep = "patient", insectsprays = "plot", chickwts = "chick", chick_growth = "chick",
                       pima = "woman", trees = "tree", puromycin = "reaction", toothgrowth = "guinea pig", warpbreaks = "loom",
-                      birthwt = "mother", lung = "patient", aml = "patient", iris = "flower", crabs = "crab", metabolites = "sample")
+                      birthwt = "mother", lung = "patient", aml = "patient", iris = "flower", crabs = "crab", metabolites = "sample", birthwt_reg = "mother")
 
 #' Best example for an analysis (decision map); falls back to the first of the table type
 example_for_test <- function(test, type) {

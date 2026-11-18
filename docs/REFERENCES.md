@@ -183,6 +183,22 @@ references under **Method & references** on every result, on the Sample size pag
 - Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
 - Kaiser HF. The application of electronic computers to factor analysis. Educ Psychol Meas. 1960;20:141-151.
 
+**Multiple linear regression**
+
+- Altman DG. Practical Statistics for Medical Research. London: Chapman & Hall; 1991.
+- Austin PC, Steyerberg EW. The number of subjects per variable required in linear regression analyses. J Clin Epidemiol. 2015;68(6):627-636.
+- Fox J, Monette G. Generalized collinearity diagnostics. J Am Stat Assoc. 1992;87(417):178-183.
+- Cook RD. Detection of influential observation in linear regression. Technometrics. 1977;19(1):15-18.
+- Fox J, Weisberg S. An R Companion to Applied Regression. 3rd ed. Thousand Oaks, CA: Sage; 2019.
+
+**Logistic regression (odds ratios)**
+
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+- Peduzzi P, Concato J, Kemper E, Holford TR, Feinstein AR. A simulation study of the number of events per variable in logistic regression analysis. J Clin Epidemiol. 1996;49(12):1373-1379.
+- Vittinghoff E, McCulloch CE. Relaxing the rule of ten events per variable in logistic and Cox regression. Am J Epidemiol. 2007;165(6):710-718.
+- Fox J, Monette G. Generalized collinearity diagnostics. J Am Stat Assoc. 1992;87(417):178-183.
+- Robin X, Turck N, Hainard A, et al. pROC: an open-source package for R and S+ to analyze and compare ROC curves. BMC Bioinformatics. 2011;12:77.
+
 **Volcano analysis: every variable compared between two groups, with false discovery rate**
 
 - Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.
@@ -597,6 +613,10 @@ The examples on the Start page are real, published data that ship with R (packag
 **Metabolite panel: 40 metabolites, control vs treated (simulated)** (Biochemistry)
 
 - Simulated by Plotwise with log-normal noise. Not real measurements: use it to learn the workflow.
+
+**Birth weight: mother's age, weight, race, smoking and hypertension** (Health)
+
+- Hosmer DW, Lemeshow S (1989) Applied Logistic Regression. Wiley. Data from Baystate Medical Center, Springfield, MA (1986). R dataset: MASS::birthwt.
 
 **Rock crabs: body measurements of two species and both sexes** (Biology)
 

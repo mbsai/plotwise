@@ -65,11 +65,14 @@ run_analysis <- function(tbl, test, opts = list()) {
     grouped = run_twoway(tbl, test, alpha),
     survival = run_survival(tbl, test, alpha),
     contingency = run_contingency(tbl, test, alpha),
-    multivariable = run_pca(tbl, opts)
+    multivariable = run_pca(tbl, opts),
+    dataset = if (test == "logistic") run_logistic(tbl, alpha) else run_multi_linreg(tbl, alpha)
   )
   res$alpha <- alpha
   if (!is.na(res$p)) res$significant <- res$p < alpha
-  res$checks <- tryCatch(advise(tbl, goal_for_test(test))$checks, error = function(e) NULL)
+  adv_checks <- tryCatch(advise(tbl, goal_for_test(test))$checks, error = function(e) NULL)
+  res$checks <- if (tbl$type == "dataset" && !is.null(res$checks))      # the model's own checks, after the independence check
+    rbind(adv_checks[grepl("^Independence", adv_checks$check), , drop = FALSE], res$checks) else adv_checks
   if (isTRUE(dz$declared) && identical(dz$value, "subsample") && test != "describe") {
     n <- nrow(column_long(tbl))
     res$override <- list(reason = trimws(opts$override_reason), level = "subsample", n_values = n, n_units = NA_integer_)
@@ -88,7 +91,7 @@ run_analysis <- function(tbl, test, opts = list()) {
 goal_for_test <- function(test) {
   switch(test, describe = "describe", one_sample_t = , one_sample_wilcox = "one_sample",
          pearson = , spearman = "correlation", linreg = "regression",
-         chisq = , fisher = "association", pca = "pca", volcano = "volcano", roc = "roc", dose_response = "dose_response", boot_diff = "estimate", boot_cor = "correlation",
+         chisq = , fisher = "association", pca = "pca", volcano = "volcano", multi_linreg = , logistic = "regression_multi", roc = "roc", dose_response = "dose_response", boot_diff = "estimate", boot_cor = "correlation",
          twoway_anova = , twoway_log = "twoway", km_logrank = , km_gehan = "km", reverse_km = "followup", "compare")
 }
 

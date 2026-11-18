@@ -3,7 +3,7 @@
 # if it was never answered; nested data get an "analysis level" choice; and a test on raw
 # sub-samples needs a written reason (override), which is stored with the result.
 
-DESIGN_TYPES <- c("column", "grouped", "xy", "multivariable", "nested")
+DESIGN_TYPES <- c("column", "grouped", "xy", "multivariable", "dataset", "nested")
 
 design_form <- function(prefix, tbl) {
   d <- table_design(tbl)

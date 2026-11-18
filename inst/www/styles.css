@@ -119,3 +119,12 @@ body { background: #F6F8FB; }
 .pw-key.q { background: #EEF3FC; border-color: #9DB4E3; }
 .pw-key.leaf { background: #E6F4EA; border-color: #7CC08E; }
 .pw-key.power { background: #FEF3E0; border-color: #E8B66A; }
+
+/* Data assistant */
+.pw-assistant { border-color: #C9D8F5; }
+.pw-assistant .nav-pills { margin-bottom: .75rem; }
+.pw-astable td { vertical-align: top; }
+.pw-astable td .form-group { margin-bottom: 0; }
+.pw-prob { border-left: 3px solid #E8A33D; padding: .15rem .5rem; margin-bottom: .35rem; background: #FFF9EF; border-radius: 0 6px 6px 0; }
+.pw-prob .form-group, .pw-prob .checkbox { margin-bottom: .1rem; }
+.pw-reasons { font-size: .9rem; }
