@@ -12,23 +12,32 @@
 
 RECORD_PACKAGES <- list(
   welch_anova = "rstatix", kruskal = "rstatix", rm_anova = "rstatix", friedman = "rstatix",
+  anova_dunnett = "emmeans",
   twoway_anova = c("car", "emmeans"), twoway_log = c("car", "emmeans"),
-  km_logrank = "survival", km_gehan = "survival", reverse_km = "survival",
-  roc = "pROC", volcano = character(), multi_linreg = "car", logistic = c("car", "pROC"), boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
+  twoway_rm = c("rstatix", "nlme", "emmeans"),
+  km_logrank = "survival", km_gehan = "survival", reverse_km = "survival", rmst = "survival",
+  roc = "pROC", roc_compare = "pROC",
+  volcano = character(), cronbach_alpha = character(),
+  bland_altman = character(), icc = character(), cohens_kappa = character(),
+  mcnemar = character(), goodness_of_fit = character(), cochran_armitage = character(), diag_2x2 = character(),
+  multi_linreg = "car", logistic = c("car", "pROC"),
+  multi_cox = c("survival", "car"), poisson_reg = "car",
+  negbin_reg = c("MASS", "car"), ordinal_reg = c("MASS", "car"),
+  boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
 
 #' One number that summarises the effect, for the reproduction check (NA when there is none)
 record_effect <- function(res) {
   if (!is.null(res$effect$value)) return(unname(res$effect$value))
   switch(res$test,
     mixed_model = res$main$Difference %||% res$main$F,
-    pearson = , spearman = res$main[[if (res$test == "pearson") "r" else "rho"]][1],
+    pearson = , spearman = , kendall = res$main[[switch(res$test, pearson = "r", spearman = "rho", kendall = "tau")]][1],
     linreg = res$main$Slope[1],
     dose_response = res$main$LogEC50[1],
     boot_diff = res$main[[2]][1],
     boot_cor = res$main$r[1],
     volcano = res$main[[res$extra$fc_name]][1],
     twoway_anova = , twoway_log = res$main$F[3],
-    km_logrank = , km_gehan = res$extra$tables$`Hazard ratios (Cox)`$`Hazard ratio`[1],
+    km_logrank = , km_gehan = if (!is.null(res$extra$tables$`Hazard ratios (Cox)`)) res$extra$tables$`Hazard ratios (Cox)`$`Hazard ratio`[1] else NA_real_,
     NA_real_)
 }
 
@@ -74,23 +83,48 @@ record_data <- function(tbl, test, opts = list(), res = NULL) {
                 levels = levels(pr$data$series)))
   }
   switch(TESTS[[test]]$family,
-    column = { tb <- tbl; if (test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman")) tb$paired <- TRUE
+    column = { tb <- tbl; if (test %in% c("paired_t", "wilcoxon_paired", "rm_anova", "friedman", "bland_altman", "icc")) tb$paired <- TRUE
       l <- column_long(tb)
       list(data = data.frame(group = as.character(l$group), value = l$value, subject = l$subject),
            note = "one row per value: group, value and subject (row of the table; used to pair values)", levels = levels(l$group)) },
     xy = { l <- xy_long(tbl); list(data = data.frame(x = l$x, y = l$y, series = as.character(l$series)), note = "one row per XY pair", levels = levels(l$series)) },
-    grouped = { l <- grouped_long(tbl); list(data = data.frame(A = as.character(l$A), B = as.character(l$B), value = l$value),
-                                             note = "one row per value: factor A, factor B and value", levels = list(A = levels(l$A), B = levels(l$B))) },
+    grouped = { l <- grouped_long(tbl)
+      dd <- data.frame(A = as.character(l$A), B = as.character(l$B), value = l$value)
+      if (!is.null(l$subject)) dd$subject <- as.character(l$subject)
+      list(data = dd,
+           note = if (is.null(l$subject)) "one row per value: factor A, factor B and value" else "one row per value: factor A, factor B, value and subject",
+           levels = list(A = levels(l$A), B = levels(l$B), subject = if (!is.null(l$subject)) levels(l$subject))) },
     contingency = { m <- contingency_matrix(tbl); list(data = cbind(data.frame(group = rownames(m)), as.data.frame(m, check.names = FALSE)),
                                                        note = "counts: one row per group, one column per outcome", levels = rownames(m)) },
     survival = { l <- survival_long(tbl); list(data = data.frame(time = l$time, event = l$event, group = as.character(l$group)),
                                                note = "one row per subject: time, event (1 = event, 0 = censored) and group", levels = levels(l$group)) },
-    dataset = { rf <- regression_frame(tbl, if (test == "logistic") "logistic" else "linear")
-      d <- tbl$data[c(rf$y, rf$xs)]
-      d <- d[stats::complete.cases(d) & Reduce(`&`, lapply(names(d), function(c) trimws(as.character(d[[c]])) != ""), TRUE), , drop = FALSE]
-      for (c in names(d)) if (!(c %in% rf$cats) && !(test == "logistic" && c == rf$y)) d[[c]] <- suppressWarnings(as.numeric(d[[c]])) else d[[c]] <- trimws(as.character(d[[c]]))
-      list(data = d, note = "one row per observation (complete cases): outcome and predictors", levels = lapply(stats::setNames(rf$cats, rf$cats), function(c) levels(rf$data[[c]])),
-           event = rf$event, frame = rf) },
+    dataset = {
+      if (test == "roc_compare") {
+        rc <- roc_compare_prep(tbl, opts)
+        d <- data.frame(.y_bin = as.integer(rc$r1$response), x1 = as.numeric(rc$r1$predictor), x2 = as.numeric(rc$r2$predictor), check.names = FALSE)
+        names(d)[2:3] <- rc$vars
+        list(data = d, note = "one row per subject (complete cases): binary outcome (.y_bin = 1/0) and two biomarker columns", rc = rc)
+      } else if (test == "multi_cox") {
+        cf <- cox_frame(tbl); d <- cf$data
+        for (c in cf$cats) d[[c]] <- as.character(d[[c]])
+        list(data = d, note = "one row per subject (complete cases): survival time, 0/1 event and predictors",
+             levels = lapply(stats::setNames(cf$cats, cf$cats), function(c) levels(cf$data[[c]])), frame = cf)
+      } else if (test == "ordinal_reg") {
+        rf <- ordinal_frame(tbl); d <- rf$data
+        d[[rf$y]] <- as.character(d[[rf$y]])
+        for (c in rf$cats) d[[c]] <- as.character(d[[c]])
+        list(data = d, note = "one row per observation (complete cases): ordered outcome and predictors",
+             order = rf$order, levels = lapply(stats::setNames(rf$cats, rf$cats), function(c) levels(rf$data[[c]])), frame = rf)
+      } else {
+        rf <- regression_frame(tbl, if (test == "logistic") "logistic" else "linear")
+        d <- tbl$data[c(rf$y, rf$xs)]
+        d <- d[stats::complete.cases(d) & Reduce(`&`, lapply(names(d), function(c) trimws(as.character(d[[c]])) != ""), TRUE), , drop = FALSE]
+        for (c in names(d)) if (!(c %in% rf$cats) && !(test == "logistic" && c == rf$y)) d[[c]] <- suppressWarnings(as.numeric(d[[c]])) else d[[c]] <- trimws(as.character(d[[c]]))
+        list(data = d, note = "one row per observation (complete cases): outcome and predictors",
+             levels = lapply(stats::setNames(rf$cats, rf$cats), function(c) levels(rf$data[[c]])),
+             event = rf$event, frame = rf)
+      }
+    },
     multivariable = { s <- multivariable_split(tbl); d <- s$numeric; if (!is.null(s$group)) d <- cbind(group = as.character(s$group), d)
       list(data = d, note = "one row per sample; numeric variables", levels = if (is.null(s$group)) NULL else levels(s$group)) })
 }
@@ -143,18 +177,40 @@ record_code <- function(tbl, test, opts, res, rd) {
     paired_t = c(prep(TRUE), "tt <- t.test(b, a, paired = TRUE)", "print(tt)", "p <- tt$p.value", "effect <- mean(b - a) / sd(b - a)   # Cohen's dz"),
     wilcoxon_paired = c(prep(TRUE), "wt <- suppressWarnings(wilcox.test(b, a, paired = TRUE))", "print(wt)", "p <- wt$p.value",
                         "effect <- abs(qnorm(p / 2)) / sqrt(length(a))   # r = |z| / sqrt(pairs)"),
-    anova = c(prep(), "fit <- aov(value ~ group, data = long)", "tab <- summary(fit)[[1]]", "print(tab)", "print(TukeyHSD(fit))",
-              "p <- tab$`Pr(>F)`[1]", "effect <- tab$`Sum Sq`[1] / sum(tab$`Sum Sq`)   # eta squared"),
+    anova = {
+      ph <- opts$posthoc %||% "tukey"
+      c(prep(),
+        if (identical(ph, "dunnett")) sprintf("long$group <- stats::relevel(long$group, ref = %s)", q(res$extra$control)),
+        "fit <- aov(value ~ group, data = long)", "tab <- summary(fit)[[1]]", "print(tab)",
+        if (identical(ph, "tukey")) "print(TukeyHSD(fit))"
+        else if (identical(ph, "dunnett")) c("em <- emmeans::emmeans(fit, \"group\")",
+                                             "set.seed(1)   # exact Dunnett (multivariate t) integrates numerically; the seed makes it reproducible", sprintf("print(summary(emmeans::contrast(em, method = \"trt.vs.ctrl\", ref = 1), adjust = \"mvt\", infer = c(TRUE, TRUE), level = %s))", q(1 - alpha))),
+        "p <- tab$`Pr(>F)`[1]", "effect <- tab$`Sum Sq`[1] / sum(tab$`Sum Sq`)   # eta squared")
+    },
+    anova_dunnett = c(prep(), sprintf("long$group <- stats::relevel(long$group, ref = %s)", q(res$extra$control)),
+                      "fit <- aov(value ~ group, data = long)", "tab <- summary(fit)[[1]]", "print(tab)",
+                      if (!identical(opts$posthoc, "none")) c("em <- emmeans::emmeans(fit, \"group\")",
+                                                             "set.seed(1)   # exact Dunnett (multivariate t) integrates numerically; the seed makes it reproducible", sprintf("print(summary(emmeans::contrast(em, method = \"trt.vs.ctrl\", ref = 1), adjust = \"mvt\", infer = c(TRUE, TRUE), level = %s))", q(1 - alpha))),
+                      "p <- tab$`Pr(>F)`[1]", "effect <- tab$`Sum Sq`[1] / sum(tab$`Sum Sq`)   # eta squared"),
+    bland_altman = c(prep(TRUE), "# Plotwise's Bland-Altman computation (identical to the app's code)", fn_src("ba_compute"),
+                     sprintf("ba <- ba_compute(a, b, alpha = %s)", q(alpha)),
+                     "print(data.frame(Quantity = c('Mean bias', 'Lower LoA', 'Upper LoA', 'SD diff'), Estimate = c(ba$bias, ba$loa_lo, ba$loa_hi, ba$sd)))",
+                     "p <- ba$p_bias", "effect <- ba$bias   # mean bias"),
+    icc = { mdl <- if ((opts$icc_model %||% "twoway_agree") %in% c("twoway_agree", "twoway_cons", "oneway")) opts$icc_model %||% "twoway_agree" else "twoway_agree"
+            unt <- if ((opts$icc_unit %||% "single") %in% c("single", "average")) opts$icc_unit %||% "single" else "single"
+            c(prep(TRUE), "mat <- do.call(cbind, g)", "# Plotwise's ICC computation (identical to the app's code)", fn_src("icc_compute"),
+              sprintf("ic <- icc_compute(mat, model = %s, unit = %s, alpha = %s)", q(mdl), q(unt), q(alpha)),
+              "print(ic)", "p <- ic$p", "effect <- ic$icc") },
     welch_anova = c(prep(), "ow <- oneway.test(value ~ group, data = long, var.equal = FALSE)", "print(ow)",
-                    "print(rstatix::games_howell_test(long, value ~ group))", "p <- ow$p.value", "effect <- NA"),
+                    if (!identical(opts$posthoc, "none")) "print(rstatix::games_howell_test(long, value ~ group))", "p <- ow$p.value", "effect <- NA"),
     kruskal = c(prep(), "kt <- kruskal.test(value ~ group, data = long)", "print(kt)",
-                "print(rstatix::dunn_test(long, value ~ group, p.adjust.method = \"holm\"))",
+                if (!identical(opts$posthoc, "none")) "print(rstatix::dunn_test(long, value ~ group, p.adjust.method = \"holm\"))",
                 "p <- kt$p.value", "k <- nlevels(long$group); N <- nrow(long)",
                 "effect <- max(0, (unname(kt$statistic) - k + 1) / (N - k))   # eta squared [H]"),
     rm_anova = c(prep(TRUE), if (is.null(nested_prep)) "long$subject <- factor(long$subject)",
                  "at <- rstatix::anova_test(long, dv = value, wid = subject, within = group)",
-                 "tab <- rstatix::get_anova_table(at, correction = \"auto\")", "print(tab)",
-                 "print(rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = \"holm\"))",
+                 "tab <- rstatix::get_anova_table(at, correction = \"GG\")", "print(tab)",
+                 if (!identical(opts$posthoc, "none")) "print(rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = \"holm\"))",
                  "p <- tab$p[1]", "effect <- tab$ges[1]   # generalised eta squared"),
     friedman = c(prep(TRUE), if (is.null(nested_prep)) "long$subject <- factor(long$subject)",
                  "ft <- friedman.test(value ~ group | subject, data = long)", "print(ft)",
@@ -163,10 +219,10 @@ record_code <- function(tbl, test, opts, res, rd) {
       c(sprintf("d$group <- factor(d$group, levels = %s)", lv), "d$unit <- factor(d$unit, levels = unique(d$unit))",
         sprintf("fit <- nlme::lme(value ~ group, random = %s, data = d, method = \"REML\")", r),
         "print(summary(fit))", "av <- nlme::anova.lme(fit)", "print(av)",
-        if (length(rd$levels) > 2) "print(summary(pairs(emmeans::emmeans(fit, \"group\", mode = \"containment\"), adjust = \"tukey\"), infer = TRUE))",
+        if (length(rd$levels) > 2 && !identical(opts$posthoc, "none")) "print(summary(pairs(emmeans::emmeans(fit, \"group\", mode = \"containment\"), adjust = \"tukey\"), infer = TRUE))",
         "p <- av[\"group\", \"p-value\"]",
         if (length(rd$levels) == 2) "effect <- unname(nlme::fixef(fit)[2])   # difference (second group - first)" else "effect <- av[\"group\", \"F-value\"]") },
-    pearson = , spearman = c(sprintf("d$series <- factor(d$series, levels = %s)", lv), "p <- NA; effect <- NA",
+    pearson = , spearman = , kendall = c(sprintf("d$series <- factor(d$series, levels = %s)", lv), "p <- NA; effect <- NA",
       "for (s in levels(d$series)) {", "  x <- d[d$series == s, ]", "  if (nrow(x) < 3) next",
       sprintf("  ct <- suppressWarnings(cor.test(x$x, x$y, method = \"%s\", exact = FALSE))", t), "  cat(s, \":\\n\"); print(ct)",
       "  if (is.na(p)) { p <- ct$p.value; effect <- unname(ct$estimate) }", "}"),
@@ -179,30 +235,126 @@ record_code <- function(tbl, test, opts, res, rd) {
     fisher = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
                "ft <- tryCatch(fisher.test(m), error = function(e) fisher.test(m, simulate.p.value = TRUE, B = 1e5))", "print(ft)",
                "p <- ft$p.value", "effect <- NA"),
+    mcnemar = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
+                "a <- m[1, 1]; b <- m[1, 2]; cc <- m[2, 1]; dd <- m[2, 2]; nd <- b + cc",
+                "p <- if (nd == 0 || b == cc) 1 else max(0, min(1, 2 * pbinom(min(b, cc), nd, 0.5) - dbinom(min(b, cc), nd, 0.5)))   # McNemar mid-p",
+                "print(suppressWarnings(mcnemar.test(m, correct = FALSE))); cat('McNemar mid-p =', p, '\\n')",
+                "effect <- if (nd == 0) 1 else if (b == 0 || cc == 0) (b + 0.5) / (cc + 0.5) else b / cc   # matched odds ratio"),
+    goodness_of_fit = c("m <- as.matrix(d[-1]); obs <- as.numeric(m[1, ]); N <- sum(obs)",
+      sprintf("probs <- %s", q(res$extra$probs)),
+      if (identical(res$extra$kind, "binom")) c(
+        sprintf("bt <- binom.test(obs[1], N, p = probs[1], conf.level = %s)", q(1 - alpha)),
+        "print(bt)", "p <- bt$p.value", "effect <- obs[1] / N   # observed proportion"
+      ) else c(
+        "ct_a <- suppressWarnings(chisq.test(obs, p = probs))", "print(ct_a)",
+        if (isTRUE(res$extra$simulated)) c("set.seed(2024L)", "ct_s <- suppressWarnings(chisq.test(obs, p = probs, simulate.p.value = TRUE, B = 20000L))", "print(ct_s)", "p <- ct_s$p.value")
+        else "p <- ct_a$p.value",
+        "effect <- sqrt(unname(ct_a$statistic) / N)   # Cohen's w"
+      )),
+    cochran_armitage = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
+      "x <- m[, 1]; n <- rowSums(m); sc <- seq_len(nrow(m))",
+      "pt <- suppressWarnings(prop.trend.test(x, n, score = sc)); print(pt)",
+      "p <- unname(pt$p.value)",
+      "dir <- sign(cor(sc, x / n)); if (is.na(dir) || dir == 0) dir <- 1",
+      "effect <- dir * sqrt(unname(pt$statistic))   # signed Cochran-Armitage Z"),
+    diag_2x2 = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
+      "tp <- m[1, 1]; fp <- m[1, 2]; fn <- m[2, 1]; tn <- m[2, 2]",
+      "sens <- tp / (tp + fn); spec <- tn / (fp + tn)",
+      "ft <- fisher.test(m); print(ft)",
+      "cat(sprintf('Sens = %.1f%%, Spec = %.1f%%, Youden J = %.3f\\n', 100 * sens, 100 * spec, sens + spec - 1))",
+      "p <- ft$p.value", "effect <- sens + spec - 1   # Youden's J"),
+    cohens_kappa = c("m <- as.matrix(d[-1]); rownames(m) <- d$group",
+      "# Plotwise's Cohen's kappa computation (identical to the app's code)", fn_src("kappa_compute"),
+      sprintf("kp <- kappa_compute(m, weights = %s, alpha = %s)", q(res$extra$kappa$weights), q(alpha)),
+      "print(kp)", "p <- kp$p", "effect <- kp$kappa"),
     twoway_anova = , twoway_log = c(
       sprintf("d$A <- factor(d$A, levels = %s); d$B <- factor(d$B, levels = %s)", q(rd$levels$A), q(rd$levels$B)),
       if (t == "twoway_log") "d$value <- log10(d$value)   # analysed on the log10 scale",
       "fit <- lm(value ~ A * B, data = d, contrasts = list(A = \"contr.sum\", B = \"contr.sum\"))",
       "av <- car::Anova(fit, type = 3)   # Type III sums of squares", "print(av)",
-      "print(summary(emmeans::contrast(emmeans::emmeans(fit, ~ B | A), \"pairwise\"), by = NULL, adjust = \"sidak\", infer = TRUE))",
+      if (!identical(opts$posthoc, "none")) "print(summary(emmeans::contrast(emmeans::emmeans(fit, ~ B | A), \"pairwise\"), by = NULL, adjust = \"sidak\", infer = TRUE))",
       "p <- min(av[c(\"A\", \"B\", \"A:B\"), \"Pr(>F)\"])   # smallest of the three p values, as reported by Plotwise",
       "effect <- av[\"A:B\", \"F value\"]   # interaction F"),
+    twoway_rm = c(
+      sprintf("d$A <- factor(d$A, levels = %s); d$B <- factor(d$B, levels = %s); d$subject <- factor(d$subject, levels = %s)",
+              q(rd$levels$A), q(rd$levels$B), q(rd$levels$subject)),
+      if (identical(res$extra$engine, "gg_anova")) {
+        st <- res$extra$structure
+        call_line <- if (st$kind == "within_both") "at <- rstatix::anova_test(d, dv = value, wid = subject, within = c(A, B))"
+                     else if (st$between == "A") "at <- rstatix::anova_test(d, dv = value, wid = subject, between = A, within = B)"
+                     else "at <- rstatix::anova_test(d, dv = value, wid = subject, between = B, within = A)"
+        c(call_line,
+          "tab <- rstatix::get_anova_table(at, correction = \"GG\")", "print(tab)",
+          "idx <- c(match(\"A\", tab$Effect), match(\"B\", tab$Effect), which(tab$Effect %in% c(\"A:B\", \"B:A\"))[1])",
+          "p <- min(tab$p[idx], na.rm = TRUE)", "effect <- tab$ges[idx[3]]   # generalised eta squared (interaction)")
+      } else {
+        c(sprintf("fit <- nlme::lme(value ~ A * B, random = %s, data = d, method = \"REML\", contrasts = list(A = \"contr.sum\", B = \"contr.sum\"), na.action = stats::na.omit)", res$extra$random),
+          "av <- nlme::anova.lme(fit, type = \"marginal\")", "print(av)",
+          if (!identical(opts$posthoc, "none")) "print(summary(emmeans::contrast(emmeans::emmeans(fit, ~ B | A, mode = \"containment\"), \"pairwise\"), by = NULL, adjust = \"sidak\", infer = TRUE))",
+          "p <- min(av[c(\"A\", \"B\", \"A:B\"), \"p-value\"], na.rm = TRUE)", "effect <- av[\"A:B\", \"F-value\"]   # interaction F")
+      }),
     km_logrank = , km_gehan = c(sprintf("d$group <- factor(d$group, levels = %s)", lv),
-      sprintf("sd <- survival::survdiff(survival::Surv(time, event) ~ group, data = d, rho = %d)   # rho = 0: log-rank; 1: Gehan-Breslow-Wilcoxon", as.integer(t == "km_gehan")),
+      sprintf("sd <- survival::survdiff(survival::Surv(time, event) ~ group, data = d, rho = %d)   # rho = 0: log-rank; 1: Peto-Peto (Peto-Prentice / Harrington-Fleming rho = 1) weighted log-rank", as.integer(t == "km_gehan")),
       "print(sd)", "print(survival::survfit(survival::Surv(time, event) ~ group, data = d))",
-      "cx <- survival::coxph(survival::Surv(time, event) ~ group, data = d)", "print(summary(cx))",
-      "p <- pchisq(sd$chisq, nlevels(d$group) - 1, lower.tail = FALSE)", "effect <- unname(exp(coef(cx))[1])   # hazard ratio"),
+      if (!isFALSE(opts$include_cox)) c("cx <- survival::coxph(survival::Surv(time, event) ~ group, data = d)", "print(summary(cx))", "effect <- unname(exp(coef(cx))[1])   # hazard ratio")
+      else "effect <- NA_real_   # Cox hazard ratio turned off",
+      "p <- pchisq(sd$chisq, nlevels(d$group) - 1, lower.tail = FALSE)"),
     reverse_km = c("fit <- survival::survfit(survival::Surv(time, 1 - event) ~ 1, data = d)   # reverse Kaplan-Meier", "print(fit)",
                    "p <- NA; effect <- NA"),
+    rmst = c(sprintf("d$group <- factor(d$group, levels = %s)", lv),
+             fn_src("surv_fit"), fn_src("rmst_compute"),
+             sprintf("rc <- rmst_compute(d, tau = %s, alpha = %s)", q(res$extra$tau), q(alpha)),
+             "print(rc$table)",
+             if (length(rd$levels) < 2) c("p <- NA_real_", "effect <- rc$rmean[1]")
+             else if (length(rd$levels) == 2) c(
+               "rm <- rc$rmean; se <- rc$se",
+               "diff <- rm[2] - rm[1]; se_d <- sqrt(se[1]^2 + se[2]^2)",
+               "p <- if (se_d > 0) 2 * pnorm(-abs(diff / se_d)) else 1",
+               "effect <- diff   # RMST difference")
+             else c(
+               "rm <- rc$rmean; se <- rc$se; valid <- se > 0",
+               "Q <- if (sum(valid) >= 2) { w <- 1 / se[valid]^2; mu_b <- sum(w * rm[valid]) / sum(w); sum(w * (rm[valid] - mu_b)^2) } else 0",
+               "p <- if (sum(valid) >= 2) pchisq(Q, sum(valid) - 1L, lower.tail = FALSE) else 1",
+               "effect <- Q   # overall chi-square")),
     roc = c(sprintf("d$group <- factor(d$group, levels = %s)", lv), "g <- split(d$value, d$group)   # first group = negatives, second = positives",
             "r <- pROC::roc(controls = g[[1]], cases = g[[2]], direction = \"auto\", quiet = TRUE)", "print(r)",
             "print(pROC::ci.auc(r, method = \"delong\"))",
-            "print(pROC::coords(r, \"best\", best.method = \"youden\", ret = c(\"threshold\", \"sensitivity\", \"specificity\"), transpose = FALSE))",
+            if (!isFALSE(opts$include_cutoff)) "print(pROC::coords(r, \"best\", best.method = \"youden\", ret = c(\"threshold\", \"sensitivity\", \"specificity\"), transpose = FALSE))",
             "p <- suppressWarnings(wilcox.test(g[[2]], g[[1]])$p.value)   # tests AUC = 0.5", "effect <- as.numeric(pROC::auc(r))"),
+    roc_compare = { rc <- rd$rc; v1 <- rc$vars[1]; v2 <- rc$vars[2]
+      c(sprintf("r1 <- pROC::roc(response = d$.y_bin, predictor = d[[%s]], direction = \"auto\", quiet = TRUE)", q(v1)),
+        sprintf("r2 <- pROC::roc(response = d$.y_bin, predictor = d[[%s]], direction = \"auto\", quiet = TRUE)", q(v2)),
+        sprintf("dt <- pROC::roc.test(r2, r1, method = \"delong\", paired = TRUE, conf.level = %s)", q(1 - alpha)),
+        "print(dt)", "p <- dt$p.value",
+        "effect <- as.numeric(pROC::auc(r2)) - as.numeric(pROC::auc(r1))   # AUC difference (second - first)") },
     pca = c("X <- d[vapply(d, is.numeric, TRUE)]", "X <- X[vapply(X, function(v) sd(v) > 0, TRUE)]",
             sprintf("pc <- prcomp(X, center = TRUE, scale. = %s)", isTRUE(opts$scale %||% TRUE)), "print(summary(pc))", "print(pc$rotation)",
             "p <- NA; effect <- summary(pc)$importance[2, 1]   # proportion of variance, PC1"),
-    multi_linreg = , logistic = { rf <- rd$frame
+    cronbach_alpha = c("X <- d[vapply(d, is.numeric, TRUE)]", "X <- X[vapply(X, function(v) sd(v) > 0, TRUE)]",
+                       "# Plotwise's Cronbach's alpha computation (identical to the app's code)", fn_src("cronbach_compute"),
+                       sprintf("ca <- cronbach_compute(X, alpha = %s)", q(alpha)),
+                       "print(ca$items)", "p <- NA_real_", "effect <- ca$alpha"),
+    multi_cox = { rf <- rd$frame
+      fml <- paste(sprintf("survival::Surv(`%s`, `%s`)", rf$time, rf$event), "~", paste(sprintf("`%s`", rf$xs), collapse = " + "))
+      c(vapply(rf$cats, function(c) sprintf("d[[%s]] <- factor(d[[%s]], levels = %s)   # first level = reference", q(c), q(c), q(rd$levels[[c]])), ""),
+        sprintf("fit <- survival::coxph(%s, data = d)", fml),
+        "sm <- summary(fit); print(sm)",
+        if (length(rf$xs) >= 2) "suppressWarnings(print(car::vif(fit)))",
+        "print(tryCatch(survival::cox.zph(fit), error = function(e) NULL))",
+        "p <- unname(sm$logtest[\"pvalue\"])",
+        "effect <- unname(sm$concordance[\"C\"])   # C-index") },
+    ordinal_reg = { rf <- rd$frame
+      fml <- paste(sprintf("`%s`", rf$y), "~", paste(sprintf("`%s`", rf$xs), collapse = " + "))
+      c(sprintf("d[[%s]] <- ordered(d[[%s]], levels = %s)", q(rf$y), q(rf$y), q(rd$order)),
+        vapply(rf$cats, function(c) sprintf("d[[%s]] <- factor(d[[%s]], levels = %s)   # first level = reference", q(c), q(c), q(rd$levels[[c]])), ""),
+        sprintf("fit <- MASS::polr(%s, data = d, Hess = TRUE, method = \"logistic\")", fml),
+        sprintf("fit0 <- MASS::polr(reformulate(\"1\", response = %s), data = d, Hess = TRUE, method = \"logistic\")", q(sprintf("`%s`", rf$y))),
+        "print(summary(fit))",
+        if (length(rf$xs) >= 2) "print(car::vif(fit))",
+        "lr <- max(0, 2 * (as.numeric(logLik(fit)) - as.numeric(logLik(fit0))))",
+        "p <- pchisq(lr, length(coef(fit)), lower.tail = FALSE)",
+        "effect <- 1 - as.numeric(logLik(fit)) / as.numeric(logLik(fit0))   # McFadden pseudo-R2") },
+    multi_linreg = , logistic = , poisson_reg = , negbin_reg = { rf <- rd$frame
       fml <- paste(sprintf("`%s`", rf$y), "~", paste(sprintf("`%s`", rf$xs), collapse = " + "))
       c(vapply(rf$cats, function(c) sprintf("d[[%s]] <- factor(d[[%s]], levels = %s)   # first level = reference", q(c), q(c), q(rd$levels[[c]])), ""),
         if (t == "logistic") sprintf("d[[%s]] <- as.integer(d[[%s]] == %s)   # 1 = the outcome event", q(rf$y), q(rf$y), q(rd$event)),
@@ -210,11 +362,23 @@ record_code <- function(tbl, test, opts, res, rd) {
                                    if (length(rf$xs) >= 2) "print(car::vif(fit))", "print(car::ncvTest(fit))",
                                    "fs <- summary(fit)$fstatistic", "p <- unname(pf(fs[1], fs[2], fs[3], lower.tail = FALSE))   # overall F test",
                                    "effect <- summary(fit)$r.squared   # R squared")
-        else c(sprintf("fit <- glm(%s, data = d, family = binomial())", fml), "print(summary(fit))",
+        else if (t == "logistic") c(sprintf("fit <- glm(%s, data = d, family = binomial())", fml), "print(summary(fit))",
                sprintf("ci <- suppressMessages(confint(fit, level = %s))   # profile-likelihood CIs", q(1 - alpha)),
                "print(exp(cbind(OR = coef(fit), ci)))   # odds ratios", if (length(rf$xs) >= 2) "print(car::vif(fit))",
                "p <- pchisq(fit$null.deviance - fit$deviance, fit$df.null - fit$df.residual, lower.tail = FALSE)   # likelihood-ratio test",
-               "effect <- as.numeric(pROC::auc(pROC::roc(fit$y, fitted(fit), quiet = TRUE, direction = \"<\")))   # AUC")) },
+               if (!isFALSE(opts$include_roc)) "effect <- as.numeric(pROC::auc(pROC::roc(fit$y, fitted(fit), quiet = TRUE, direction = \"<\")))   # AUC"
+               else "effect <- NA_real_   # model ROC AUC turned off")
+        else if (t == "poisson_reg") c(sprintf("fit <- glm(%s, data = d, family = poisson())", fml), "print(summary(fit))",
+               sprintf("fit0 <- glm(reformulate(\"1\", response = %s), data = d, family = poisson())", q(sprintf("`%s`", rf$y))),
+               if (length(rf$xs) >= 2) "print(car::vif(fit))",
+               "p <- pchisq(fit$null.deviance - fit$deviance, fit$df.null - fit$df.residual, lower.tail = FALSE)",
+               "effect <- 1 - as.numeric(logLik(fit)) / as.numeric(logLik(fit0))   # McFadden pseudo-R2")
+        else c(sprintf("fit <- suppressWarnings(MASS::glm.nb(%s, data = d))", fml), "print(summary(fit))",
+               sprintf("fit0 <- suppressWarnings(MASS::glm.nb(reformulate(\"1\", response = %s), data = d))", q(sprintf("`%s`", rf$y))),
+               if (length(rf$xs) >= 2) "print(car::vif(fit))",
+               "lr <- max(0, 2 * (as.numeric(logLik(fit)) - as.numeric(logLik(fit0))))",
+               "p <- pchisq(lr, length(coef(fit)) - 1L, lower.tail = FALSE)",
+               "effect <- 1 - as.numeric(logLik(fit)) / as.numeric(logLik(fit0))   # McFadden pseudo-R2")) },
     volcano = { e <- res$extra
       c(sprintf("groups <- %s   # reference group first", q(e$groups)),
         "num <- d[vapply(d, is.numeric, TRUE)]",
@@ -276,7 +440,11 @@ record_code <- function(tbl, test, opts, res, rd) {
 #' Full analysis record. advice = advise(tbl, goal) at the time of the run (optional).
 analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
   rd <- record_data(tbl, if (res$test %in% c("describe", "mixed_model") && tbl$type == "nested") "describe" else res$test, opts, res)
-  pk <- unique(c(RECORD_PACKAGES[[res$test]] %||% character(), if (tbl$type == "nested" && res$test != "mixed_model") RECORD_PACKAGES[[res$test]],
+  base_pk <- if (res$test == "twoway_rm") { if (identical(res$extra$engine, "gg_anova")) "rstatix" else c("nlme", "emmeans") }
+             else if (res$test == "anova" && identical(opts$posthoc, "dunnett")) "emmeans"
+             else if (res$test == "logistic" && isFALSE(opts$include_roc)) "car"
+             else RECORD_PACKAGES[[res$test]] %||% character()
+  pk <- unique(c(base_pk, if (tbl$type == "nested" && res$test != "mixed_model") base_pk,
                  if (is.data.frame(tbl$prep_log) && any(grepl("janitor::", tbl$prep_log$Change))) "janitor"))   # data cleaning
   ver <- data.frame(Software = c("Plotwise", "R", pk), Version = c(pw_version(), paste(R.version$major, R.version$minor, sep = "."),
                     vapply(pk, function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "not installed"), "")), row.names = NULL)
@@ -330,6 +498,19 @@ record_trail <- function(tbl, test, opts, res, advice = NULL) {
     out <- c(out, lapply(seq_len(nrow(res$checks)), function(i) row(sprintf("Check: %s", res$checks$check[i]),
                                                                     sprintf("%s [%s] %s", res$checks$result[i], toupper(res$checks$status[i]), res$checks$detail[i]))))
   out <- c(out, list(row("Significance level", sprintf("alpha = %s, two-sided", opts$alpha %||% 0.05))))
+  if (!is.null(opts$posthoc)) out <- c(out, list(row("Follow-up option", sprintf("posthoc = %s", opts$posthoc))))
+  if (isFALSE(opts$include_cox)) out <- c(out, list(row("Follow-up option", "Cox hazard ratio turned off")))
+  if (isFALSE(opts$include_ratios)) out <- c(out, list(row("Follow-up option", "Odds ratio / RR / RD turned off")))
+  if (isFALSE(opts$include_cutoff)) out <- c(out, list(row("Follow-up option", "Youden cut-off turned off")))
+  if (isFALSE(opts$include_roc)) out <- c(out, list(row("Follow-up option", "Model ROC AUC turned off")))
+  if (!is.null(opts$study_plan)) {
+    sp <- tryCatch(check_study_plan(opts$study_plan, tbl, test, opts$alpha %||% 0.05), error = function(e) NULL)
+    if (!is.null(sp)) out <- c(out, list(row("Study plan", sprintf("%s [%s] %s", sp$headline, toupper(sp$status), sp$detail))))
+  }
+  if (!is.null(opts$run_history)) {
+    ms <- tryCatch(multiplicity_summary(opts$run_history), error = function(e) NULL)
+    if (!is.null(ms) && ms$n_distinct >= 2L) out <- c(out, list(row("Exploratory multiplicity", ms$label)))
+  }
   do.call(rbind, out)
 }
 
@@ -356,8 +537,16 @@ record_methods <- function(tbl, res, ver, opts = list()) {
     if (nrow(cc)) sprintf("Assumptions were checked as follows: %s.", paste(sprintf("%s (%s)", tolower_first(cc$check), cc$result), collapse = "; ")) else ""
   } else ""
   eff <- if (!is.null(res$effect$value)) {
-    ci <- if (all(c("CI lower", "CI upper") %in% names(res$main))) sprintf(" The %s was %s (95%% CI %s to %s).", names(res$main)[2], fmt_num(res$main[[2]][1]),
-                                                                          fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
+    ci_col <- match("CI lower", names(res$main))
+    est_col <- if (!is.na(ci_col) && ci_col > 1) {
+      cand <- ci_col - 1L
+      if (names(res$main)[cand] %in% c("SE", "SE (for CI)") && cand > 1) cand <- cand - 1L
+      if (names(res$main)[cand] %in% c("Subjects", "Respondents", "Pairs (N)", "Model", "Weights") ||
+          names(res$main)[1] %in% c("Metric", "Quantity")) NA_integer_ else cand
+    } else NA_integer_
+    ci <- if (!is.na(est_col) && all(c("CI lower", "CI upper") %in% names(res$main)))
+      sprintf(" The %s was %s (95%% CI %s to %s).", names(res$main)[est_col], fmt_num(res$main[[est_col]][1]),
+              fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
     sprintf("The effect size is reported as %s.%s", res$effect$name, ci)
   } else if (!is.null(res$main$Difference) && !is.null(res$main$`CI lower`)) sprintf("The estimated difference was %s (95%% CI %s to %s).", fmt_num(res$main$Difference[1]), fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
   mc <- res$extra$posthoc_name %||% (if (!is.null(res$posthoc) && nrow(res$posthoc) > 1) "Tukey-adjusted pairwise comparisons" else NULL)

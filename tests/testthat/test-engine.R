@@ -2,7 +2,7 @@ for (f in list.files(file.path("..", "..", "R"), full.names = TRUE)) source(f)
 
 test_that("advisor follows the documented rules", {
   tb <- sample_table("column")
-  expect_equal(advise(tb, "compare")$test, "anova")
+  expect_equal(advise(tb, "compare")$test, "welch_anova")
   two <- tb; two$data <- two$data[1:2]
   expect_equal(advise(two, "compare")$test, "welch_t")
   two$paired <- TRUE
@@ -10,7 +10,7 @@ test_that("advisor follows the documented rules", {
   skew <- list(type = "column", paired = FALSE,
                data = data.frame(A = c(1, 1, 1, 2, 2, 3, 50, 80, 1, 2), B = c(5, 6, 5, 7, 6, 90, 5, 6, 7, 120)))
   expect_equal(advise(skew, "compare")$test, "mann_whitney")
-  expect_equal(advise(sample_table("contingency"), "association")$test, "fisher")
+  expect_equal(advise(sample_table("contingency"), "association")$test, "chisq")
   expect_equal(advise(sample_table("xy"), "regression")$test, "linreg")
 })
 
@@ -29,10 +29,14 @@ test_that("Tukey pairs map correctly even with dashes in names", {
 test_that("every test runs on suitable sample data", {
   for (ty in names(TABLE_TYPES)) for (t in tests_for_type(ty)) {
     tb <- sample_table(ty)
-    if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc")) {
+    if (t %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired", "roc", "bland_altman")) {
       if (ty == "nested") tb$data <- tb$data[tb$data[[1]] != "Het", ] else tb$data <- tb$data[1:2] }
     if (t == "dose_response") tb <- sample_table("dose")
-    if (t == "logistic") tb$roles$outcome <- "Low birth weight"
+    if (t == "twoway_rm") tb <- example_table("chick_mixed")
+    if (t %in% c("logistic", "roc_compare")) tb$roles$outcome <- "Low birth weight"
+    if (t == "multi_cox") tb <- example_table("lung_cox")
+    if (t %in% c("poisson_reg", "negbin_reg")) tb <- example_table("quine_count")
+    if (t == "ordinal_reg") tb <- example_table("housing_ord")
     expect_no_error(run_analysis(tb, t, list(mu = 100)))
   }
 })
@@ -46,7 +50,7 @@ test_that("all graph types build", {
   for (ty in names(TABLE_TYPES)) for (gt in GRAPH_TYPES[[ty]]) {
     sp <- default_spec(ty); sp$graph_type <- gt
     tb <- if (gt == "roc") sample_table("roc") else if (gt == "dose_curve") sample_table("dose") else sample_table(ty)
-    if (gt == "pred_prob") tb$roles$outcome <- "Low birth weight"     # predicted probability needs a yes/no outcome
+    if (gt %in% c("pred_prob", "roc_compare")) tb$roles$outcome <- "Low birth weight"
     expect_true(inherits(build_plot(tb, sp), c("ggplot", "patchwork")))
   }
 })
@@ -292,7 +296,7 @@ test_that("dilution series are recognised as concentrations", {
   expect_equal(dose_prep(logx)$scale, "log")
 })
 
-test_that("flowchart: drawn top to bottom from the decision map, every analysis included", {
+test_that("flowchart: drawn left to right from the decision map, every analysis included", {
   tree <- dt_flow_layout(dt_flow_tree())
   leaves <- character(); deep <- 0
   walk <- function(nd) { deep <<- max(deep, nd$depth); if (nd$leaf) leaves <<- c(leaves, nd$id); for (ch in nd$children) {
@@ -300,15 +304,24 @@ test_that("flowchart: drawn top to bottom from the decision map, every analysis 
   walk(tree)
   leaf_ids <- names(DTREE)[vapply(DTREE, function(n) isTRUE(n$leaf), TRUE)]
   expect_setequal(unique(leaves), leaf_ids)                        # every analysis appears
-  kids <- function(nd) if (!length(nd$children)) nd$col else unlist(lapply(nd$children, kids))
-  expect_equal(sort(kids(tree)), seq(0, length(kids(tree)) - 1))   # leaves side by side, no overlap
-  cc <- vapply(tree$children, `[[`, 0, "col")
-  expect_equal(tree$col, (min(cc) + max(cc)) / 2)                  # root centred above its branches
+  kids <- function(nd) if (!length(nd$children)) nd$row else unlist(lapply(nd$children, kids))
+  expect_equal(sort(kids(tree)), seq(0, length(kids(tree)) - 1))   # leaves stacked in rows, no overlap
+  cc <- vapply(tree$children, `[[`, 0, "row")
+  expect_equal(tree$row, (min(cc) + max(cc)) / 2)                  # root centred beside its branches
   svg <- dt_flow_svg(TRUE, 0.6)
   expect_match(svg, "^<svg"); expect_equal(lengths(regmatches(svg, gregexpr("dt_jump", svg))), length(leaves))
+  wh <- as.numeric(regmatches(svg, regexpr("(?<=viewBox=\"0 0 )[0-9.]+ [0-9.]+", svg, perl = TRUE)) |> strsplit(" ") |> unlist())
+  expect_gt(wh[2], wh[1])                                          # horizontal tree: taller than wide
+  expect_lt(wh[1], 260 * (deep + 1))                               # one column per level, not one per analysis
   expect_false(grepl("dt_jump", dt_flow_svg(FALSE)))               # downloadable version has no app links
   # merged branches: 'Yes' and 'Let Plotwise check' lead to the same analysis, drawn once with both answers
   expect_true(any(grepl("Yes / Let Plotwise check", svg, fixed = TRUE)))
+  # one branch only: starts at the chosen answer and keeps the full path for the click-through
+  br <- dt_flow_branches(); expect_equal(unname(br[1]), "start"); expect_true(all(br[-1] %in% names(DTREE)))
+  sub <- dt_flow_svg(TRUE, 1, "cmp_what")
+  expect_lt(lengths(regmatches(sub, gregexpr("dt_jump", sub))), length(leaves))
+  expect_match(sub, "start|cmp_what|", fixed = TRUE)
+  expect_equal(dt_flow_svg(FALSE, 1, "not-a-node"), dt_flow_svg(FALSE, 1))
 })
 
 test_that("graph options: axis text, bracket position, SuperPlot, volcano, heatmaps and forest plot", {
@@ -418,4 +431,111 @@ test_that("labels avoid overlaps, footnote alignment, heatmap label alignment", 
     expect_s3_class(build_plot(tb, list(graph_type = "heatmap", legend_pos = pos, legend_box = bx)), "patchwork")
   expect_equal(legend_rows(c("A", "B"), list(legend_pos = "right")), NULL)
   expect_gt(legend_rows(c("Blue male", "Blue female", "Orange male", "Orange female"), list(legend_pos = "bottom", width = 3)), 1)
+})
+
+test_that("advisor best-practice upgrades and residual/Cochran/CLT checks work", {
+  # 1. RM-ANOVA residuals with strong condition shifts stay normal -> rm_anova
+  set.seed(1)
+  rm <- list(type = "column", paired = TRUE,
+             data = data.frame(T0 = rnorm(12, 10, 1), T1 = rnorm(12, 20, 1), T2 = rnorm(12, 35, 1)))
+  expect_equal(advise(rm, "compare")$test, "rm_anova")
+
+  # 2. Simple linear regression checks residual normality and spread, not X normality
+  set.seed(12)
+  xg <- c(1, 2, 4, 8, 16, 32, 64, 128)
+  xy_reg <- list(type = "xy", paired = FALSE, data = data.frame(X = xg, Y = 2 + 0.5 * xg + rnorm(8, 0, 0.5)))
+  ar <- advise(xy_reg, "regression")
+  expect_equal(ar$test, "linreg")
+  expect_true(all(c("Normality of residuals", "Constant spread") %in% ar$checks$check))
+  expect_false(any(grepl("Normality of X and Y", ar$checks$check)))
+  expect_equal(ar$checks$status[ar$checks$check == "Normality of residuals"], "ok")
+  expect_equal(ar$checks$status[ar$checks$check == "Constant spread"], "ok")
+
+  # 3. Two-way ANOVA checks residual skewness (not raw value skewness) and verifies log improves fit
+  set.seed(13)
+  g_norm <- list(type = "grouped", paired = FALSE, data = data.frame(
+    A = rep(c("A1", "A2"), each = 16), B = rep(rep(c("B1", "B2"), each = 8), 2),
+    V = c(rnorm(8, 10, 1), rnorm(8, 10, 1), rnorm(8, 10, 1), rnorm(8, 40, 1))))
+  expect_equal(advise(g_norm, "twoway")$test, "twoway_anova")
+  g_log <- list(type = "grouped", paired = FALSE, data = data.frame(
+    A = rep(c("A1", "A2"), each = 24), B = rep(rep(c("B1", "B2"), each = 12), 2),
+    V = exp(c(rnorm(12, 1, 0.7), rnorm(12, 2.5, 0.7), rnorm(12, 1.5, 0.7), rnorm(12, 3.5, 0.7)))))
+  expect_equal(advise(g_log, "twoway")$test, "twoway_log")
+
+  # 4. Large-n CLT rule keeps Welch t for n >= 50 with mild/moderate skew
+  set.seed(14)
+  big_skew <- list(type = "column", paired = FALSE,
+                   data = data.frame(A = rgamma(60, shape = 3, rate = 1), B = rgamma(60, shape = 3, rate = 1) + 1))
+  ab <- advise(big_skew, "compare")
+  expect_equal(ab$test, "welch_t")
+  expect_equal(ab$checks$status[ab$checks$check == "Normality (each group)"], "warn")
+
+  # 5. Contingency Cochran (1954) & 2x2 rules
+  c2_big <- list(type = "contingency", data = data.frame(G = c("A", "B"), Y = c(30, 15), N = c(70, 85)))
+  expect_equal(advise(c2_big, "association")$test, "chisq")
+  c2_small <- list(type = "contingency", data = data.frame(G = c("A", "B"), Y = c(1, 6), N = c(7, 2)))
+  expect_equal(advise(c2_small, "association")$test, "fisher")
+  c3_ok <- list(type = "contingency", data = data.frame(G = c("A", "B", "C"), X1 = c(16, 16, 8), X2 = c(16, 16, 8), X3 = c(8, 8, 4)))
+  expect_equal(advise(c3_ok, "association")$test, "chisq")
+  c3_bad <- list(type = "contingency", data = data.frame(G = c("A", "B", "C"), X1 = c(18, 18, 2), X2 = c(18, 18, 2), X3 = c(2, 2, 0)))
+  expect_equal(advise(c3_bad, "association")$test, "fisher")
+
+  # 6. Survival non-PH stays km_logrank with warning, and km_gehan is labelled Peto-Peto
+  cross_surv <- list(type = "survival", data = data.frame(
+    Time = c(1, 2, 3, 4, 15, 16, 17, 18, 19, 20, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14.5),
+    Event = rep(1, 20), Group = rep(c("A", "B"), each = 10)))
+  asv <- advise(cross_surv, "km")
+  expect_equal(asv$test, "km_logrank")
+  expect_equal(asv$checks$status[asv$checks$check == "Proportional hazards"], "warn")
+  rp_surv <- run_analysis(cross_surv, "km_gehan")
+  expect_match(rp_surv$label, "Peto-Peto")
+  expect_match(rp_surv$main$Test, "Peto-Peto")
+  expect_false(grepl("Gehan-Breslow", rp_surv$label))
+
+  # 7. Bootstrap single independence check & zero-SD guard
+  ae <- advise(sample_table("column"), "estimate")
+  expect_equal(sum(grepl("^Independen", ae$checks$check)), 1)
+  zero_sd <- list(type = "column", paired = FALSE, data = data.frame(A = rep(5, 6), B = c(4, 5, 6, 7, 8, 9)))
+  expect_no_error(cc <- column_checks(zero_sd))
+  expect_match(cc$checks$result[cc$checks$check == "Equal variances (Brown-Forsythe)"], "SD = 0")
+
+  # 8. Volcano narrow-range positive warning
+  logged_m <- list(type = "multivariable", data = data.frame(
+    Group = rep(c("Ctrl", "Trt"), each = 4),
+    V1 = c(6.1, 6.4, 6.2, 6.3, 8.1, 8.4, 8.2, 8.3),
+    V2 = c(7.0, 7.2, 6.9, 7.1, 7.1, 7.3, 7.0, 7.2)))
+  av <- advise(logged_m, "volcano")
+  expect_equal(av$checks$status[av$checks$check == "Scale"], "warn")
+  em <- advise(example_table("metabolites"), "volcano")
+  expect_equal(em$checks$status[em$checks$check == "Scale"], "ok")
+
+  # 9. RM-ANOVA unconditional Greenhouse-Geisser
+  cg <- example_table("chick_growth")
+  r_rm <- run_analysis(cg, "rm_anova")
+  l_cg <- column_long(cg); l_cg$subject <- factor(l_cg$subject)
+  ref_gg <- rstatix::get_anova_table(rstatix::anova_test(l_cg, dv = value, wid = subject, within = group), correction = "GG")
+  expect_equal(r_rm$p, ref_gg$p[1])
+  expect_equal(r_rm$main$DFn, ref_gg$DFn[1])
+  expect_true("Sphericity" %in% advise(cg, "compare")$checks$check)
+
+  # 10. Decision map covers registered analyses and keeps scalar alt strings
+  leaves <- Filter(function(n) isTRUE(n$leaf) && !isTRUE(n$power), DTREE)
+  leaf_tests <- vapply(leaves, `[[`, "", "test")
+  leaf_alts <- unlist(lapply(leaves, function(n) n$alt))
+  expect_true(all(vapply(leaves, function(n) is.null(n$alt) || (is.character(n$alt) && length(n$alt) == 1), TRUE)))
+  expect_true(all(c(leaf_tests, leaf_alts) %in% names(TESTS)))
+  expect_setequal(unique(c(leaf_tests, leaf_alts)), setdiff(names(TESTS), "student_t"))
+})
+
+test_that("advisor: normal groups with unequal spreads go to Welch's ANOVA, skew and outliers to Kruskal-Wallis", {
+  col <- function(...) list(type = "column", data = data.frame(...), paired = FALSE,
+                            design = list(value = "unit", unit_name = "animal", sub_name = "measurement", declared = TRUE))
+  share <- function(gen, test, n = 60) { set.seed(10); mean(replicate(n, advise(gen(), "compare")$test) == test) }
+  # pooled residuals of normal groups with SDs 1/4/8 look non-normal (a mixture); that must not trigger a rank test
+  expect_gt(share(function() col(A = rnorm(12, 0, 1), B = rnorm(12, 1, 4), C = rnorm(12, 2, 8)), "welch_anova"), 0.85)
+  expect_gt(share(function() col(A = rlnorm(12), B = rlnorm(12, .5), C = rlnorm(12, 1)), "kruskal"), 0.85)
+  expect_gt(share(function() col(A = c(rnorm(11), 8), B = rnorm(12, 1), C = rnorm(12, 2)), "kruskal"), 0.95)
+  set.seed(1); a <- advise(col(A = rnorm(12, 0, 1), B = rnorm(12, 1, 4), C = rnorm(12, 2, 8)), "compare")
+  expect_equal(a$test, "welch_anova")
+  expect_match(a$checks$detail[a$checks$check == "Normality of residuals"], "different spreads")
 })

@@ -61,6 +61,29 @@ test_that("recommendations follow the types and roles, and build valid tables", 
   x <- run(list(outcome = NULL, predictors = "Treatment")); expect_equal(x$r$key, "multivariable"); expect_equal(x$tb$type, "multivariable")
   expect_equal(guess_reference(c("Drug A", "Placebo", "Drug B")), "Placebo"); expect_equal(guess_reference(c("Low", "High")), "Low")
   expect_equal(guess_reference(c("2", "3", "1")), "1")
+  # 3-category outcome with multiple predictors is flagged as not supported (not routed to binary logistic)
+  d3 <- d; d3$Outcome3 <- rep(c("Low", "Med", "High"), length.out = nrow(d3)); p3 <- profile_dataset(d3)
+  rmul <- recommend_dataset(d3, p3, list(outcome = "Outcome3", predictors = c("Treatment", "Glucose")))
+  expect_false(rmul$ready); expect_equal(rmul$key, "multinomial")
+  # ordinal outcome with multiple predictors recommends ordinal logistic regression
+  rord <- recommend_dataset(d, p, list(outcome = "Severity", predictors = c("Treatment", "Glucose")))
+  expect_equal(rord$key, "ordinal_regression")
+  expect_equal(rord$test, "ordinal_reg")
+  expect_true(rord$ready)
+  # multivariable Cox regression, count regression, and paired ROC comparison alternative
+  lg <- example_table("lung_cox")
+  rlg <- recommend_dataset(lg$data, profile_dataset(lg$data), lg$roles)
+  expect_equal(rlg$key, "cox_regression"); expect_equal(rlg$test, "multi_cox"); expect_true(rlg$ready)
+  tlg <- build_from_dataset(lg$data, profile_dataset(lg$data), lg$roles, rlg)
+  expect_equal(tlg$roles$time, "Days"); expect_equal(tlg$roles$event, "Event")
+  qc <- example_table("quine_count")
+  pqc <- set_column_type(profile_dataset(qc$data), qc$data, "Days absent", "count")
+  rqc <- recommend_dataset(qc$data, pqc, qc$roles)
+  expect_equal(rqc$key, "count_regression"); expect_equal(rqc$test, "negbin_reg"); expect_true(rqc$ready)
+  br <- example_table("birthwt_reg"); br$roles$outcome <- "Low birth weight"
+  rbr <- recommend_dataset(br$data, profile_dataset(br$data), br$roles)
+  expect_equal(rbr$key, "logistic_regression")
+  expect_true("roc_compare" %in% vapply(rbr$alternatives, `[[`, "", "test"))
 })
 
 test_that("an ID column decides independent, paired or nested", {
@@ -113,11 +136,13 @@ test_that("decision-map regression leaves run on their example, and assistant ch
   expect_true(any(tr$Step == "Data preparation")); expect_true(any(grepl("Weight", tr$Detail[tr$Step == "Data preparation"])))
 })
 
-test_that("two factors with a repeated ID: repeated measures are flagged, sub-samples are averaged", {
+test_that("two factors with a repeated ID: routes to two-way RM/mixed ANOVA, sub-samples are averaged", {
   rm <- data.frame(Mouse = rep(1:6, each = 3), Treatment = rep(c("Control", "Drug"), each = 9), Day = rep(c("D0", "D7", "D14"), 6), W = 20 + (1:18) / 3)
   p <- profile_dataset(rm); ro <- list(outcome = "W", predictors = c("Treatment", "Day"), id = "Mouse")
   rec <- recommend_dataset(rm, p, ro)
-  expect_false(rec$ready); expect_true(any(grepl("repeated measures", rec$reasons)))
+  expect_true(rec$ready); expect_equal(rec$test, "twoway_rm"); expect_equal(rec$table_type, "grouped")
+  tb_rm <- build_from_dataset(rm, p, ro, rec)
+  expect_equal(tb_rm$type, "grouped"); expect_equal(ncol(tb_rm$data), 4); expect_true(isTRUE(tb_rm$paired))
   a <- rec$alternatives[[1]]; expect_equal(a$group, "Treatment")
   tb <- build_from_dataset(rm, p, ro, utils::modifyList(rec, a))
   expect_equal(tb$type, "nested"); expect_setequal(as.character(unique(nested_long(tb)$unit)), as.character(1:6))

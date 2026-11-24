@@ -89,4 +89,49 @@ test_that("rule trail, versions and the SAMPL methods paragraph", {
   expect_identical(back$x, d$x)
 })
 
+test_that("extended general analyses reproduce p and effect size in standalone R scripts", {
+  check_reproduces(pg, "anova_dunnett", list(control_group = "Control"))
+  check_reproduces(pg, "anova_dunnett", list(control_group = "Treatment 1"), label = "dunnett custom ctrl")
+  check_reproduces(sample_table("nested"), "anova_dunnett", label = "nested dunnett")
+  check_reproduces(sl, "bland_altman")
+  check_reproduces(sl, "icc", list(icc_model = "twoway_agree", icc_unit = "single"), label = "icc agree single")
+  check_reproduces(sl, "icc", list(icc_model = "twoway_cons", icc_unit = "average"), label = "icc cons avg")
+  check_reproduces(example_table("trees"), "kendall")
+
+  cm <- example_table("chick_mixed")
+  check_reproduces(cm, "twoway_rm", label = "twoway_rm complete GG")
+  cm_inc <- cm; cm_inc$data <- cm_inc$data[-c(2, 11), , drop = FALSE]
+  check_reproduces(cm_inc, "twoway_rm", label = "twoway_rm incomplete REML")
+
+  bw <- example_table("birthwt")
+  check_reproduces(bw, "mcnemar")
+  check_reproduces(bw, "goodness_of_fit", list(gof_expected = "1, 3"), label = "gof binom")
+  gof3 <- list(type = "contingency", data = data.frame(Row = "Observed", A = 45, B = 30, C = 25))
+  check_reproduces(gof3, "goodness_of_fit", list(gof_expected = "2, 1, 1"), label = "gof chisq 3")
+  gof_mc <- list(type = "contingency", data = data.frame(Row = "Observed", A = 6, B = 2, C = 1))
+  check_reproduces(gof_mc, "goodness_of_fit", label = "gof monte carlo")
+  check_reproduces(example_table("esoph_trend"), "cochran_armitage")
+  check_reproduces(bw, "diag_2x2")
+  check_reproduces(bw, "cohens_kappa", label = "kappa 2x2")
+  k3 <- list(type = "contingency", data = data.frame(R1 = c("Low", "Med", "High"), Low = c(18, 3, 1), Med = c(2, 14, 4), High = c(0, 3, 15)))
+  check_reproduces(k3, "cohens_kappa", list(kappa_weights = "quadratic"), label = "kappa quadratic")
+
+  am <- example_table("aml")
+  check_reproduces(am, "rmst", label = "rmst 2 group")
+  am1 <- am; am1$data <- am1$data[, 1:2]
+  check_reproduces(am1, "rmst", label = "rmst 1 group")
+  rm3 <- list(type = "survival", data = data.frame(Time = c(2, 5, 7, 10, 12, 3, 6, 9, 14, 15, 8, 11, 16, 18, 20),
+                                                   Event = c(1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1),
+                                                   Group = rep(c("A", "B", "C"), each = 5)))
+  check_reproduces(rm3, "rmst", label = "rmst 3 group")
+
+  check_reproduces(example_table("iris"), "cronbach_alpha")
+  check_reproduces(example_table("lung_cox"), "multi_cox")
+  check_reproduces(example_table("quine_count"), "poisson_reg")
+  check_reproduces(example_table("quine_count"), "negbin_reg")
+  check_reproduces(example_table("housing_ord"), "ordinal_reg")
+  br <- example_table("birthwt_reg"); br$roles$outcome <- "Low birth weight"
+  check_reproduces(br, "roc_compare")
+})
+
 withr_restore()

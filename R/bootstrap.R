@@ -71,12 +71,12 @@ small_n_note <- function(ns) {
 }
 
 #' Conditions for a valid bootstrap, as check rows for the Analyze page
-boot_conditions <- function(groups, paired = FALSE, stat = "mean", unit = "group") {
+boot_conditions <- function(groups, paired = FALSE, stat = "mean", unit = "group", include_indep = TRUE) {
   ns <- lengths(groups); nmin <- min(ns); t <- boot_tier(nmin)
   sk <- vapply(groups, function(x) if (length(x) > 2 && stats::sd(x) > 0) mean((x - mean(x))^3) / stats::sd(x)^3 else 0, 0)
   nd <- vapply(groups, function(x) length(unique(x)), 0)
   rows <- rbind(
-    check_row("Independent observations", if (paired) "pairs are resampled" else "each value = one subject",
+    if (isTRUE(include_indep)) check_row("Independent observations", if (paired) "pairs are resampled" else "each value = one subject",
               "ok", if (paired) "Each pair must come from a different subject, and pairs must not influence each other."
                     else "Each value must come from a different, independent subject. Several values from the same animal, patient or culture (clustered data) or measurements over time violate this; average them per subject first."),
     check_row("Sample size for the bootstrap", sprintf("smallest %s n = %d \u2192 %s", unit, nmin, BOOT_TIERS$verdict[t]),
@@ -86,6 +86,13 @@ boot_conditions <- function(groups, paired = FALSE, stat = "mean", unit = "group
   if (any(abs(sk) > 1))
     rows <- rbind(rows, check_row("Skewness / outliers", sprintf("max |skewness| = %.1f", max(abs(sk))), if (nmin >= 35) "ok" else "warn",
                                   "Strongly skewed data or outliers: the bootstrap shows the skew honestly, but needs larger samples to be accurate. Consider the median or a log scale."))
+  if (!paired && length(groups) >= 2) {
+    sds <- vapply(groups, stats::sd, 0)
+    if (all(is.finite(sds)) && min(sds) > 0 && (max(sds) / min(sds) > 2) && (min(ns) != max(ns)))
+      rows <- rbind(rows, check_row("Unequal spreads and sizes",
+                                    sprintf("SD ratio = %.2f; n = %s", max(sds) / min(sds), paste(ns, collapse = "/")), "warn",
+                                    "The unstudentized permutation test assumes equal distributions under the null; with unequal spreads and unequal group sizes, rely on the bootstrap CI rather than the permutation p value alone (Chung & Romano 2013)."))
+  }
   if (stat == "median" && (any(nd < 10) || nmin < 15))
     rows <- rbind(rows, check_row("Median with few distinct values", sprintf("fewest distinct values in a group: %d", min(nd)), "warn",
                                   "The bootstrap distribution of a median is lumpy when samples are small or values are tied, so its interval is less reliable than for the mean."))

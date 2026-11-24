@@ -110,8 +110,8 @@ detect_column <- function(v, name) {
     if (any(k == "comma")) add("decimal_comma", which(k == "comma"), ex("comma"), "Decimal commas (e.g. 12,5) are read as text, so these values would be lost.", "Read the comma as a decimal point")
     if (any(k == "unit")) add("units", which(k == "unit"), ex("unit"), "Units typed into the cells (e.g. 5 mg) make the cells text.", "Keep the number, drop the unit (put the unit in the column name)")
     if (any(k %in% c("censored_lt", "censored_gt"))) add("censored", which(k %in% c("censored_lt", "censored_gt")), paste(ex("censored_lt"), ex("censored_gt")),
-      "Values like <0.1 or >100 are outside the measurable range. They are not exact numbers; analysing them as exact would bias results.", "Treat as missing (or use half the limit for '<' values)")
-    if (any(k == "below_lod")) add("below_lod", which(k == "below_lod"), ex("below_lod"), "'Not detected' entries are below the detection limit, not missing at random.", "Treat as missing (or enter half the detection limit)")
+      "Values like <0.1 or >100 are outside the measurable range. They are not exact numbers; analysing them as exact would bias results. Replacing nondetects with half the limit is a rough convention that can bias spread when many values are censored (Helsel 2006).", "Treat as missing (or use half the limit for '<' values)")
+    if (any(k == "below_lod")) add("below_lod", which(k == "below_lod"), ex("below_lod"), "'Not detected' entries are below the detection limit, not missing at random. Replacing nondetects with half the limit can bias spread when many values are below detection (Helsel 2006).", "Treat as missing (or enter half the detection limit)")
     xv <- pc$value[k == "ok"]; ux <- unique(xv)
     if (out$type == "number" && length(xv) >= 10 && length(ux) >= 3 && length(ux) <= 5 && all(ux == round(ux)) && !grepl(COUNT_NAME, tolower(name)))
       add("coded_category", integer(), paste(sort(ux), collapse = ", "),
@@ -256,7 +256,17 @@ recommend_dataset <- function(d, prof, roles) {
   cc <- stats::complete.cases(d[used]) & Reduce(`&`, lapply(used, function(c) { v <- trimws(as.character(d[[c]])); !is.na(v) & v != "" }), TRUE)
   miss_txt <- if (any(!cc)) sprintf("%d of %d rows have a missing value in a column used here and are left out (complete cases).", sum(!cc), nrow(d)) else NULL
   if (!is.null(roles$time) && nzchar(roles$time) && !is.null(roles$event) && nzchar(roles$event)) {
-    g <- xs[vapply(xs, function(c) ty(c) %in% c("category", "binary", "ordinal"), TRUE)][1]
+    ty_xs <- vapply(xs, ty, "")
+    g <- xs[ty_xs %in% c("category", "binary", "ordinal")][1]
+    if (length(xs) >= 2 || (length(xs) == 1 && ty_xs[1] %in% c("number", "count"))) {
+      alts <- if (!is.na(g)) list(list(key = "survival", title = sprintf("Kaplan-Meier curves by '%s' (log-rank)", g),
+                                        test = "km_logrank", table_type = "survival", group = g)) else list()
+      return(c(r("cox_regression", "Multivariable Cox proportional hazards regression", "multi_cox", "dataset",
+                 c(sprintf("'%s' is time-to-event with status '%s' and predictors %s: Cox regression estimates adjusted hazard ratios.", roles$time, roles$event, paste(xs, collapse = ", ")),
+                   if (!is.null(id) && nzchar(id)) sprintf("Using ID '%s'.", id) else NULL, miss_txt),
+                 alternatives = alts),
+               list(n_used = sum(cc), n_dropped = sum(!cc))))
+    }
     return(c(r("survival", "Kaplan-Meier curves and log-rank test", "km_logrank", "survival",
                c(sprintf("'%s' is the time and '%s' says whether the event happened.", roles$time, roles$event),
                  if (!is.na(g)) sprintf("Groups are compared by '%s'.", g) else "No group column: one survival curve is estimated.", miss_txt)),
@@ -284,24 +294,60 @@ recommend_dataset <- function(d, prof, roles) {
                      none = "No ID column: each row is assumed to be an independent unit (animal, patient, sample). If rows repeat the same unit, choose the ID column.")
   multi <- length(xs) >= 2 && !(length(xs) == 2 && length(cats) == 2 && ty_y %in% c("number", "count"))
   if (ty_y %in% c("number", "count", "ordinal")) {
-    if (multi) return(c(r("linear_regression", "Multiple linear regression", "multi_linreg", "dataset",
-      c(sprintf("'%s' is %s and there are %d predictors (%s): regression estimates each one's effect while adjusting for the others.", y,
-                if (ty_y == "count") "a count (treated as a number)" else "a number", length(xs), paste(xs, collapse = ", ")),
-        if (st %in% c("crossed", "nested", "crossed_sub")) "Rows repeat the same ID; ordinary regression assumes independent rows (consider averaging per ID or a mixed model)." else unit_txt, miss_txt)),
-      list(n_used = sum(cc), n_dropped = sum(!cc))))
+    if (multi) {
+      if (ty_y == "ordinal") {
+        n_ord <- length(unique(stats::na.omit(trimws(as.character(d[[y]][cc])))))
+        if (n_ord >= 3) {
+          return(c(r("ordinal_regression", "Ordinal logistic regression (proportional odds)", "ordinal_reg", "dataset",
+            c(sprintf("'%s' is an ordered category (%d levels) with %d predictors (%s): ordinal logistic regression estimates cumulative odds ratios without treating categories as equally spaced numbers (McCullagh 1980; Liddell & Kruschke 2018).",
+                      y, n_ord, length(xs), paste(xs, collapse = ", ")),
+              if (st %in% c("crossed", "nested", "crossed_sub")) "Rows repeat the same ID; ordinary regression assumes independent rows." else unit_txt, miss_txt)),
+            list(n_used = sum(cc), n_dropped = sum(!cc))))
+        }
+      }
+      if (ty_y == "count") {
+        yv_num <- suppressWarnings(as.numeric(d[[y]][cc]))
+        if (all(is.finite(yv_num) & yv_num >= 0 & yv_num == round(yv_num))) {
+          tmp_tbl <- list(type = "dataset", data = d[cc, , drop = FALSE], roles = list(outcome = y, predictors = xs), types = lapply(prof[c(y, xs)], `[[`, "type"))
+          od <- tryCatch({
+            rf_c <- regression_frame(tmp_tbl, "linear")
+            poisson_overdisp_test(stats::glm(rf_c$formula, data = rf_c$data, family = stats::poisson()))
+          }, error = function(e) list(overdispersed = FALSE, phi = 1))
+          t_cnt <- if (isTRUE(od$overdispersed)) "negbin_reg" else "poisson_reg"
+          return(c(r("count_regression", if (t_cnt == "negbin_reg") "Negative-binomial count regression" else "Poisson count regression",
+            t_cnt, "dataset",
+            c(sprintf("'%s' is a non-negative count with %d predictors (%s): count regression estimates incidence rate ratios on the log scale.",
+                      y, length(xs), paste(xs, collapse = ", ")),
+              if (isTRUE(od$overdispersed)) sprintf("Counts show overdispersion (variance > mean, φ = %.2f), so negative-binomial regression is safer than Poisson (Cameron & Trivedi 1990).", od$phi)
+              else "Count spread is consistent with Poisson regression (negative-binomial is also available).",
+              if (st %in% c("crossed", "nested", "crossed_sub")) "Rows repeat the same ID; ordinary regression assumes independent rows." else unit_txt, miss_txt)),
+            list(n_used = sum(cc), n_dropped = sum(!cc))))
+        }
+      }
+      desc_y <- switch(ty_y,
+                       count = "a count",
+                       ordinal = "an ordered category (only 2 levels present here)",
+                       "a number")
+      return(c(r("linear_regression", "Multiple linear regression", "multi_linreg", "dataset",
+        c(sprintf("'%s' is %s and there are %d predictors (%s): regression estimates each one's effect while adjusting for the others.", y,
+                  desc_y, length(xs), paste(xs, collapse = ", ")),
+          if (st %in% c("crossed", "nested", "crossed_sub")) "Rows repeat the same ID; ordinary regression assumes independent rows (consider averaging per ID or a mixed model)." else unit_txt, miss_txt)),
+        list(n_used = sum(cc), n_dropped = sum(!cc))))
+    }
     if (length(cats) == 2) {
       if (!is.null(id) && nzchar(id)) {                    # with an ID: is it repeated across the levels of a factor?
         idv <- trimws(as.character(d[[id]][cc]))
         within <- vapply(cats, function(f) { fv <- trimws(as.character(d[[f]][cc])); any(tapply(fv, idv, function(x) length(unique(x))) > 1) }, TRUE)
         if (any(within)) {
           rep_f <- cats[within]; btw <- cats[!within]
-          reasons <- c(sprintf("The same '%s' is measured at several levels of %s (repeated measures). A two-way ANOVA would treat these measurements as independent, which overstates n.", id, paste0("'", rep_f, "'", collapse = " and ")),
-                       "Plotwise does not fit a repeated-measures two-way model yet.",
-                       if (length(btw) == 1) sprintf("A valid option: summarise each %s by one value (its mean over %s) and compare '%s' with n = number of %s values.", id, rep_f, btw, id),
+          reasons <- c(sprintf("The same '%s' is measured across levels of %s: a two-way repeated-measures / mixed ANOVA accounts for within-%s correlation (Greenhouse-Geisser when complete, or REML mixed model when incomplete).",
+                               id, paste0("'", rep_f, "'", collapse = " and "), id),
+                       if (length(btw) == 1) sprintf("Alternative: summarise each %s by its mean over %s and compare '%s'.", id, rep_f, btw),
                        miss_txt)
           alts <- if (length(btw) == 1) list(list(key = "compare", title = sprintf("Compare '%s' on one value per %s", btw, id), test = NA, table_type = "nested",
                                                 group = btw, ordinal = FALSE, structure = "nested", n_used = sum(cc), n_dropped = sum(!cc))) else list()
-          return(c(r("twoway", "Repeated measures over two factors", NA, NA, reasons, ready = FALSE, alternatives = alts), list(n_used = sum(cc), n_dropped = sum(!cc))))
+          return(c(r("twoway_rm", "Two-way repeated-measures / mixed ANOVA", "twoway_rm", "grouped", reasons, ready = TRUE, alternatives = alts),
+                   list(a = cats[1], b = cats[2], id_col = id, n_used = sum(cc), n_dropped = sum(!cc))))
         }
       }
       return(c(r("twoway", "Two-way ANOVA", "twoway_anova", "grouped",
@@ -324,8 +370,16 @@ recommend_dataset <- function(d, prof, roles) {
       list(x = nums, n_used = sum(cc), n_dropped = sum(!cc))))
   }
   if (ty_y %in% c("binary", "category")) {
-    if (multi || (length(nums) >= 1 && ty_y == "binary" && length(xs) >= 2)) return(c(r("logistic_regression", "Logistic regression", "logistic", "dataset",
-      c(sprintf("'%s' is yes/no and there are several predictors (%s): logistic regression gives an odds ratio for each, adjusted for the others.", y, paste(xs, collapse = ", ")), unit_txt, miss_txt)),
+    if (ty_y == "binary" && (multi || (length(nums) >= 1 && length(xs) >= 2))) {
+      alts <- if (length(nums) >= 2) list(list(key = "roc_compare", title = sprintf("Compare ROC curves (%s vs %s; DeLong)", nums[1], nums[2]),
+                                               test = "roc_compare", table_type = "dataset")) else list()
+      return(c(r("logistic_regression", "Logistic regression", "logistic", "dataset",
+        c(sprintf("'%s' is yes/no and there are several predictors (%s): logistic regression gives an odds ratio for each, adjusted for the others.", y, paste(xs, collapse = ", ")), unit_txt, miss_txt),
+        alternatives = alts), list(n_used = sum(cc), n_dropped = sum(!cc))))
+    }
+    if (ty_y == "category" && length(xs) >= 2) return(c(r("multinomial", "Outcome with 3+ categories and several predictors", NA, NA,
+      c(sprintf("'%s' has more than two categories and there are %d predictors. Binary logistic regression only handles yes/no outcomes; multinomial logistic regression is not in Plotwise yet.", y, length(xs)),
+        "Compare one categorical predictor at a time (contingency table), or combine outcome categories into two groups if scientifically justified.", miss_txt), ready = FALSE),
       list(n_used = sum(cc), n_dropped = sum(!cc))))
     if (length(cats) == 1) return(c(r("association", "Association between two categories", "fisher", "contingency",
       c(sprintf("'%s' and '%s' are both categories: a contingency table with Fisher's exact or chi-square test (odds ratio and relative risk for 2 × 2).", y, cats), unit_txt, miss_txt)),
@@ -369,6 +423,11 @@ build_from_dataset <- function(d, prof, roles, rec) {
       if (!is.null(idc) && any(duplicated(paste(d[[idc]], tw$a, tw$b, sep = "\r")))) {      # sub-samples: one mean per ID and cell
         tw$id <- trimws(as.character(d[[idc]])); tw <- stats::aggregate(y ~ a + b + id, tw, mean); tw$id <- NULL }
       list(type = "grouped", paired = FALSE, design = design, level_order = lev(rec$a), data = stats::setNames(tw, c(rec$a, rec$b, y))) },
+    twoway_rm = {
+      tw <- data.frame(a = trimws(as.character(d[[rec$a]])), b = trimws(as.character(d[[rec$b]])), y = outcome_val(), id = trimws(as.character(d[[idc]])), stringsAsFactors = FALSE)
+      if (any(duplicated(paste(tw$id, tw$a, tw$b, sep = "\r")))) tw <- stats::aggregate(y ~ a + b + id, tw, mean)
+      list(type = "grouped", paired = TRUE, design = design, level_order = lev(rec$a), data = stats::setNames(tw[c("a", "b", "y", "id")], c(rec$a, rec$b, y, idc)))
+    },
     xy = list(type = "xy", paired = FALSE, design = design, data = stats::setNames(data.frame(num(rec$x), outcome_val()), c(rec$x, y))),
     association = { m <- table(factor(trimws(as.character(d[[rec$group]])), levels = lev(rec$group)), factor(trimws(as.character(d[[y]])), levels = rev(lev(y))))
       list(type = "contingency", paired = FALSE, design = design, data = cbind(stats::setNames(data.frame(rownames(m)), rec$group), as.data.frame.matrix(m, check.names = FALSE))) },
@@ -381,14 +440,24 @@ build_from_dataset <- function(d, prof, roles, rec) {
                          data = if (is.null(rec$group)) d[rec$vars] else cbind(stats::setNames(data.frame(trimws(as.character(d[[rec$group]]))), rec$group),
                                                                             as.data.frame(lapply(d[rec$vars], function(v) suppressWarnings(as.numeric(v))), check.names = FALSE))),
     describe = list(type = "column", paired = FALSE, design = design, data = stats::setNames(data.frame(outcome_val()), y)),
-    linear_regression = , logistic_regression = {
+    linear_regression = , logistic_regression = , count_regression = , ordinal_regression = , roc_compare = {
       keep <- unique(c(y, roles$predictors, idc))
       types <- lapply(stats::setNames(keep, keep), function(c) prof[[c]]$type)
-      if (rec$key == "logistic_regression") types[[y]] <- "binary"
+      if (rec$key %in% c("logistic_regression", "roc_compare")) types[[y]] <- "binary"
+      if (rec$key == "ordinal_regression") types[[y]] <- "ordinal"
       ref <- lapply(stats::setNames(roles$predictors, roles$predictors), function(c) if (types[[c]] %in% c("category", "binary", "ordinal")) roles$reference[[c]] %||% guess_reference(lev(c)))
       ref <- Filter(Negate(is.null), ref)
-      if (rec$key == "logistic_regression") ref[[y]] <- roles$reference[[y]] %||% { lv <- lev(y); setdiff(lv, guess_reference(lv))[1] }
+      if (rec$key %in% c("logistic_regression", "roc_compare")) ref[[y]] <- roles$reference[[y]] %||% { lv <- lev(y); setdiff(lv, guess_reference(lv))[1] }
+      ord_map <- if (rec$key == "ordinal_regression") stats::setNames(list(prof[[y]]$order %||% lev(y)), y) else NULL
       list(type = "dataset", paired = FALSE, design = design, data = d[keep], roles = list(outcome = y, predictors = roles$predictors, id = idc),
+           types = types, reference = ref, order = ord_map) },
+    cox_regression = {
+      keep <- unique(c(roles$time, roles$event, roles$predictors, idc))
+      types <- lapply(stats::setNames(keep, keep), function(c) prof[[c]]$type)
+      ref <- lapply(stats::setNames(roles$predictors, roles$predictors), function(c) if (types[[c]] %in% c("category", "binary", "ordinal")) roles$reference[[c]] %||% guess_reference(lev(c)))
+      ref <- Filter(Negate(is.null), ref)
+      list(type = "dataset", paired = FALSE, design = design, data = d[keep],
+           roles = list(outcome = NULL, time = roles$time, event = roles$event, predictors = roles$predictors, id = idc),
            types = types, reference = ref) },
     NULL)
   tb

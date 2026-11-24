@@ -55,12 +55,20 @@ next_steps_after_analysis <- function(res) {
   if (res$test %in% c("twoway_anova", "twoway_log") && isTRUE(res$extra$p_interaction < (res$alpha %||% 0.05)))
     s <- c(s, list(list(id = "graph:interaction", label = "Show the interaction",
                         why = "An interaction plot (non-parallel lines) shows how the effect of one factor depends on the other.")))
+  if (res$test == "twoway_rm")
+    s <- c(s, list(list(id = "graph:rm_spaghetti", label = "Show subject trajectories",
+                        why = "Shows individual subjects alongside the group means across time or conditions.")))
   if (res$test %in% c("km_logrank", "km_gehan"))
     s <- c(s, list(list(id = "goal:followup", label = "Report median follow-up",
                         why = "Journals expect median follow-up, estimated with the reverse Kaplan-Meier method.")))
   if (res$test == "km_logrank" && !is.null(res$checks) && any(res$checks$check == "Proportional hazards" & res$checks$status != "ok"))
-    s <- c(list(list(id = "run:km_gehan", label = "Switch to Gehan-Breslow-Wilcoxon",
-                     why = "Hazards are not proportional; this test weights early differences more.")), s)
+    s <- c(list(list(id = "run:rmst", label = "Switch to Restricted Mean Survival Time (RMST)",
+                     why = "Hazards may not be proportional (curves may cross or diverge late); RMST compares average survival up to τ without assuming proportional hazards."),
+                list(id = "run:km_gehan", label = "Try Peto-Peto weighted log-rank (if curves separate early)",
+                     why = "Weights early differences more (only suitable when early separation is expected, not delayed separation or crossing curves).")), s)
+  if (res$test == "rmst")
+    s <- c(s, list(list(id = "graph:rmst", label = "Plot the RMST curves",
+                        why = "Shows the Kaplan-Meier curves with the shaded area up to τ.")))
   if (res$test == "reverse_km")
     s <- c(s, list(list(id = "graph:reverse_km", label = "Plot the follow-up curve", why = "Shows the reverse Kaplan-Meier curve with its median.")))
   if (res$test == "boot_diff")
@@ -71,8 +79,22 @@ next_steps_after_analysis <- function(res) {
   if (res$test %in% c("mann_whitney", "kruskal", "welch_t", "anova", "welch_anova") && is.null(res$unit_info))
     s <- c(s, list(list(id = "run:boot_diff", label = "Estimate the difference with a bootstrap CI",
                         why = "Adds a confidence interval for the size of each difference, without assuming normality.")))
+  if (res$test == "bland_altman")
+    s <- c(s, list(list(id = "graph:bland_altman", label = "Draw the Bland-Altman plot",
+                        why = "Difference vs average of the two methods, with bias and 95% limits of agreement marked.")))
+  if (res$test == "cochran_armitage")
+    s <- c(s, list(list(id = "graph:prop_ci", label = "Plot group proportions with 95% CI",
+                        why = "Visualises the trend across ordered groups with Wilson 95% confidence intervals.")))
   if (res$test == "roc")
     s <- c(s, list(list(id = "graph:roc", label = "Draw the ROC curve", why = "Sensitivity vs 1 − specificity, with the AUC and best cut-off marked.")))
+  if (res$test == "roc_compare")
+    s <- c(s, list(list(id = "graph:roc_compare", label = "Overlay both ROC curves", why = "Compares both biomarkers on the same axes with AUCs and DeLong's p value.")))
+  if (res$test == "poisson_reg" && isTRUE(res$extra$overdisp$overdispersed))
+    s <- c(list(list(id = "run:negbin_reg", label = "Switch to Negative-binomial regression",
+                     why = "Counts are overdispersed (variance > mean); negative-binomial regression avoids falsely narrow CIs.")), s)
+  if (res$test == "cronbach_alpha")
+    s <- c(s, list(list(id = "graph:corr_heatmap", label = "Inspect inter-item correlations",
+                        why = "Shows how strongly each item correlates with every other item (spot negative or weak items).")))
   if (res$test == "dose_response")
     s <- c(s, list(list(id = "graph:dose_curve", label = "Plot the fitted curve", why = "Data with the fitted sigmoidal curve on a log X axis, with the EC50 marked.")))
   s <- c(s, list(list(id = "copy_report", label = "Copy the write-up sentence",
@@ -111,5 +133,11 @@ GLOSSARY <- list(
   "Heatmap" = "A grid of colours, one row per variable and one column per sample. Values are usually standardised per variable (z-scores) and rows and columns reordered by clustering, so similar samples and variables sit together.",
   "Axis break" = "A gap in the Y axis that lets a few very large values share a graph with small ones. It makes bar lengths misleading, so use it sparingly, mark it clearly, and consider a logarithmic axis instead.",
   "Pseudoreplication" = "Counting several measurements from the same experimental unit (cells from one animal, wells from one culture) as if they were independent. It makes n look larger than it is and p values too small. Fix it by analysing one value per unit (the unit mean) or with a mixed model.",
-  "PCA" = "Principal Component Analysis turns many correlated variables into a few uncorrelated 'components' that capture most of the variation, so you can see patterns in a 2-D plot."
+  "PCA" = "Principal Component Analysis turns many correlated variables into a few uncorrelated 'components' that capture most of the variation, so you can see patterns in a 2-D plot.",
+  "Limits of agreement" = "In a Bland-Altman method comparison, the interval (bias \u00B1 1.96 SD of the paired differences) expected to contain 95% of the differences between two measurement methods on the same sample.",
+  "ICC" = "Intraclass Correlation Coefficient: measures repeatability or agreement across multiple measurements or raters on the same subjects (0 = none, 1 = perfect), incorporating both correlation and systematic offset when absolute agreement is chosen.",
+  "Cohen's kappa" = "Chance-corrected agreement between two raters or methods classifying the same subjects into categories (\u03BA = 0 is chance agreement, \u03BA = 1 is complete agreement).",
+  "Cronbach's alpha" = "Internal consistency of a multi-item questionnaire or test score (\u03B1 = 0 to 1), showing how closely the items correlate as a group.",
+  "RMST" = "Restricted Mean Survival Time: the average event-free survival time up to a chosen time horizon \u03C4 (equal to the area under the Kaplan-Meier curve from 0 to \u03C4). Valid even when survival curves cross and proportional hazards fails.",
+  "Incidence rate ratio" = "In Poisson and negative-binomial count regression, the factor by which expected counts multiply for a 1-unit increase in a predictor (or relative to the reference category)."
 )

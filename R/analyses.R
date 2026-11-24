@@ -58,15 +58,36 @@ run_analysis <- function(tbl, test, opts = list()) {
                                        dz$unit_name, dz$unit_name), call. = FALSE)
   }
   options(plotwise.data_dec = data_decimals(tbl))
-  res <- if (test == "boot_diff") run_boot(tbl, opts, alpha) else if (test == "boot_cor") run_boot_cor(tbl, opts, alpha) else
-    if (test == "roc") run_roc(tbl, alpha) else if (test == "volcano") run_volcano(tbl, opts, alpha) else if (test == "dose_response") run_dose(tbl, opts, alpha) else switch(TESTS[[test]]$family,
-    column = run_column(tbl, test, opts, alpha),
-    xy = run_xy(tbl, test, alpha),
-    grouped = run_twoway(tbl, test, alpha),
-    survival = run_survival(tbl, test, alpha),
-    contingency = run_contingency(tbl, test, alpha),
-    multivariable = run_pca(tbl, opts),
-    dataset = if (test == "logistic") run_logistic(tbl, alpha) else run_multi_linreg(tbl, alpha)
+  res <- switch(test,
+    boot_diff = run_boot(tbl, opts, alpha),
+    boot_cor = run_boot_cor(tbl, opts, alpha),
+    roc = run_roc(tbl, alpha, opts),
+    roc_compare = run_roc_compare(tbl, opts, alpha),
+    bland_altman = run_bland_altman(tbl, alpha),
+    icc = run_icc(tbl, opts, alpha),
+    cohens_kappa = run_cohens_kappa(tbl, opts, alpha),
+    cronbach_alpha = run_cronbach_alpha(tbl, alpha),
+    mcnemar = run_mcnemar(tbl, alpha),
+    goodness_of_fit = run_goodness_of_fit(tbl, opts, alpha),
+    cochran_armitage = run_cochran_armitage(tbl, alpha),
+    diag_2x2 = run_diag_2x2(tbl, alpha),
+    twoway_rm = run_twoway_rm(tbl, alpha, opts),
+    rmst = run_rmst(tbl, opts, alpha),
+    volcano = run_volcano(tbl, opts, alpha),
+    dose_response = run_dose(tbl, opts, alpha),
+    multi_cox = run_multi_cox(tbl, alpha),
+    poisson_reg = run_poisson(tbl, alpha),
+    negbin_reg = run_negbin(tbl, alpha),
+    ordinal_reg = run_ordinal(tbl, alpha),
+    switch(TESTS[[test]]$family,
+      column = run_column(tbl, test, opts, alpha),
+      xy = run_xy(tbl, test, alpha),
+      grouped = run_twoway(tbl, test, alpha, opts),
+      survival = run_survival(tbl, test, alpha, opts),
+      contingency = run_contingency(tbl, test, alpha, opts),
+      multivariable = run_pca(tbl, opts),
+      dataset = if (test == "logistic") run_logistic(tbl, alpha, opts) else run_multi_linreg(tbl, alpha)
+    )
   )
   res$alpha <- alpha
   if (!is.na(res$p)) res$significant <- res$p < alpha
@@ -83,16 +104,23 @@ run_analysis <- function(tbl, test, opts = list()) {
   }
   if (test == "boot_cor") {
     l <- xy_long(tbl)
-    res$checks <- rbind(res$checks, boot_conditions(split(l$y, l$series), unit = "series (XY pairs)"))
+    res$checks <- rbind(res$checks, boot_conditions(split(l$y, l$series), unit = "series (XY pairs)", include_indep = FALSE))
   }
   res
 }
 
 goal_for_test <- function(test) {
   switch(test, describe = "describe", one_sample_t = , one_sample_wilcox = "one_sample",
-         pearson = , spearman = "correlation", linreg = "regression",
-         chisq = , fisher = "association", pca = "pca", volcano = "volcano", multi_linreg = , logistic = "regression_multi", roc = "roc", dose_response = "dose_response", boot_diff = "estimate", boot_cor = "correlation",
-         twoway_anova = , twoway_log = "twoway", km_logrank = , km_gehan = "km", reverse_km = "followup", "compare")
+         anova_dunnett = "compare_control", bland_altman = "agreement", icc = "icc", cronbach_alpha = "cronbach_alpha",
+         pearson = , spearman = , kendall = , boot_cor = "correlation", linreg = "regression",
+         dose_response = "dose_response",
+         chisq = , fisher = "association", mcnemar = "paired_cat", goodness_of_fit = "goodness_of_fit",
+         cochran_armitage = "trend", diag_2x2 = "diagnostic_2x2", cohens_kappa = "agreement_cat",
+         pca = "pca", volcano = "volcano",
+         multi_linreg = , logistic = , multi_cox = , poisson_reg = , negbin_reg = , ordinal_reg = "regression_multi",
+         roc = "roc", roc_compare = "roc_compare", boot_diff = "estimate",
+         twoway_anova = , twoway_log = , twoway_rm = "twoway",
+         km_logrank = , km_gehan = "km", reverse_km = "followup", rmst = "rmst", "compare")
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a
@@ -249,7 +277,15 @@ run_column <- function(tbl, test, opts, alpha) {
 
   # 3+ groups ------------------------------------------------------------------
   k <- length(g); N <- nrow(long)
+  ph <- opts$posthoc
   if (test == "anova") {
+    ph_mode <- if (identical(ph, "dunnett")) "dunnett" else if (identical(ph, "none")) "none" else "tukey"
+    if (ph_mode == "dunnett") {
+      lv <- levels(long$group)
+      ref_lvl <- opts$control_group %||% lv[1]
+      if (!ref_lvl %in% lv) ref_lvl <- lv[1]
+      long$group <- stats::relevel(long$group, ref = ref_lvl)
+    }
     fit <- stats::aov(value ~ group, data = long)
     tab <- summary(fit)[[1]]
     Fv <- tab$`F value`[1]; p <- tab$`Pr(>F)`[1]
@@ -257,19 +293,53 @@ run_column <- function(tbl, test, opts, alpha) {
     main <- data.frame(Source = c("Between groups", "Within groups (residual)"),
                        SS = tab$`Sum Sq`, df = tab$Df, MS = tab$`Mean Sq`,
                        F = c(Fv, NA), `p value` = c(p, NA), check.names = FALSE)
-    tk <- stats::TukeyHSD(fit)$group
-    # TukeyHSD names rows "B-A" (B minus A); group names may contain '-', so match against levels
-    pr <- tukey_pairs(rownames(tk), levels(long$group))
-    post <- data.frame(group1 = pr[, 2], group2 = pr[, 1], `Mean diff` = tk[, "diff"],
-                       `CI lower` = tk[, "lwr"], `CI upper` = tk[, "upr"], p_adj = tk[, "p adj"],
-                       check.names = FALSE, row.names = NULL)
+    post <- NULL; post_name <- NULL; ctrl_used <- NULL
+    if (ph_mode == "tukey") {
+      tk <- stats::TukeyHSD(fit)$group
+      pr <- tukey_pairs(rownames(tk), levels(long$group))
+      post <- data.frame(group1 = pr[, 2], group2 = pr[, 1], `Mean diff` = tk[, "diff"],
+                         `CI lower` = tk[, "lwr"], `CI upper` = tk[, "upr"], p_adj = tk[, "p adj"],
+                         check.names = FALSE, row.names = NULL)
+      post_name <- "Tukey's multiple comparisons"
+    } else if (ph_mode == "dunnett") {
+      post <- dunnett_posthoc(fit, long, ref_lvl, alpha)
+      post_name <- sprintf("Dunnett's comparisons vs '%s'", ref_lvl)
+      ctrl_used <- ref_lvl
+    }
     resid_p <- safe_shapiro(stats::residuals(fit))
     res <- anova_like_result(test, main, post, desc, p, alpha,
                              sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, η² = %.2f.",
                                      tab$Df[1], tab$Df[2], Fv, p_phrase(p), eta),
                              list(name = "η² (eta squared)", value = eta, size = effect_label(eta, "eta")),
-                             "Tukey's multiple comparisons")
+                             post_name)
     res$extra$residual_normality_p <- resid_p
+    res$extra$posthoc_mode <- ph_mode
+    if (!is.null(ctrl_used)) res$extra$control <- ctrl_used
+    res$power_hint <- list(design = "anova", k = k, means = vapply(g, mean, numeric(1)),
+                           sd = sqrt(tab$`Mean Sq`[2]))
+    return(res)
+  }
+  if (test == "anova_dunnett") {
+    lv <- levels(long$group)
+    ref_lvl <- opts$control_group %||% lv[1]
+    if (!ref_lvl %in% lv) ref_lvl <- lv[1]
+    long$group <- stats::relevel(long$group, ref = ref_lvl)
+    fit <- stats::aov(value ~ group, data = long)
+    tab <- summary(fit)[[1]]
+    Fv <- tab$`F value`[1]; p <- tab$`Pr(>F)`[1]
+    eta <- tab$`Sum Sq`[1] / sum(tab$`Sum Sq`)
+    main <- data.frame(Source = c("Between groups", "Within groups (residual)"),
+                       SS = tab$`Sum Sq`, df = tab$Df, MS = tab$`Mean Sq`,
+                       F = c(Fv, NA), `p value` = c(p, NA), check.names = FALSE)
+    do_ph <- !identical(ph, "none")
+    post <- if (do_ph) dunnett_posthoc(fit, long, ref_lvl, alpha) else NULL
+    post_name <- if (do_ph) sprintf("Dunnett's comparisons vs '%s'", ref_lvl) else NULL
+    res <- anova_like_result(test, main, post, desc, p, alpha,
+                             sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, η² = %.2f.",
+                                     tab$Df[1], tab$Df[2], Fv, p_phrase(p), eta),
+                             list(name = "η² (eta squared)", value = eta, size = effect_label(eta, "eta")),
+                             post_name)
+    res$extra$control <- ref_lvl
     res$power_hint <- list(design = "anova", k = k, means = vapply(g, mean, numeric(1)),
                            sd = sqrt(tab$`Mean Sq`[2]))
     return(res)
@@ -278,14 +348,17 @@ run_column <- function(tbl, test, opts, alpha) {
     ow <- stats::oneway.test(value ~ group, data = long, var.equal = FALSE)
     main <- data.frame(Test = "Welch's ANOVA", F = unname(ow$statistic), `df num` = unname(ow$parameter[1]),
                        `df den` = unname(ow$parameter[2]), `p value` = ow$p.value, check.names = FALSE)
-    gh <- rstatix::games_howell_test(long, value ~ group)
-    post <- data.frame(group1 = gh$group1, group2 = gh$group2, `Mean diff` = gh$estimate,
-                       `CI lower` = gh$conf.low, `CI upper` = gh$conf.high, p_adj = gh$p.adj,
-                       check.names = FALSE)
+    do_ph <- !identical(ph, "none")
+    post <- if (do_ph) {
+      gh <- rstatix::games_howell_test(long, value ~ group)
+      data.frame(group1 = gh$group1, group2 = gh$group2, `Mean diff` = gh$estimate,
+                 `CI lower` = gh$conf.low, `CI upper` = gh$conf.high, p_adj = gh$p.adj,
+                 check.names = FALSE)
+    } else NULL
     return(anova_like_result(test, main, post, desc, ow$p.value, alpha,
                              sprintf("Welch's ANOVA: F(%d, %.1f) = %.2f, %s.", as.integer(ow$parameter[1]),
                                      ow$parameter[2], ow$statistic, p_phrase(ow$p.value)),
-                             NULL, "Games-Howell comparisons"))
+                             NULL, if (do_ph) "Games-Howell comparisons" else NULL))
   }
   if (test == "kruskal") {
     kt <- stats::kruskal.test(value ~ group, data = long)
@@ -293,29 +366,35 @@ run_column <- function(tbl, test, opts, alpha) {
     eps <- max(0, (H - k + 1) / (N - k))
     main <- data.frame(Test = "Kruskal-Wallis", H = H, df = unname(kt$parameter), `p value` = kt$p.value,
                        `η²[H]` = eps, check.names = FALSE)
-    dt <- rstatix::dunn_test(long, value ~ group, p.adjust.method = "holm")
-    post <- data.frame(group1 = dt$group1, group2 = dt$group2, z = dt$statistic,
-                       `p (unadjusted)` = dt$p, p_adj = dt$p.adj, check.names = FALSE)
+    do_ph <- !identical(ph, "none")
+    post <- if (do_ph) {
+      dt <- rstatix::dunn_test(long, value ~ group, p.adjust.method = "holm")
+      data.frame(group1 = dt$group1, group2 = dt$group2, z = dt$statistic,
+                 `p (unadjusted)` = dt$p, p_adj = dt$p.adj, check.names = FALSE)
+    } else NULL
     return(anova_like_result(test, main, post, desc, kt$p.value, alpha,
                              sprintf("Kruskal-Wallis test: H(%d) = %.2f, %s.", as.integer(kt$parameter), H, p_phrase(kt$p.value)),
                              list(name = "η²[H]", value = eps, size = effect_label(eps, "eta")),
-                             "Dunn's comparisons (Holm-adjusted)"))
+                             if (do_ph) "Dunn's comparisons (Holm-adjusted)" else NULL))
   }
   if (test == "rm_anova") {
     long$subject <- factor(long$subject)
     at <- rstatix::anova_test(long, dv = value, wid = subject, within = group)
-    tab <- rstatix::get_anova_table(at, correction = "auto")
+    tab <- rstatix::get_anova_table(at, correction = "GG")
     p <- tab$p[1]
     main <- data.frame(Effect = "Treatment (within subjects)", DFn = tab$DFn[1], DFd = tab$DFd[1],
                        F = tab$F[1], `p value` = p, `Generalised η²` = tab$ges[1], check.names = FALSE)
-    pw <- rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = "holm")
-    post <- data.frame(group1 = pw$group1, group2 = pw$group2, t = pw$statistic,
-                       `p (unadjusted)` = pw$p, p_adj = pw$p.adj, check.names = FALSE)
+    do_ph <- !identical(ph, "none")
+    post <- if (do_ph) {
+      pw <- rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = "holm")
+      data.frame(group1 = pw$group1, group2 = pw$group2, t = pw$statistic,
+                 `p (unadjusted)` = pw$p, p_adj = pw$p.adj, check.names = FALSE)
+    } else NULL
     return(anova_like_result(test, main, post, desc, p, alpha,
-                             sprintf("Repeated-measures ANOVA: F(%s, %s) = %.2f, %s (sphericity correction applied automatically if needed).",
+                             sprintf("Repeated-measures ANOVA (Greenhouse-Geisser corrected): F(%s, %s) = %.2f, %s.",
                                      fmt_num(tab$DFn[1]), fmt_num(tab$DFd[1]), tab$F[1], p_phrase(p)),
                              list(name = "Generalised η²", value = tab$ges[1], size = effect_label(tab$ges[1], "eta")),
-                             "Paired t tests (Holm-adjusted)"))
+                             if (do_ph) "Paired t tests (Holm-adjusted)" else NULL))
   }
   if (test == "friedman") {
     long$subject <- factor(long$subject)
@@ -324,16 +403,44 @@ run_column <- function(tbl, test, opts, alpha) {
     W <- unname(ft$statistic) / (nsub * (k - 1))
     main <- data.frame(Test = "Friedman", `Chi-square` = unname(ft$statistic), df = unname(ft$parameter),
                        `p value` = ft$p.value, `Kendall's W` = W, check.names = FALSE)
-    pw <- suppressWarnings(rstatix::pairwise_wilcox_test(long, value ~ group, paired = TRUE, p.adjust.method = "holm"))
-    post <- data.frame(group1 = pw$group1, group2 = pw$group2, V = pw$statistic, p_adj = pw$p.adj,
-                       check.names = FALSE)
+    do_ph <- !identical(ph, "none")
+    post <- if (do_ph) {
+      pw <- suppressWarnings(rstatix::pairwise_wilcox_test(long, value ~ group, paired = TRUE, p.adjust.method = "holm"))
+      data.frame(group1 = pw$group1, group2 = pw$group2, V = pw$statistic, p_adj = pw$p.adj,
+                 check.names = FALSE)
+    } else NULL
     return(anova_like_result(test, main, post, desc, ft$p.value, alpha,
                              sprintf("Friedman test: χ²(%d) = %.2f, %s, Kendall's W = %.2f.",
                                      as.integer(ft$parameter), ft$statistic, p_phrase(ft$p.value), W),
                              list(name = "Kendall's W", value = W, size = effect_label(W, "w")),
-                             "Wilcoxon signed-rank comparisons (Holm-adjusted)"))
+                             if (do_ph) "Wilcoxon signed-rank comparisons (Holm-adjusted)" else NULL))
   }
   stop("Unknown test: ", test)
+}
+
+#' Dunnett many-to-one contrasts against a reference control level (shared by anova & anova_dunnett)
+#' Exact Dunnett many-to-one comparisons (multivariate t; Dunnett 1955) for an emmeans grid whose
+#' first level is the control. emmeans' default "dunnettx" is an approximation; "mvt" is exact up to
+#' numerical integration, which uses random draws, so a fixed seed keeps results reproducible
+#' (the user's own random-number state is restored afterwards).
+pw_dunnett <- function(em, level = 0.95) {
+  had <- exists(".Random.seed", envir = globalenv())
+  old <- if (had) get(".Random.seed", envir = globalenv()) else NULL
+  on.exit(if (had) assign(".Random.seed", old, envir = globalenv()) else if (exists(".Random.seed", envir = globalenv())) rm(".Random.seed", envir = globalenv()))
+  set.seed(1)
+  summary(emmeans::contrast(em, method = "trt.vs.ctrl", ref = 1), adjust = "mvt", infer = c(TRUE, TRUE), level = level)
+}
+
+dunnett_posthoc <- function(fit, long, ref_lvl, alpha) {
+  em <- emmeans::emmeans(fit, "group")
+  ct <- pw_dunnett(em, level = 1 - alpha)
+  trts <- vapply(strsplit(as.character(ct$contrast), " - ", fixed = TRUE), function(p2) {
+    x <- p2[1]
+    if (!x %in% levels(long$group) && sub("^\\((.*)\\)$", "\\1", x) %in% levels(long$group)) sub("^\\((.*)\\)$", "\\1", x) else x
+  }, "")
+  data.frame(group1 = ref_lvl, group2 = trts, `Mean diff` = ct$estimate,
+             `CI lower` = ct$lower.CL, `CI upper` = ct$upper.CL, t = ct$t.ratio,
+             p_adj = ct$p.value, check.names = FALSE, row.names = NULL)
 }
 
 #' Map TukeyHSD row names ("B-A") back to group levels, robust to '-' in names.
@@ -345,6 +452,17 @@ tukey_pairs <- function(rn, lv) {
 }
 
 anova_like_result <- function(test, main, post, desc, p, alpha, stat_line, effect, post_name) {
+  if (is.null(post) || !nrow(post)) {
+    s <- c(stat_line,
+           if (p < alpha) "Overall, at least one group differs from the others."
+           else "Overall, there is no evidence that the groups differ.",
+           "Omnibus test only (pairwise post-hoc comparisons were turned off).",
+           if (!is.null(effect)) sprintf("Effect size: %s = %.2f (%s).", effect$name, effect$value, effect$size),
+           if (p < alpha) sig_caution else ns_caution)
+    rep <- paste0(sub("\\.$", "", stat_line), ".")
+    return(new_result(test, main = main, posthoc = NULL, descriptives = desc, p = p, summary = s, report = rep,
+                      effect = effect, extra = list(posthoc_name = NULL)))
+  }
   post$Significant <- ifelse(post$p_adj < alpha, "Yes", "No")
   post$Summary <- p_stars(post$p_adj)
   sig_pairs <- post[post$p_adj < alpha, , drop = FALSE]
@@ -375,22 +493,30 @@ run_xy <- function(tbl, test, alpha) {
   for (sr in levels(l$series)) {
     d <- l[l$series == sr, ]
     if (nrow(d) < 3) next
-    if (test %in% c("pearson", "spearman")) {
+    if (test %in% c("pearson", "spearman", "kendall")) {
       ct <- suppressWarnings(stats::cor.test(d$x, d$y, method = test, exact = FALSE))
       r <- unname(ct$estimate)
       rows[[sr]] <- data.frame(`Y series` = sr, n = nrow(d),
-                               `r` = if (test == "pearson") r else NA, `rho` = if (test == "spearman") r else NA,
+                               `r` = if (test == "pearson") r else NA,
+                               `rho` = if (test == "spearman") r else NA,
+                               `tau` = if (test == "kendall") r else NA,
                                `CI lower` = if (!is.null(ct$conf.int)) ct$conf.int[1] else NA,
                                `CI upper` = if (!is.null(ct$conf.int)) ct$conf.int[2] else NA,
                                `R squared` = if (test == "pearson") r^2 else NA,
+                               `z` = if (test == "kendall") unname(ct$statistic) else NA,
                                `p value` = ct$p.value, check.names = FALSE)
       dirw <- if (r > 0) "positive (as X increases, Y tends to increase)" else "negative (as X increases, Y tends to decrease)"
-      s <- c(s, sprintf("%s: %s correlation, %s = %.2f (%s), %s %s",
-                        sr, dirw, if (test == "pearson") "r" else "ρ", r, effect_label(r, "r"),
+      sym <- switch(test, pearson = "r", spearman = "ρ", kendall = "τ")
+      s <- c(s, sprintf("%s: %s correlation, %s = %.2f%s, %s %s",
+                        sr, dirw, sym, r, if (test == "kendall") "" else sprintf(" (%s)", effect_label(r, "r")),
                         p_phrase(ct$p.value), if (ct$p.value < alpha) "(significant)." else "(not significant)."))
-      reps <- c(reps, sprintf("There was a %s %s correlation between %s and %s, %s(%d) = %.2f, %s.",
-                              effect_label(r, "r"), if (r > 0) "positive" else "negative", names(tbl$data)[1], sr,
-                              if (test == "pearson") "r" else "rₛ", nrow(d) - 2, r, p_phrase(ct$p.value)))
+      if (test == "kendall") s <- c(s, "Kendall's τ_b measures the excess of concordant over discordant pairs (adjusted for ties); it is typically smaller in magnitude than Spearman ρ or Pearson r for the same relationship.")
+      reps <- c(reps, if (test == "kendall")
+        sprintf("Kendall's rank correlation showed a %s association between %s and %s, τ_b = %.2f, z = %.2f, %s.",
+                if (r > 0) "positive" else "negative", names(tbl$data)[1], sr, r, unname(ct$statistic), p_phrase(ct$p.value))
+        else sprintf("There was a %s %s correlation between %s and %s, %s(%d) = %.2f, %s.",
+                     effect_label(r, "r"), if (r > 0) "positive" else "negative", names(tbl$data)[1], sr,
+                     if (test == "pearson") "r" else "rₛ", nrow(d) - 2, r, p_phrase(ct$p.value)))
       if (is.na(p1)) p1 <- ct$p.value
     } else {
       fit <- stats::lm(y ~ x, data = d)
@@ -424,9 +550,10 @@ run_xy <- function(tbl, test, alpha) {
 
 # Contingency ------------------------------------------------------------------
 
-run_contingency <- function(tbl, test, alpha) {
+run_contingency <- function(tbl, test, alpha, opts = list()) {
   m <- contingency_matrix(tbl)
   is2 <- all(dim(m) == 2)
+  inc_rat <- isTRUE(opts$include_ratios %||% TRUE)
   if (test == "chisq") {
     ct <- suppressWarnings(stats::chisq.test(m, correct = FALSE))
     p <- ct$p.value
@@ -448,9 +575,10 @@ run_contingency <- function(tbl, test, alpha) {
          sig_sentence(p, alpha),
          if (p < alpha) "The outcome is associated with the group (the proportions differ)."
          else "There is no evidence that the outcome differs between groups.")
-  extra <- list(percent = cbind(Group = rownames(m), as.data.frame(round(pct, 1), check.names = FALSE)))
+  extra <- list(percent = cbind(Group = rownames(m), as.data.frame(round(pct, 1), check.names = FALSE)),
+                include_ratios = inc_rat)
   hint <- NULL
-  if (is2) {
+  if (is2 && inc_rat) {
     a <- m[1, 1]; b <- m[1, 2]; c <- m[2, 1]; d <- m[2, 2]
     mm <- if (any(m == 0)) m + 0.5 else m   # Haldane correction for zero cells
     or <- (mm[1, 1] * mm[2, 2]) / (mm[1, 2] * mm[2, 1])
@@ -472,6 +600,8 @@ run_contingency <- function(tbl, test, alpha) {
                    or, extra$ratios$`CI lower`[1], extra$ratios$`CI upper`[1]))
     stat <- paste0(stat, sprintf("; OR = %.2f, 95%% CI [%.2f, %.2f]", or, extra$ratios$`CI lower`[1], extra$ratios$`CI upper`[1]))
     hint <- list(design = "two_props", p1 = r1, p2 = r2)
+  } else if (is2 && !inc_rat) {
+    s <- c(s, "Effect-size table (odds ratio, relative risk & risk difference) was turned off.")
   }
   rep <- sprintf("The association between group and outcome was %s, %s.",
                  if (p < alpha) "statistically significant" else "not statistically significant", stat)
@@ -497,7 +627,7 @@ run_pca <- function(tbl, opts) {
   top2 <- if ("PC2" %in% names(load)) load$Variable[order(-abs(load$PC2))][1:min(3, nrow(load))] else character()
   summ <- c(sprintf("PC1 explains %.1f%% and PC2 explains %.1f%% of the total variation (together %.1f%%).",
                     100 * ve[1], 100 * (ve[2] %||% 0), 100 * sum(ve[1:min(2, length(ve))])),
-            sprintf("%d component(s) have an eigenvalue > 1 (Kaiser rule): these are usually worth keeping.", kaiser),
+            sprintf("%d component(s) have an eigenvalue > 1 (Kaiser rule, a rough benchmark that often over-retains components when there are many variables; inspect the scree plot and cumulative variance, or use parallel analysis — Horn 1965; Peres-Neto et al. 2005).", kaiser),
             sprintf("PC1 is driven mostly by: %s.", paste(top1, collapse = ", ")),
             if (length(top2)) sprintf("PC2 is driven mostly by: %s.", paste(top2, collapse = ", ")),
             if (!is.null(s$group)) "Look at the scores plot: if groups form separate clouds, they differ in their overall profile." else NULL)

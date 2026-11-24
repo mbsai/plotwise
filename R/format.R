@@ -86,12 +86,14 @@ fmt_num <- function(x, digits = 3, mode = digit_mode()) {
 #' Test statistics, correlations and effect sizes: 2 decimals (APA 7th ed.)
 fmt_stat <- function(x) ifelse(is.na(x), "", formatC(x, format = "f", digits = 2))
 
-P_COL <- "^p[ _(]|^p$| p \\(|p value| p$"
-STAT_COL <- paste0("^(t|F|z|U|V|H|Chi-square|R squared|r|rho|Cohen's d|Cohen's dz|Hedges|Effect size r|",
-                   "Partial η²|Generalised η²|η²\\[H\\]|Kendall's W|Cramér's V|",
-                   "AUC|SE|Hazard ratio|Hill slope|Eigenvalue|Odds ratio|Likelihood ratio \\(\\+\\))$")
+P_COL <- "^p[ _(]|^p$| p \\(|p value| p$|mid-p|Asymptotic p|Exact binomial p|Proportional bias p|p \\(unadjusted\\)"
+STAT_COL <- paste0("^(t|F|z|Z|U|V|H|Chi-square|Asymptotic χ²|R squared|Pseudo R squared|r|rho|tau|Cohen's d|Cohen's dz|Cohen's w|Hedges|Effect size r|",
+                   "Partial η²|Generalised η²|η²\\[H\\]|Kendall's W|Cramér's V|ICC|Cronbach's α|Cohen's κ|Standardised α|Mean inter-item r|Youden's J|",
+                   "AUC|AUC 1|AUC 2|AUC difference \\(2 − 1\\)|z \\(DeLong\\)|SE|Hazard ratio|Incidence rate ratio|Matched odds ratio|Proportional odds ratio|",
+                   "RMST ratio|Mean ρ|Overall χ²|Hill slope|Eigenvalue|Odds ratio|Odds ratio \\(matched\\)|Diagnostic odds ratio|",
+                   "Likelihood ratio \\(\\+\\)|Corrected item-total r|Alpha if dropped|log OR|log HR|log IRR|Standardised residual)$")
 
-COUNT_COL <- "^(n|Events|Censored|df|DFn|DFd|Pairs|Events \\(in data\\))$|\\(n\\)$"
+COUNT_COL <- "^(n|Events|Censored|df|DFn|DFd|Pairs|Raters|Items|Score|Observed|Total|n \\(complete\\)|Events \\(in data\\))$|\\(n\\)$"
 
 #' Round numeric columns of a data frame for display
 display_df <- function(df, digits = 3) {
@@ -105,4 +107,89 @@ display_df <- function(df, digits = 3) {
       else fmt_num(v, digits)
   }
   df
+}
+
+#' Build 2–3 summary tiles for the top of the Results panel
+result_headline <- function(r, tbl = NULL) {
+  if (is.null(r)) return(list())
+  p_ok <- !is.null(r$p) && length(r$p) >= 1 && !is.na(r$p[1])
+  tile1 <- if (p_ok) {
+    sig <- isTRUE(r$significant)
+    list(label = "Primary result",
+         value = p_phrase(r$p[1]),
+         detail = sprintf("%s at \u03B1 = %s", if (sig) "Significant" else "Not significant", r$alpha %||% 0.05),
+         tone = if (sig) "ok" else "neutral")
+  } else {
+    val <- switch(r$test %||% "",
+      bland_altman = "Method agreement",
+      cronbach_alpha = "Internal consistency",
+      pca = "Dimension reduction",
+      reverse_km = "Follow-up summary",
+      diag_2x2 = "Diagnostic accuracy",
+      boot_diff = , boot_cor = "Bootstrap estimation",
+      "Descriptive summary")
+    list(label = "Analysis type", value = val, detail = "Estimate & interval shown below", tone = "info")
+  }
+
+  tile2 <- NULL
+  if (!is.null(r$effect) && !is.null(r$effect$value) && length(r$effect$value) >= 1 && is.finite(r$effect$value[1])) {
+    ev <- r$effect$value[1]
+    enm <- r$effect$name %||% "Effect size"
+    sfx <- switch(r$test %||% "", icc = "reliability", cohens_kappa = "agreement", cronbach_alpha = "internal consistency", "effect")
+    esz <- r$effect$size %||% ""
+    tile2 <- list(
+      label = enm,
+      value = if (grepl(STAT_COL, enm) && digit_mode() != "auto") fmt_stat(ev) else fmt_num(ev),
+      detail = if (nzchar(esz)) paste(tools::toTitleCase(esz), sfx) else "Effect size",
+      tone = "info")
+  } else if (is.data.frame(r$main) && nrow(r$main) >= 1) {
+    cand <- c("Bias", "Difference", "RMST difference", "RMST diff", "Slope", "LogEC50",
+              "Hazard ratio", "Odds ratio", "Incidence rate ratio", "Median", "AUC", "r", "rho", "tau")
+    hit <- cand[cand %in% names(r$main)]
+    for (cn in hit) {
+      v <- r$main[[cn]][1]
+      if (is.numeric(v) && is.finite(v)) {
+        tile2 <- list(
+          label = cn,
+          value = if (grepl(STAT_COL, cn) && digit_mode() != "auto") fmt_stat(v) else fmt_num(v),
+          detail = "Primary estimate",
+          tone = "info")
+        break
+      }
+    }
+  }
+
+  sample_txt <- if (!is.null(r$unit_info) && !is.null(r$unit_info$n_units) && is.finite(r$unit_info$n_units)) {
+    nu <- r$unit_info$n_units
+    uname <- r$unit_info$design$unit_name %||% r$unit_info$unit_name %||% "unit"
+    pl <- if (exists("plural_word", mode = "function")) plural_word(nu, uname) else paste0(uname, if (nu == 1) "" else "s")
+    sprintf("%s %s", format(nu, big.mark = ","), pl)
+  } else if (!is.null(r$descriptives) && is.data.frame(r$descriptives) && "n" %in% names(r$descriptives) && is.numeric(r$descriptives$n)) {
+    ng <- nrow(r$descriptives)
+    sprintf("n = %s (%d %s)", format(sum(r$descriptives$n, na.rm = TRUE), big.mark = ","), ng, if (ng == 1) "group" else "groups")
+  } else if (!is.null(tbl) && !is.null(tbl$data)) {
+    sprintf("%s rows", format(nrow(tbl$data), big.mark = ","))
+  } else {
+    "Data analysed"
+  }
+
+  chk_detail <- "No formal checks needed"
+  chk_tone <- "neutral"
+  if (!is.null(r$checks) && is.data.frame(r$checks) && nrow(r$checks) > 0) {
+    n_bad <- sum(r$checks$status == "bad", na.rm = TRUE)
+    n_warn <- sum(r$checks$status == "warn", na.rm = TRUE)
+    if (n_bad > 0) {
+      chk_detail <- sprintf("%d assumption%s flagged", n_bad, if (n_bad == 1) "" else "s")
+      chk_tone <- "bad"
+    } else if (n_warn > 0) {
+      chk_detail <- sprintf("%d check%s to review", n_warn, if (n_warn == 1) "" else "s")
+      chk_tone <- "warn"
+    } else {
+      chk_detail <- "All checks passed"
+      chk_tone <- "ok"
+    }
+  }
+  tile3 <- list(label = "Sample & checks", value = sample_txt, detail = chk_detail, tone = chk_tone)
+
+  Filter(Negate(is.null), list(tile1, tile2, tile3))
 }

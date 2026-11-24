@@ -44,6 +44,12 @@ test_that("missing values, reference levels, separation and repeated IDs", {
   expect_equal(rs$checks$status[rs$checks$check == "Separation"], "bad")
   rep_id <- bw; rep_id$data$Mother <- rep(1:63, each = 3)[1:189]; rep_id$roles$id <- "Mother"
   expect_equal(advise(rep_id, "regression_multi")$checks$status[1], "bad")
+  # >10% missing triggers warn on Missing values and logistic summary notes apparent AUC
+  m15 <- bw; m15$data$`Weight (lb)`[1:25] <- NA
+  r15 <- run_analysis(m15, "multi_linreg")
+  expect_equal(r15$checks$status[r15$checks$check == "Missing values"], "warn")
+  rl <- run_analysis(bl, "logistic")
+  expect_match(paste(rl$summary, collapse = " "), "apparent")
 })
 
 test_that("graphs build", {

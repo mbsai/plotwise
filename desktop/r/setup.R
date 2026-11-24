@@ -20,7 +20,8 @@ PKGS <- c(shiny = "1.8.0", bslib = "0.8.0", shinyjs = "2.1.0", rhandsontable = "
           ggplot2 = "3.5.0", scales = "1.3.0", car = "3.1-0", rstatix = "0.7.2", emmeans = "1.10.0",
           survival = "3.5-0", boot = "1.3-28", patchwork = "1.2.0", pROC = "1.18.0",
           readxl = "1.4.0", writexl = "1.4.0", svglite = "2.1.0", htmltools = "0.5.7", jsonlite = "1.8.0",
-          nlme = "3.1-160", MASS = "7.3-60", ggrepel = "0.9.3", janitor = "2.2.0", tidyr = "1.3.0", dplyr = "1.1.0", stringr = "1.5.0", zip = "2.3.0")
+          htmlwidgets = "1.6.0", lubridate = "1.9.0", nlme = "3.1-160", MASS = "7.3-60", ggrepel = "0.9.3",
+          janitor = "2.2.0", tidyr = "1.3.0", dplyr = "1.1.0", stringr = "1.5.0", rlang = "1.1.0", zip = "2.3.0")
 
 say <- function(...) { cat(paste0(...), "\n", sep = ""); flush.console() }
 fail <- function(msg) { say("PLOTWISE_ERROR ", msg); quit(status = 1, save = "no") }

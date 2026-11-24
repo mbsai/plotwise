@@ -445,9 +445,8 @@ run_qpcr <- function(d, opts = list()) {
       fit <- stats::lm(log2NRQ ~ Group, x)
       F <- suppressWarnings(stats::anova(fit))
       em <- emmeans::emmeans(fit, "Group")
-      ct <- if (o$compare == "all") graphics::pairs(em, reverse = TRUE, adjust = "tukey")
-            else emmeans::contrast(em, method = "trt.vs.ctrl", ref = 1, adjust = "dunnettx")
-      s <- summary(ct, infer = c(TRUE, TRUE), level = o$conf)
+      s <- if (o$compare == "all") summary(graphics::pairs(em, reverse = TRUE, adjust = "tukey"), infer = c(TRUE, TRUE), level = o$conf)
+           else pw_dunnett(em, level = o$conf)   # exact Dunnett (multivariate t)
       lab <- if (o$compare == "all") "One-way ANOVA + Tukey" else "One-way ANOVA + Dunnett vs control"
       parts <- lapply(strsplit(as.character(s$contrast), " - ", fixed = TRUE),          # emmeans writes "AB-" as "(AB-)"
                       function(p) ifelse(!p %in% levels(x$Group) & sub("^\\((.*)\\)$", "\\1", p) %in% levels(x$Group), sub("^\\((.*)\\)$", "\\1", p), p))

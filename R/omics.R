@@ -42,10 +42,12 @@ run_volcano <- function(tbl, opts = list(), alpha = 0.05) {
     else tryCatch(stats::t.test(b[, j], a[, j])$p.value, error = function(e) NA_real_) }, 0)
   padj <- stats::p.adjust(p, o$adjust)
   status <- ifelse(is.finite(padj) & padj <= o$q & abs(fc) >= o$fc, ifelse(fc > 0, "Up", "Down"), "Not significant")
-  main <- data.frame(Variable = colnames(Y), `Mean (first group)` = colMeans(X[grp == g2[1], , drop = FALSE]),
-                     `Mean (second group)` = colMeans(X[grp == g2[2], , drop = FALSE]),
+  # With log2 values the fold change is a ratio of geometric means, so show geometric means; then
+  # Fold change = geometric mean 2 / geometric mean 1 can be checked by hand.
+  main <- data.frame(Variable = colnames(Y), `Mean (first group)` = if (tr == "log2") 2^colMeans(a) else colMeans(a),
+                     `Mean (second group)` = if (tr == "log2") 2^colMeans(b) else colMeans(b),
                      check.names = FALSE, row.names = NULL)
-  names(main)[2:3] <- sprintf("Mean %s", g2)
+  names(main)[2:3] <- sprintf(if (tr == "log2") "Geometric mean %s" else "Mean %s", g2)
   fcname <- if (tr == "log2") "log2 fold change" else "Difference"
   main[[fcname]] <- unname(fc)
   if (tr == "log2") main$`Fold change` <- 2^unname(fc)
@@ -59,7 +61,9 @@ run_volcano <- function(tbl, opts = list(), alpha = 0.05) {
                     ncol(Y), g2[2], n[[2]], g2[1], n[[1]], mname, if (tr == "log2") "log2" else "the original", aname),
             sprintf("%d variable(s) were higher and %d lower in %s (%s).", up, down, g2[2], thr),
             if (up + down) sprintf("Top: %s.", paste(utils::head(main$Variable[main$Result != "Not significant"], 5), collapse = ", ")) else "No variable passed both thresholds.",
-            if (min(n) < 4) "With fewer than 4 samples per group, per-variable tests have little power and the variance of each variable is poorly estimated." else NULL,
+            if (min(n) < 4) "With fewer than 4 samples per group, per-variable tests have little power and the variance of each variable is poorly estimated."
+            else if (min(n) <= 5 && ncol(Y) >= 20) "With small groups (n ≤ 5) and many variables, per-variable t tests have low power compared with empirical Bayes moderated t tests (limma; Smyth 2004)."
+            else NULL,
             "Each row must be an independent sample; repeated measurements of the same sample would inflate n.")
   if (length(s$dropped_vars)) smry <- c(smry, sprintf("%d variable%s with missing values %s left out.", length(s$dropped_vars), if (length(s$dropped_vars) == 1) "" else "s", if (length(s$dropped_vars) == 1) "was" else "were"))
   rep <- sprintf("Each of %d variables was compared between %s (n = %d) and %s (n = %d) using %s on %s data, with p values adjusted by %s. %d variables were higher and %d lower in %s (%s).",
@@ -149,8 +153,11 @@ plot_volcano <- function(tbl, spec, result) {
                          colour = lab$lc, box = isTRUE(spec$vol_label_box))
   }
   ylim <- c(spec$y_min %||% NA, spec$y_max %||% NA)
-  p + ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.15)) +
-    ggplot2::scale_y_continuous(limits = if (all(is.na(ylim))) NULL else ylim, oob = scales::oob_keep, expand = ggplot2::expansion(mult = c(0.03, 0.1))) +
+  xlim <- c(spec$x_min %||% NA_real_, spec$x_max %||% NA_real_)
+  if (all(is.na(xlim))) xlim <- NULL
+  p + ggplot2::scale_x_continuous(limits = xlim, oob = scales::oob_keep, expand = ggplot2::expansion(mult = 0.15)) +
+    ggplot2::scale_y_continuous(limits = if (all(is.na(ylim))) NULL else ylim, oob = scales::oob_keep,
+                                labels = y_label_fun(spec$y_num_fmt), expand = ggplot2::expansion(mult = c(0.03, 0.1))) +
     ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 3, alpha = 1)))
 }
 

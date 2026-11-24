@@ -170,7 +170,14 @@ plot_dose <- function(tbl, spec, result) {
                   y = spec$y_title %||% "Response", colour = NULL,
                   caption = if (spec$error != "none" && any(sm$n > 1)) ERROR_LABELS[[spec$error]] else NULL)
   if (length(lv) == 1) p <- p + ggplot2::guides(colour = "none")
-  if (conc) p <- p + ggplot2::scale_x_log10(labels = function(b) format(b, scientific = FALSE, drop0trailing = TRUE, trim = TRUE)) +
-    ggplot2::annotation_logticks(sides = "b", outside = FALSE, linewidth = spec$line_width * 0.5)
+  xlim <- c(spec$x_min %||% NA_real_, spec$x_max %||% NA_real_)
+  if (all(is.na(xlim))) xlim <- NULL
+  if (conc) {
+    p <- p + ggplot2::scale_x_log10(limits = xlim, oob = scales::oob_keep,
+                                    labels = function(b) format(b, scientific = FALSE, drop0trailing = TRUE, trim = TRUE)) +
+      ggplot2::annotation_logticks(sides = "b", outside = FALSE, linewidth = spec$line_width * 0.5)
+  } else {
+    p <- x_scale(p, spec)
+  }
   y_scale(p, spec)
 }

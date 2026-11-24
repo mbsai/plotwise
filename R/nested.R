@@ -122,7 +122,7 @@ units_to_column <- function(tbl) {
 
 #' Unpaired tests have a paired / repeated-measures counterpart for units measured in every group
 PAIRED_EQUIVALENT <- c(welch_t = "paired_t", student_t = "paired_t", mann_whitney = "wilcoxon_paired",
-                       anova = "rm_anova", welch_anova = "rm_anova", kruskal = "friedman")
+                       anova = "rm_anova", welch_anova = "rm_anova", anova_dunnett = "rm_anova", kruskal = "friedman")
 
 #' "1 cell", "2 cells", "3 wells", "4 colonies"
 PLURAL_IRREGULAR <- c(mouse = "mice", person = "people", child = "children", fish = "fish", sheep = "sheep", deer = "deer",
@@ -158,7 +158,7 @@ run_nested <- function(tbl, test, opts = list()) {
     return(res)
   }
   if (test == "describe") { res <- nested_describe(tbl, alpha); res$unit_info <- info; return(res) }
-  if (level == "mixed") { res <- run_mixed(tbl, alpha); res$unit_info <- info; return(res) }
+  if (level == "mixed") { res <- run_mixed(tbl, alpha, opts); res$unit_info <- info; return(res) }
 
   if (level == "subsample") {
     reason <- trimws(opts$override_reason %||% "")
@@ -254,7 +254,7 @@ mixed_fit <- function(l) {
   list(fit = fit, random = rnd, structure = st, data = dat)
 }
 
-run_mixed <- function(tbl, alpha = 0.05) {
+run_mixed <- function(tbl, alpha = 0.05, opts = list()) {
   design <- table_design(tbl)
   l <- nested_long(tbl); counts <- nested_counts(tbl)
   mf <- mixed_fit(l); fit <- mf$fit
@@ -272,6 +272,8 @@ run_mixed <- function(tbl, alpha = 0.05) {
     est <- tt[2, "Value"]; se <- tt[2, "Std.Error"]; dfx <- tt[2, "DF"]; tq <- stats::qt(1 - alpha / 2, dfx)
     main$Difference <- est; main$`CI lower` <- est - tq * se; main$`CI upper` <- est + tq * se
     diff_txt <- sprintf("The estimated difference (%s − %s) is %s (95%% CI %s to %s).", lv[2], lv[1], fmt_num(est), fmt_num(est - tq * se), fmt_num(est + tq * se))
+  } else if (identical(opts$posthoc, "none")) {
+    diff_txt <- "Global F test only (pairwise comparisons were turned off)."
   } else {
     em <- emmeans::emmeans(fit, "group", mode = "containment")
     pr <- summary(graphics::pairs(em, adjust = "tukey"), infer = c(TRUE, TRUE))

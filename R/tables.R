@@ -8,35 +8,35 @@ TABLE_TYPES <- list(
     icon = "❙❙❙",
     what = "Each column is a group; each row is one measurement.",
     example = "Plant height with three fertilisers; enzyme activity in control vs inhibitor",
-    goals = "Compare groups, check normality, describe a sample"
+    goals = "Compare groups (incl. Dunnett vs control), agreement (Bland-Altman, ICC), ROC, describe data"
   ),
   xy = list(
     label = "XY",
     icon = "↗",
     what = "First column is X (e.g. concentration, time, temperature); other columns are Y values.",
     example = "Absorbance vs concentration (calibration curve); growth over time",
-    goals = "Correlation, linear regression, dose-response curves (EC50)"
+    goals = "Correlation (Pearson, Spearman, Kendall), linear regression, dose-response curves (EC50)"
   ),
   grouped = list(
     label = "Grouped",
     icon = "\u2759\u2759 \u2759\u2759",
-    what = "One row per measurement: Factor 1 (text), Factor 2 (text), Value. Rename the headers to your factors.",
-    example = "Enzyme activity of two strains at three temperatures; yield for catalyst \u00D7 solvent",
-    goals = "Two-way ANOVA (two factors and their interaction)"
+    what = "One row per measurement: Factor 1 (text), Factor 2 (text), Value, plus an optional 4th Subject column for repeated measures.",
+    example = "Enzyme activity of two strains at three temperatures; mice weighed across diet \u00D7 day",
+    goals = "Two-way ANOVA, two-way repeated-measures / mixed ANOVA"
   ),
   contingency = list(
     label = "Contingency",
     icon = "▦",
     what = "Counts. Rows = groups (e.g. treated / untreated), columns = outcomes (e.g. yes / no).",
     example = "Seeds that germinated / did not, for treated vs untreated seed",
-    goals = "Chi-square, Fisher's exact test, odds ratio, relative risk"
+    goals = "Chi-square, Fisher's exact, McNemar, goodness-of-fit, trend, diagnostic 2\u00D72, Cohen's kappa"
   ),
   survival = list(
     label = "Survival",
     icon = "\u2510\u2510",
     what = "One row per subject or sample: Time, Event (1 = event happened, 0 = not yet / lost), optional Group.",
     example = "Days until death of insects on two diets; hours until material failure; patient survival",
-    goals = "Kaplan-Meier curves, log-rank test, hazard ratio, median follow-up"
+    goals = "Kaplan-Meier curves, log-rank, RMST, hazard ratio, median follow-up"
   ),
   nested = list(
     label = "Nested",
@@ -49,15 +49,15 @@ TABLE_TYPES <- list(
     label = "Dataset",
     icon = "\u25A4",
     what = "One row per observation, one column per variable (numbers and categories mixed). You choose the outcome and the predictors.",
-    example = "Birth weight with mother's age, weight, smoking and hypertension; yield with temperature, pH and strain",
-    goals = "Multiple linear regression, logistic regression (several predictors at once)"
+    example = "Birth weight with mother's age, weight, smoking and hypertension; survival with covariates",
+    goals = "Multiple linear, logistic, Cox, Poisson/negative-binomial & ordinal regression; compare two ROC curves"
   ),
   multivariable = list(
     label = "Multivariable",
     icon = "☷",
     what = "Each row is one sample or subject, each column a variable. An optional text column can hold group labels. Gene or protein lists with features in rows can be flipped on import.",
-    example = "10 metabolites measured in 30 samples; elemental composition of soils",
-    goals = "PCA, correlation matrix"
+    example = "10 metabolites measured in 30 samples; items of a questionnaire",
+    goals = "PCA, volcano & heatmaps, scale reliability (Cronbach's alpha)"
   )
 )
 
@@ -241,15 +241,28 @@ multivariable_split <- function(tbl) {
        group_name = if (length(txt)) txt[1] else NULL, dropped_vars = dropped_vars)
 }
 
-#' Grouped table (long) -> data.frame(A, B, value) with factor names attached
+#' Grouped table (long) -> data.frame(A, B, value[, subject]) with factor names attached
 grouped_long <- function(tbl) {
   d <- tbl$data
   a <- trimws(as.character(d[[1]])); b <- trimws(as.character(d[[2]]))
   v <- suppressWarnings(as.numeric(d[[3]]))
   keep <- !is.na(a) & a != "" & !is.na(b) & b != "" & !is.na(v)
+  has_subj <- ncol(d) >= 4 && {
+    sv <- trimws(as.character(d[[4]]))
+    any(!is.na(sv[keep]) & sv[keep] != "")
+  }
+  if (has_subj) {
+    sv <- trimws(as.character(d[[4]]))
+    keep <- keep & !is.na(sv) & sv != ""
+  }
   out <- data.frame(A = factor(a[keep], levels = ord_levels(unique(a[keep]), tbl$level_order)),
                     B = factor(b[keep], levels = unique(b[keep])), value = v[keep],
                     .row = which(keep), .col = names(d)[3], check.names = FALSE)
+  if (has_subj) {
+    svk <- trimws(as.character(d[[4]]))[keep]
+    out$subject <- factor(svk, levels = unique(svk))
+    attr(out, "subj_name") <- names(d)[4]
+  }
   attr(out, "names_ab") <- names(d)[1:3]
   out
 }
@@ -284,11 +297,11 @@ validate_table <- function(tbl) {
     },
     contingency = {
       m <- contingency_matrix(tbl)
-      if (nrow(m) < 2 || ncol(m) < 2) msgs <- c(msgs, "Need at least 2 rows and 2 outcome columns.")
+      if (nrow(m) < 1 || ncol(m) < 2) msgs <- c(msgs, "Need at least 1 row and 2 outcome columns.")
       if (any(m < 0) || any(m != round(m))) msgs <- c(msgs, "Contingency tables must contain whole-number counts, not percentages or means.")
     },
     grouped = {
-      if (ncol(tbl$data) < 3) return("Need three columns: Factor 1, Factor 2, Value.")
+      if (ncol(tbl$data) < 3) return("Need three columns: Factor 1, Factor 2, Value (plus an optional 4th Subject column for repeated measures).")
       l <- grouped_long(tbl)
       if (nlevels(l$A) < 2 || nlevels(l$B) < 2)
         msgs <- c(msgs, "Each factor needs at least 2 different levels (e.g. Factor 1: WT / KO; Factor 2: Control / Drug).")
@@ -316,11 +329,14 @@ validate_table <- function(tbl) {
     },
     dataset = {
       r <- tbl$roles
-      if (is.null(r$outcome) || !length(r$predictors)) return("Choose the outcome and at least one predictor.")
-      miss <- setdiff(c(r$outcome, r$predictors), names(tbl$data))
+      has_surv <- !is.null(r$time) && nzchar(r$time) && !is.null(r$event) && nzchar(r$event)
+      has_out <- !is.null(r$outcome) && nzchar(r$outcome)
+      if ((!has_out && !has_surv) || !length(r$predictors)) return("Choose the outcome (or Time + Event) and at least one predictor.")
+      used <- unique(c(if (has_out) r$outcome, if (has_surv) c(r$time, r$event), r$predictors))
+      miss <- setdiff(used, names(tbl$data))
       if (length(miss)) return(sprintf("Column(s) not found: %s.", paste(miss, collapse = ", ")))
-      ok <- stats::complete.cases(tbl$data[c(r$outcome, r$predictors)]) &
-        Reduce(`&`, lapply(c(r$outcome, r$predictors), function(c) trimws(as.character(tbl$data[[c]])) != ""), TRUE)
+      ok <- stats::complete.cases(tbl$data[used]) &
+        Reduce(`&`, lapply(used, function(c) trimws(as.character(tbl$data[[c]])) != ""), TRUE)
       if (sum(ok) < length(r$predictors) + 3) msgs <- c(msgs, sprintf("Need at least %d complete rows for %d predictor(s).", length(r$predictors) + 3, length(r$predictors)))
     },
     multivariable = {
@@ -336,3 +352,78 @@ validate_table <- function(tbl) {
 GRID_PREVIEW_ROWS <- 200; GRID_PREVIEW_COLS <- 40
 #' Too large to edit cell by cell in the browser grid (shown as a read-only preview)
 is_large_table <- function(d) !is.null(d) && (ncol(d) > 60 || as.numeric(nrow(d)) * ncol(d) > 50000)
+
+#' Rename table columns cleanly, keeping Dataset roles and types in sync
+rename_table_cols <- function(tbl, new_names) {
+  if (!is.list(tbl) || !is.data.frame(tbl$data) || length(new_names) != ncol(tbl$data)) return(tbl)
+  old <- names(tbl$data)
+  nm <- trimws(as.character(new_names))
+  blank <- is.na(nm) | nm == ""
+  if (any(blank)) nm[blank] <- paste0("Column ", which(blank))
+  nm <- make.unique(nm, sep = " ")
+  if (identical(nm, old)) return(tbl)
+  map <- stats::setNames(nm, old)
+  names(tbl$data) <- nm
+  if (!is.null(tbl$types) && length(tbl$types)) {
+    tn <- names(tbl$types)
+    hit <- tn %in% names(map)
+    names(tbl$types)[hit] <- unname(map[tn[hit]])
+  }
+  if (!is.null(tbl$roles) && is.list(tbl$roles)) {
+    for (rk in intersect(c("outcome", "time", "event", "id", "predictors"), names(tbl$roles))) {
+      rv <- tbl$roles[[rk]]
+      if (!is.null(rv) && length(rv)) {
+        hit <- rv %in% names(map)
+        rv[hit] <- unname(map[rv[hit]])
+        tbl$roles[[rk]] <- rv
+      }
+    }
+  }
+  tbl
+}
+
+#' Insert (left/right) or remove a column at 1-based index `col`, syncing Dataset metadata
+edit_table_cols <- function(tbl, op, col) {
+  if (!is.list(tbl) || !is.data.frame(tbl$data) || length(col) != 1L || !is.finite(col)) {
+    return(list(tbl = tbl, col = NA_integer_, changed = FALSE))
+  }
+  d <- tbl$data; nc <- ncol(d); idx <- as.integer(col)
+  if (op %in% c("insert_left", "insert_right")) {
+    if (idx < 1L || idx > nc) return(list(tbl = tbl, col = idx, changed = FALSE))
+    base <- switch(tbl$type %||% "", column = "New group", xy = "Y", "New")
+    nm <- utils::tail(make.unique(c(names(d), base), sep = " "), 1L)
+    new_vec <- rep(NA_real_, nrow(d))
+    pos <- if (identical(op, "insert_left")) idx else idx + 1L
+    cols <- as.list(d)
+    out <- if (pos == 1L) {
+      c(stats::setNames(list(new_vec), nm), cols)
+    } else if (pos > nc) {
+      c(cols, stats::setNames(list(new_vec), nm))
+    } else {
+      c(cols[seq_len(pos - 1L)], stats::setNames(list(new_vec), nm), cols[pos:nc])
+    }
+    tbl$data <- as.data.frame(out, check.names = FALSE, stringsAsFactors = FALSE)
+    rownames(tbl$data) <- rownames(d)
+    if (!is.null(tbl$types) && is.list(tbl$types)) tbl$types[[nm]] <- "number"
+    return(list(tbl = tbl, col = pos, changed = TRUE))
+  }
+  if (identical(op, "remove")) {
+    if (nc <= 2L || idx < 1L || idx > nc) return(list(tbl = tbl, col = idx, changed = FALSE))
+    drop_nm <- names(d)[idx]
+    tbl$data <- d[, -idx, drop = FALSE]
+    if (!is.null(tbl$types) && length(tbl$types)) {
+      tbl$types <- tbl$types[setdiff(names(tbl$types), drop_nm)]
+    }
+    if (!is.null(tbl$roles) && is.list(tbl$roles)) {
+      for (rk in intersect(c("outcome", "time", "event", "id", "predictors"), names(tbl$roles))) {
+        rv <- tbl$roles[[rk]]
+        if (!is.null(rv)) {
+          left <- setdiff(rv, drop_nm)
+          tbl$roles[[rk]] <- if (identical(rk, "predictors")) left else if (length(left)) left else NULL
+        }
+      }
+    }
+    return(list(tbl = tbl, col = min(idx, ncol(tbl$data)), changed = TRUE))
+  }
+  list(tbl = tbl, col = idx, changed = FALSE)
+}

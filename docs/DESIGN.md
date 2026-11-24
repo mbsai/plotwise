@@ -29,16 +29,18 @@ Everything runs locally, nothing uses AI, and R does the computing.
 
 ```
 ┌──────────────────────────── UI layer (Shiny + bslib) ────────────────────────────┐
-│  Start wizard │ Data grid │ Analyze │ Graph editor │ Sample size │ popups         │
+│  4-card Start Hub & Quick Jump │ Data + Assistant │ Analyze │ 4 Graph │ 5 Figure │
+│  6 Specialised Modules (Power, PSM, qPCR, Batch, Biochem, Drosophila) │ Learn     │
 └───────────────────────────────┬───────────────────────────────────────────────────┘
                                 │ calls plain R functions only
 ┌───────────────────────────────▼──── Engine layer (pure R, unit-tested) ───────────┐
-│ tables.R    table types, validation, wide→long, sample datasets                     │
-│ advisor.R   rule engine → recommended test + reasons + assumption checks            │
-│ analyses.R  run_analysis(): tests, effect sizes, post-hoc, interpretation text      │
-│ power.R     sample size / power for t, ANOVA, proportions, correlation              │
-│ plots.R     build_plot(table, spec, result) → ggplot; default specs; export          │
-│ guidance.R  next-step suggestions, glossary                                          │
+│ tables.R, dataset.R, cleaning.R, nested.R   data shapes, cleaning & units        │
+│ advisor.R, decision.R, sensitivity.R        rule engine, flowchart & checks      │
+│ analyses.R, agreement.R, categorical_ext.R  49 registered analyses               │
+│ twoway.R, survival.R, doseresponse.R, roc.R, regression.R, bootstrap.R, omics.R  │
+│ power.R, psm.R, qpcr.R, batch.R, biochem.R, drosophila.R  specialised engines    │
+│ plots.R, plots_gallery.R, plot_code.R       58 graph types + standalone R export │
+│ composer.R, project.R, record.R, references.R  patchwork composer & .plotwise    │
 └─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,52 +50,42 @@ without changing the statistics.
 
 ## Scope
 
-| Area | v0.1 (this scaffold) | Later |
+| Area | Implemented (v0.2) | Later |
 |---|---|---|
-| Tables | Column, XY, Grouped, Contingency, Survival, Multivariable, Nested (Group / Unit / Value; v0.2) | |
+| Tables & Hub | 4-card Start Hub, Visual Plot Gallery, Quick Jump (`⌘K`); Column, XY, Grouped, Contingency, Survival, Multivariable, Nested (`Group / Unit / Value`), Dataset | |
 | Descriptives | n, mean, SD, SEM, 95% CI, median, IQR, min/max | Frequency distributions |
 | Normality | Shapiro–Wilk, Q-Q plot | D'Agostino, KS |
 | 2 groups | Welch / Student t, paired t, Mann–Whitney, Wilcoxon, bootstrap CI + permutation test | Trimmed means |
-| 3+ groups | One-way ANOVA + Tukey, Welch ANOVA + Games–Howell, Kruskal–Wallis + Dunn, RM ANOVA, Friedman, two-way ANOVA; nested data: tests on unit means, or a linear mixed model (nlme, random intercept per unit) | Two-way repeated measures |
-| Relationships | Pearson, Spearman, simple linear regression, dose-response (4PL, EC50/IC50); multiple linear and logistic regression on Dataset tables (v0.2) | Other nonlinear models, Poisson and ordinal regression |
-| Survival | Kaplan-Meier, log-rank, Gehan-Breslow-Wilcoxon, Cox HR, reverse KM follow-up | Multivariable Cox, log-rank for trend |
-| Diagnostics | ROC, AUC (DeLong), Youden cut-off | Comparing two ROC curves |
-| Categorical | Chi-square, Fisher, OR/RR (2×2) | McNemar, trend tests |
+| 3+ groups | Welch ANOVA + Games–Howell (default), one-way ANOVA + Tukey, Dunnett vs control, Kruskal–Wallis + Dunn, RM ANOVA + Holm (unconditional Greenhouse–Geisser), Friedman + Holm, two-way ANOVA (+ optional log transform) & two-way RM/mixed ANOVA (GG / REML); nested data: unit means or linear mixed model | |
+| Agreement & reliability | Bland–Altman limits of agreement, ICC (1,1–A,k), Cohen's kappa (unweighted, linear, quadratic), Cronbach's alpha (Feldt CI + item-drop) | |
+| Relationships | Pearson, Spearman, Kendall's tau-b, simple linear regression (residual normality & spread checks), dose-response (4PL, EC50/IC50); multiple linear, logistic, ordinal proportional-odds, Poisson & negative-binomial regression on Dataset tables | Other nonlinear models |
+| Survival | Kaplan-Meier, log-rank, Peto-Peto weighted log-rank, restricted mean survival time (RMST), univariate & multivariable Cox PH regression, reverse KM follow-up | Log-rank for trend |
+| Diagnostics | ROC, AUC (DeLong), Youden cut-off, paired DeLong ROC comparison, 2×2 sensitivity/specificity/PPV/NPV/LR+/LR− | |
+| Categorical | Chi-square (Cochran's rule), Fisher, OR/RR/RD (2×2), paired McNemar mid-p, exact binomial / chi-square goodness-of-fit, Cochran-Armitage trend | Multinomial regression |
 | Multivariate | PCA (scores, loadings, scree, biplot); volcano analysis (per-variable Welch or Mann-Whitney, Benjamini-Hochberg FDR); clustered heatmap and correlation heatmap | |
 | Planning | Arifin's sample size calculator (21 designs: means, proportions, correlation, diagnostic accuracy, regression EPV, reliability, animal resource equation) + ANOVA and log-rank survival; power for a given n | Non-inferiority, cluster designs |
-| Graphs | Dot, bar+points, box, violin, scatter+fit, stacked/grouped bar, PCA plots; significance brackets; full styling; PNG/TIFF/PDF/SVG export | Multi-panel layouts, templates library |
-| Project | Session only | Save/open `.plotwise` (zip of data + specs + results as JSON) |
+| Specialised modules | Propensity score matching (`psm.R`), qPCR MIQE 2.0 (`qpcr.R`), Batch correction (`batch.R`), Enzyme kinetics & protein assays (`biochem.R`), *Drosophila* experimental assays (`drosophila.R`) | Reproducible `record.R` script export for standalone modules |
+| Graphs & Composer | 58 unique graph types (69 table slots), Origin-style editing controls (inside-frame legends, box borders, dual-Y, pLDDT thresholds, per-series linetypes, significant-bar highlight, axis flip, paired `ba_mean`, proportional `rm_numeric_x`), Y-axis breaks, PNG/TIFF/PDF/SVG export (150–1200 dpi), standalone `ggplot2` script (`plot_code.R`), multi-panel Figure Composer (`composer.R`) with pinned plots + raster uploads | |
+| Project & Reproducibility | `.plotwise` zip project archive (`project.R`), standalone style JSON import/export, SAMPL reproducible R script (`record.R`), `sensitivity.R` comparator & multiplicity log | |
 
-## Desktop packaging (later)
+## Desktop packaging (implemented via Tauri 2)
 
-Options, in order of preference:
-
-1. **Electron shell + bundled portable R.** Electron starts `Rscript -e plotwise::run_app(port=…)`
-   and shows it in a window. jamovi uses this kind of setup. Installers come from
-   electron-builder (.dmg, .exe/NSIS, AppImage/.deb). R is bundled per OS (R.framework on
-   macOS, R-Portable on Windows, a relocatable R build on Linux) with the CRAN packages
-   pre-installed.
-2. **Tauri shell** instead of Electron: smaller installers, needs a Rust toolchain.
-3. Interim option: publish as an R package (`remotes::install_github(...)`) with a one-line
-   launcher.
-
-The UI only talks to the engine through function calls, so packaging does not change any
-app code.
+Initial design considered Electron or Tauri; the shipped desktop shell uses **Tauri 2** (`desktop/src-tauri/`), launching R locally on `127.0.0.1`, provisioning required packages into a private library (`desktop/r/setup.R`), and supporting signed daily in-app update checks (see [DESKTOP.md](DESKTOP.md) and [WINDOWS_SIGNING.md](WINDOWS_SIGNING.md)). Installable R package conversion (`NAMESPACE`, `man/`, `R CMD check --as-cran`) is tracked as the next distribution/publication milestone in [HANDOFF.md](HANDOFF.md) and [JSS_OUTLINE.md](JSS_OUTLINE.md).
 
 ## Unit-aware analysis (v0.2, in progress)
 
 Every table has a `design` (`R/nested.R`): what one value is (an independent experimental unit, or one of
 several sub-samples from a unit), and what a unit and a sub-sample are called. Sub-sampled data use the
 Nested table (Group, Unit, Value). By default each analysis runs on one value per unit (the unit mean),
-so n counts units. A unit measured in more than one group makes the design paired/repeated measures,
-and unpaired tests are routed to their paired versions. Fewer than 3 units in a group gives descriptive
-output only. A linear mixed model with a random intercept per unit (nlme) is optional. A test on the raw
+so n counts units. A unit measured in every group makes the design paired/repeated measures,
+and unpaired tests are routed to their paired versions; partially crossed units default to the linear mixed model so no unit is dropped. Fewer than 3 units in a group gives descriptive
+output only. A linear mixed model with a random intercept per unit (nlme) is also always offered. A test on the raw
 sub-samples needs a written reason, which is stored with the result.
 
 Every advice for Column, Grouped, XY and Nested tables starts with an independence traffic light
 (ok when the unit is declared, warning when it is not stated, stronger wording when there are 20+ values
 per group). Results on nested data report n as units with sub-samples ("n = 4 lots, 36 readings") and
-list each unit's mean. An override is written at the start of the report sentence. The decision map asks
+list each unit's mean. An override is written at the start of the report sentence. The decision map (`R/decision.R`) stays aligned with the advisor rules (`R/advisor.R`) and asks
 how many values were recorded per unit before choosing a test.
 
 Nested data are drawn as a SuperPlot by default (Lord et al. 2020): every sub-sample as a small point
@@ -123,19 +115,21 @@ correlation heatmap. The volcano analysis has an analysis-record template like e
 Data assistant (v0.2, session 8): `R/dataset.R` detects column types and problem cells, takes roles
 (outcome, predictors, ID, time + event), checks the experimental unit from the ID column, recommends an
 analysis and builds the matching table; it also reshapes long <-> wide. `R/regression.R` adds the
-Dataset table type with multiple linear regression (lm) and logistic regression (glm, profile CIs, LR
-test, AUC), checks (events/observations per parameter, GVIF, Cook's distance, residuals, separation),
-forest, diagnostic and predicted-probability graphs, and analysis-record templates.
+Dataset table type with multiple linear, logistic, ordinal proportional-odds, Poisson/negative-binomial count regression, multivariable Cox regression and paired ROC curve comparisons (`R/regression.R`, `R/roc.R`), checks (events/observations per parameter, GVIF, Cook's distance, residuals, separation, overdispersion, Schoenfeld PH, proportional odds), forest, diagnostic, predicted-probability and dual-ROC graphs, and analysis-record templates.
 
 The interface (`R/app_assistant.R`) is a three-step card on the Data page: (1) columns, types and
 problem fixes, plus a long <-> wide reshape dialog with a preview; (2) roles and reference levels;
 (3) the recommendation with its reasons, "Build this analysis" and alternatives. It opens from the
 Dataset start card, from a decision-map leaf, or from a notification after a multi-column import.
 Every fix, type change and reshape is logged and appears as "Data preparation" rows in the rule trail
-of the analysis record. Two factors with an ID repeated across one factor (e.g. mouse x day) are
-flagged as repeated measures (no two-way model for that yet); the offered alternative compares the
-between-unit factor on one value per unit. The decision map has a "several predictors" branch
-(multiple linear / logistic regression).
+of the analysis record. Two factors with an ID repeated across one or both factors (e.g. mouse x day)
+build directly into a 4-column Grouped table for two-way RM/mixed ANOVA (`twoway_rm`; Greenhouse-Geisser
+when complete, REML linear mixed model via `nlme` when incomplete), alongside a nested unit-mean
+alternative on the between-subject factor. The decision map and Analyze UI also show explicit
+step-by-step combination breakdowns (`combo_parts()`, `combo_why_ui()`) directly in Steps 2–3,
+Results and the Learn page.
+
+Added in v0.2 (20–24 Nov 2026): 4-card Start Hub (`start` -> Your data / Find a test / Start from a plot / Pick a layout) + Quick Jump (`⌘K`, `R/quick_jump.R`); `58` unique graph types across `69` table-type slots (`R/plots_gallery.R`); Origin-style Graph Editor controls (inside-frame legends, box borders, dual-Y, threshold line colouring, per-series linetypes, significant-bar highlight, X ↔ Y flip, paired `ba_mean`, proportional numeric `rm_numeric_x`) + standalone `ggplot2` exporter (`R/plot_code.R`); `.plotwise` zip archives & reusable style JSON themes (`R/project.R`); multi-panel **5 Figure** Composer (`R/composer.R`) supporting pinned plots and uploaded raster images; robustness sensitivity checks & multiplicity counter (`R/sensitivity.R`); **Enzyme kinetics & protein assays** (`R/biochem.R`, `R/app_biochem.R`); and ***Drosophila* experimental assays** (`R/drosophila.R`, `R/app_drosophila.R`) with 33 primary citations.
 
 Later (not yet planned in detail): link a saved study plan (planned test and sample size) to the
 analysis and flag deviations.

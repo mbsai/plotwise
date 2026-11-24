@@ -93,6 +93,7 @@ test_that("a unit measured in more than one group is routed to the paired test",
   expect_equal(advise(tb, "compare")$test %in% c("paired_t", "wilcoxon_paired"), TRUE)
   m <- run_analysis(tb, "mixed_model"); expect_match(m$extra$random, "unit/group")
   part <- tb; part$data <- part$data[!(part$data$Unit == "U1" & part$data$Group == "Treated"), ]
+  expect_equal(advise(part, "compare")$test, "mixed_model")
   rp <- run_analysis(part, "welch_t")
   expect_equal(rp$unit_info$dropped_units, "U1")
 })

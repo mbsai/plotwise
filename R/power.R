@@ -445,3 +445,125 @@ power_survival <- function(n = NULL, m1, m2, accrual = 0, followup, alpha = 0.05
   d <- 2 * n * pe
   list(n = n, power = stats::pnorm(sqrt(d / 4) * abs(log(hr)) - za), events = d, p_event = pe, hr = hr)
 }
+
+# Pre-specified Study Plan (Sample Size -> Analyze link) ---------------------------------
+
+#' Map a Sample-Size design ID to matching Plotwise primary test IDs
+ss_planned_tests <- function(design_id) {
+  switch(design_id %||% "",
+    one_mean   = c("one_sample_t", "one_sample_wilcox", "describe"),
+    two_means  = c("welch_t", "student_t", "mann_whitney", "boot_diff"),
+    paired     = c("paired_t", "wilcoxon_paired", "bland_altman", "boot_diff"),
+    rm         = c("rm_anova", "friedman", "twoway_rm", "mixed_model"),
+    one_prop   = c("goodness_of_fit"),
+    two_props  = c("chisq", "fisher", "cochran_armitage"),
+    mcnemar    = c("mcnemar"),
+    corr_test  = c("pearson", "spearman", "kendall", "boot_cor", "linreg"),
+    corr_est   = c("pearson", "spearman", "kendall", "boot_cor"),
+    snsp       = c("diag_2x2"),
+    auroc_test = c("roc", "roc_compare"),
+    auroc_est  = c("roc", "roc_compare"),
+    logistic   = c("logistic"),
+    cox        = c("multi_cox"),
+    icc_test   = c("icc"),
+    icc_est    = c("icc"),
+    kappa_test = c("cohens_kappa"),
+    kappa_est  = c("cohens_kappa"),
+    alpha_test = c("cronbach_alpha"),
+    alpha_est  = c("cronbach_alpha"),
+    animal     = c("anova", "anova_dunnett", "welch_anova", "kruskal", "rm_anova", "friedman", "twoway_anova", "twoway_rm", "mixed_model"),
+    anova      = c("anova", "anova_dunnett", "welch_anova", "kruskal"),
+    survival   = c("km_logrank", "km_gehan", "rmst"),
+    character()
+  )
+}
+
+#' Build a serialisable Study Plan snapshot from ss_calc() output
+make_study_plan <- function(power_res, note = "") {
+  if (is.null(power_res) || !is.null(power_res$error)) {
+    stop("Calculate a valid sample size before saving a study plan.", call. = FALSE)
+  }
+  d <- SS_DESIGNS[[power_res$id]]
+  planned <- ss_planned_tests(power_res$id)
+  p <- power_res$p %||% list()
+  list(
+    design_id = power_res$id,
+    design_label = d$label %||% power_res$id,
+    created_at = format(Sys.time(), "%Y-%m-%d %H:%M"),
+    alpha = as.numeric(p$alpha %||% 0.05),
+    power = as.numeric(p$power %||% 0.8),
+    planned_total = as.numeric(power_res$total %||% NA_real_),
+    planned_total_dropout = as.numeric(power_res$total_drop %||% power_res$total %||% NA_real_),
+    planned_per_group = as.numeric(power_res$groups[[1]] %||% NA_real_),
+    planned_tests = planned,
+    primary_test = if (length(planned)) planned[1] else NULL,
+    sentence = as.character(power_res$sentence %||% ""),
+    note = trimws(as.character(note %||% ""))
+  )
+}
+
+#' Count independent experimental units in a loaded Plotwise table
+actual_sample_counts <- function(tbl, design_id = NULL) {
+  if (is.null(tbl) || is.null(tbl$data)) return(list(total = 0L, unit = "observations"))
+  ty <- tbl$type %||% "column"
+  if (identical(ty, "nested")) {
+    a <- tryCatch(aggregate_to_units(nested_long(tbl)), error = function(e) NULL)
+    n <- if (is.null(a)) 0L else nrow(a)
+    return(list(total = n, unit = paste0(table_design(tbl)$unit_name, "s")))
+  }
+  if (identical(ty, "column")) {
+    if (isTRUE(design_id %in% c("paired", "icc_test", "icc_est")) || isTRUE(tbl$paired)) {
+      d <- tbl$data
+      ok <- rowSums(!is.na(d)) == ncol(d)
+      return(list(total = sum(ok), unit = "paired subjects"))
+    }
+    l <- tryCatch(column_long(tbl), error = function(e) NULL)
+    return(list(total = if (is.null(l)) 0L else nrow(l), unit = "observations"))
+  }
+  if (identical(ty, "contingency")) {
+    m <- tryCatch(contingency_matrix(tbl), error = function(e) NULL)
+    return(list(total = if (is.null(m)) 0L else sum(m), unit = "counts"))
+  }
+  if (identical(ty, "survival")) {
+    l <- tryCatch(survival_long(tbl), error = function(e) NULL)
+    return(list(total = if (is.null(l)) 0L else nrow(l), unit = "subjects"))
+  }
+  if (identical(ty, "grouped")) {
+    l <- tryCatch(grouped_long(tbl), error = function(e) NULL)
+    if (!is.null(l) && !is.null(l$subject)) return(list(total = length(unique(l$subject)), unit = "subjects"))
+    return(list(total = if (is.null(l)) 0L else nrow(l), unit = "observations"))
+  }
+  if (identical(ty, "xy")) {
+    d <- tbl$data
+    ok <- if (ncol(d) >= 2L) is.finite(suppressWarnings(as.numeric(d[[1]]))) & rowSums(!is.na(d[, -1, drop = FALSE])) > 0L else logical()
+    return(list(total = sum(ok), unit = "XY rows"))
+  }
+  d <- tbl$data
+  list(total = sum(rowSums(!is.na(d)) > 0L), unit = "rows")
+}
+
+#' Compare an active table / test / alpha against a locked Study Plan
+check_study_plan <- function(plan, tbl = NULL, test = NULL, alpha = NULL) {
+  if (is.null(plan)) return(NULL)
+  cnt <- if (!is.null(tbl)) actual_sample_counts(tbl, plan$design_id) else list(total = NA_integer_, unit = "units")
+  act_n <- cnt$total
+  tgt_n <- plan$planned_total
+  n_met <- if (is.na(act_n) || is.na(tgt_n)) NA else isTRUE(act_n >= tgt_n)
+  planned_tests <- as.character(unlist(plan$planned_tests %||% character(), use.names = FALSE))
+  test_match <- if (is.null(test) || !nzchar(test) || !length(planned_tests)) NA else isTRUE(test %in% planned_tests)
+  alpha_match <- if (is.null(alpha) || is.na(plan$alpha)) NA else isTRUE(abs(as.numeric(alpha) - as.numeric(plan$alpha)) < 1e-9)
+
+  warns <- character()
+  if (isFALSE(n_met)) warns <- c(warns, sprintf("Under-enrolled: actual N = %s %s vs planned N = %s", act_n, cnt$unit, tgt_n))
+  if (isFALSE(test_match)) warns <- c(warns, sprintf("Test mismatch: %s runs outside planned (%s)", TESTS[[test]]$label %||% test, paste(vapply(planned_tests, function(x) TESTS[[x]]$label %||% x, ""), collapse = " / ")))
+  if (isFALSE(alpha_match)) warns <- c(warns, sprintf("Alpha changed: actual %s vs planned %s", alpha, plan$alpha))
+
+  status <- if (length(warns)) "warn" else "ok"
+  headline <- sprintf("Study plan: %s (planned N = %s%s)", plan$design_label, tgt_n,
+                      if (!is.na(act_n)) sprintf(", actual N = %s %s", act_n, cnt$unit) else "")
+  detail <- if (length(warns)) paste(warns, collapse = "; ")
+            else if (!is.na(act_n)) "Sample size, test family and significance level match your pre-specified plan."
+            else "Locked from Sample Size calculator. Load or enter data to check planned vs actual N."
+  list(status = status, planned_total = tgt_n, actual_total = act_n, unit = cnt$unit,
+       n_met = n_met, test_match = test_match, alpha_match = alpha_match, headline = headline, detail = detail)
+}

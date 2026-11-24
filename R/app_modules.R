@@ -26,12 +26,13 @@ notes_ui <- function(notes) {
     shiny::div(class = paste("pw-check", cl[[notes$level[i]]]), shiny::icon(ic[[notes$level[i]]]), shiny::div(class = "small", notes$text[i]))))
 }
 
-export_ui <- function(id, w = 7, h = 4) shiny::div(class = "d-flex flex-wrap gap-2 align-items-end pw-mod-export",
+export_ui <- function(id, w = 7, h = 4, pin_id = NULL) shiny::div(class = "d-flex flex-wrap gap-2 align-items-end pw-mod-export",
   shiny::numericInput(paste0(id, "_w"), "Width (in)", w, min = 2, max = 20, step = 0.5, width = "95px"),
   shiny::numericInput(paste0(id, "_h"), "Height (in)", h, min = 2, max = 20, step = 0.5, width = "95px"),
   shiny::sliderInput(paste0(id, "_dpi"), "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE, width = "180px"),
   shiny::selectInput(paste0(id, "_fmt"), "Format", c(PNG = "png", TIFF = "tiff", PDF = "pdf", SVG = "svg"), width = "90px"),
-  shiny::downloadButton(paste0(id, "_dl"), "Download graph", class = "btn-sm btn-primary mb-3"))
+  shiny::downloadButton(paste0(id, "_dl"), "Download graph", class = "btn-sm btn-primary mb-3"),
+  if (!is.null(pin_id)) shiny::actionButton(pin_id, "Pin to figure", icon = shiny::icon("thumbtack"), class = "btn-sm btn-outline-secondary mb-3"))
 
 export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
   filename = function() sprintf("%s.%s", name, input[[paste0(id, "_fmt")]] %||% "png"),
@@ -43,10 +44,10 @@ export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
 
 #' The Graph page's style panels for a module graph, inside one "Adjust the graph" panel.
 #' prefix ends with "_" (e.g. "btp_"); bars = offer bar fills and patterns; sig = significance panel.
-module_style_ui <- function(prefix, palette = "Colour-blind safe (Okabe-Ito)", base_size = 12, bars = FALSE, sig = FALSE, order = FALSE) {
+module_style_ui <- function(prefix, palette = "Colour-blind safe (Okabe-Ito)", base_size = 12, bars = FALSE, sig = FALSE, order = FALSE, x_limits = FALSE) {
   bslib::accordion(open = FALSE, class = "mb-2 pw-mod-style",
     bslib::accordion_panel("Adjust the graph (same options as the Graph page)", icon = shiny::icon("sliders"),
-      bslib::accordion(open = FALSE, multiple = TRUE, !!!style_panels(prefix, module = TRUE, palette = palette, base_size = base_size, bars = bars, sig = sig, order = order))))
+      bslib::accordion(open = FALSE, multiple = TRUE, !!!style_panels(prefix, module = TRUE, palette = palette, base_size = base_size, bars = bars, sig = sig, order = order, x_limits = x_limits))))
 }
 
 #' Colour (and pattern) pickers of a module graph: one per item, e.g. per group or batch.
@@ -113,7 +114,7 @@ preview_output <- function(id) shiny::div(class = "pw-mod-preview", shiny::image
 mod_grid <- function(d, height = 460, ro = character()) {
   h <- rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = height, useTypes = FALSE, undo = FALSE) |>
     rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE) |>
-    rhandsontable::hot_cols(colWidths = 95)
+    rhandsontable::hot_cols(colWidths = 82)
   for (cn in ro) h <- rhandsontable::hot_col(h, cn, readOnly = TRUE)
   h
 }
@@ -180,9 +181,12 @@ bt_ref_values <- function(d, cn, batch) {
 
 # ---- UI --------------------------------------------------------------------------------------
 ui_qpcr <- function() {
-  bslib::nav_panel("qPCR (MIQE 2.0)", value = "qpcr", icon = shiny::icon("dna"),
+  bslib::nav_panel_hidden("qpcr",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "qPCR gene expression",
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
+                           onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
+                           shiny::icon("arrow-left"), " Back to Start"),
         shiny::p(class = "small text-muted", "Relative quantification with efficiency correction, validated reference genes and the MIQE 2.0 checklist."),
         shiny::div(class = "d-flex gap-1 mb-2",
           shiny::actionButton("qp_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
@@ -207,8 +211,10 @@ ui_qpcr <- function() {
             shiny::numericInput("qp_rep_sd", "Flag technical replicates with SD of Cq above (cycles)", 0.5, min = 0.1, max = 2, step = 0.05),
             shiny::numericInput("qp_neg_gap", "Samples must amplify this many cycles before negative controls", 5, min = 1, max = 10, step = 0.5),
             shiny::numericInput("qp_alpha", "Significance level", 0.05, min = 0.001, max = 0.2, step = 0.005))),
-        shiny::actionButton("qp_run", "Run qPCR analysis", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+        shiny::div(class = "pw-sticky-run",
+          shiny::actionButton("qp_run", "Run qPCR analysis", class = "btn-primary w-100", icon = shiny::icon("play")))
       ),
+      shiny::uiOutput("qp_guide_bar"),
       bslib::navset_card_tab(id = "qp_tabs",
         bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
           shiny::uiOutput("qp_format_help"),
@@ -281,11 +287,14 @@ qpcr_learn_ui <- function() {
 }
 
 ui_batch <- function() {
-  bslib::nav_panel("Batch correction", value = "batch", icon = shiny::icon("layer-group"),
+  bslib::nav_panel_hidden("batch",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "Batch correction",
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
+                           onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
+                           shiny::icon("arrow-left"), " Back to Start"),
         shiny::p(class = "small text-muted", "Remove differences caused by measuring samples on different days, plates, kit lots, instruments or by different people."),
-        bslib::accordion(id = "bt_side", multiple = TRUE, open = TRUE, class = "pw-side-acc",
+        bslib::accordion(id = "bt_side", multiple = TRUE, open = "data", class = "pw-side-acc",
           bslib::accordion_panel("1. Data", value = "data", icon = shiny::icon("table"),
             shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
               shiny::actionButton("bt_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
@@ -317,8 +326,10 @@ ui_batch <- function() {
             shiny::checkboxInput("bt_back", "Return corrected values in the original units", TRUE),
             shiny::conditionalPanel("input.bt_method == 'reference'",
               shiny::checkboxInput("bt_keep_ref", "Keep the reference rows in the corrected data", FALSE)))),
-        shiny::actionButton("bt_run", "Correct batch effects", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+        shiny::div(class = "pw-sticky-run",
+          shiny::actionButton("bt_run", "Correct batch effects", class = "btn-primary w-100", icon = shiny::icon("play")))
       ),
+      shiny::uiOutput("bt_guide_bar"),
       bslib::navset_card_tab(id = "bt_tabs",
         bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
           shiny::p(class = "small text-muted", "One row per sample: a batch column (e.g. Day), an optional group column (e.g. Treatment) and one column per measured variable."),
@@ -358,9 +369,12 @@ batch_learn_ui <- function() {
 
 
 ui_psm <- function() {
-  bslib::nav_panel("Propensity score matching", value = "psm", icon = shiny::icon("people-arrows"),
+  bslib::nav_panel_hidden("psm",
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "Propensity score matching",
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
+                           onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
+                           shiny::icon("arrow-left"), " Back to Start"),
         shiny::p(class = "small text-muted", "Compare treated and untreated subjects in observational data, after matching them on their baseline characteristics."),
         shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
           shiny::actionButton("ps_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask"))),
@@ -388,8 +402,10 @@ ui_psm <- function() {
                 c("Highest score first (default)" = "largest", "Lowest score first" = "smallest", "Random" = "random", "As in the data" = "data")),
               shiny::conditionalPanel("input.ps_order == 'random'", shiny::numericInput("ps_seed", "Random seed", 42, min = 1, step = 1))),
             shiny::uiOutput("ps_method_help"))),
-        shiny::actionButton("ps_run", "Match", class = "btn-primary w-100 mt-2", icon = shiny::icon("play"))
+        shiny::div(class = "pw-sticky-run",
+          shiny::actionButton("ps_run", "Match", class = "btn-primary w-100", icon = shiny::icon("play")))
       ),
+      shiny::uiOutput("ps_guide_bar"),
       bslib::navset_card_tab(id = "ps_tabs",
         bslib::nav_panel("Data", value = "data", icon = shiny::icon("table"),
           shiny::uiOutput("ps_data_help"), rhandsontable::rHandsontableOutput("ps_grid")),
@@ -434,27 +450,44 @@ psm_learn_ui <- function() {
         shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(MODULE_REFS[["Propensity score matching"]]), collapse = " \u2022 ")))))
 }
 
-ui_modules <- function() {
-  bslib::nav_menu("Modules", value = "modules", icon = shiny::icon("puzzle-piece"), ui_power(), ui_psm(), ui_qpcr(), ui_batch())
-}
-
 # ---- server ----------------------------------------------------------------------------------
 modules_server <- function(input, output, session, ctx) {
   # ctx: load_table(tbl, popup, goal, graph), main_table() -> current main table or NULL
+  mod_guide <- shiny::reactiveVal(NULL)
   guide <- function(title, intro, steps) {
     if (!isTRUE(input$guide_on)) return(invisible())
-    btns <- lapply(steps, function(s) shiny::tags$button(type = "button", class = "btn pw-step",
-      onclick = sprintf("Shiny.setInputValue('mod_go', '%s', {priority: 'event'})", s$id),
-      shiny::div(class = "pw-step-label", s$label), shiny::div(class = "pw-step-why", s$why)))
-    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("lightbulb"), " ", title), easyClose = TRUE,
-      shiny::p(intro), shiny::div(class = "pw-steps", btns),
-      footer = shiny::tagList(shiny::span(class = "small text-muted me-auto", "You can switch these tips off in the top-right corner."), shiny::modalButton("Not now"))))
+    mod <- if (length(steps)) sub("_.*", "", steps[[1]]$id) else ""
+    mod_guide(list(mod = mod, title = title, intro = intro, steps = steps))
   }
+  render_mod_guide <- function(mod) {
+    if (!isTRUE(input$guide_on)) return(NULL)
+    g <- mod_guide()
+    if (is.null(g) || !identical(g$mod, mod)) return(NULL)
+    shiny::div(class = "pw-guide-bar",
+      shiny::div(class = "pw-guide-head",
+        shiny::span(class = "pw-guide-icon", shiny::icon("lightbulb")),
+        shiny::div(class = "pw-guide-copy",
+          shiny::strong(g$title),
+          if (nzchar(g$intro %||% "")) shiny::span(class = "pw-guide-intro", " \u2014 ", g$intro)),
+        shiny::tags$button(type = "button", class = "pw-guide-dismiss", title = "Dismiss hint", `aria-label` = "Dismiss hint",
+                           onclick = "Shiny.setInputValue('mod_guide_dismiss', Date.now(), {priority: 'event'})", "\u00D7")),
+      if (length(g$steps)) shiny::div(class = "pw-guide-pills", lapply(g$steps, function(s) {
+        shiny::tags$button(type = "button", class = "btn btn-sm pw-guide-pill", title = s$why,
+          onclick = sprintf("Shiny.setInputValue('mod_go', '%s', {priority: 'event'})", s$id),
+          s$label)
+      })))
+  }
+  output$qp_guide_bar <- shiny::renderUI(render_mod_guide("qp"))
+  output$bt_guide_bar <- shiny::renderUI(render_mod_guide("bt"))
+  output$ps_guide_bar <- shiny::renderUI(render_mod_guide("ps"))
+  shiny::observeEvent(input$mod_guide_dismiss, { mod_guide(NULL) })
   shiny::observeEvent(input$mod_go, {
+    mod_guide(NULL)
+    shiny::removeModal()
     if (!grepl(":", input$mod_go, fixed = TRUE)) return()
-    shiny::removeModal(); p <- strsplit(input$mod_go, ":", fixed = TRUE)[[1]]
+    p <- strsplit(input$mod_go, ":", fixed = TRUE)[[1]]
     bslib::nav_select(p[1], p[2])
-  })
+  }, priority = 20)
   shiny::observeEvent(input$start_qpcr, { bslib::nav_select("nav", "qpcr") })
   shiny::observeEvent(input$start_batch, { bslib::nav_select("nav", "batch") })
   shiny::observeEvent(input$start_psm, { bslib::nav_select("nav", "psm") })
@@ -755,7 +788,7 @@ modules_server <- function(input, output, session, ctx) {
       shiny::div(class = "small text-muted mb-2", "Error bars come from the biological replicates on the log scale, so they are asymmetric. Fold change \u00B1 SEM is not offered: it hides the spread of the data and is often computed from technical replicates."),
       module_style_ui("qpe_", bars = TRUE, sig = TRUE, order = TRUE),
       preview_output("qp_expr_plot"),
-      export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4),
+      export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4, pin_id = "qpe_pin"),
       shiny::div(class = "pw-report small mb-1", id = "qp-legend-now", shiny::uiOutput("qp_legend_now", inline = TRUE)),
       shiny::tags$button(class = "btn btn-sm btn-outline-secondary mb-3", onclick = "pwCopy('qp-legend-now')", shiny::icon("copy"), " Copy legend for this graph"),
       shiny::div(class = "d-flex gap-2 flex-wrap mb-3",
@@ -794,6 +827,11 @@ modules_server <- function(input, output, session, ctx) {
   })
   output$qp_expr_plot <- preview_image(qp_main_plot, input, session, "qpe")
   output$qpe_dl <- export_handler(input, "qpe", qp_main_plot, "plotwise_qpcr_expression")
+  shiny::observeEvent(input$qpe_pin, {
+    if (!is.function(ctx$pin_plot)) return()
+    p <- tryCatch(qp_main_plot(), error = function(e) NULL)
+    if (!is.null(p)) ctx$pin_plot("qPCR expression", p, list(source = "module", module = "qpcr"))
+  })
   shiny::observeEvent(input$qp_send, {
     r <- qp$res; shiny::req(r, input$qp_send_gene)
     x <- r$nrq[r$nrq$Gene == input$qp_send_gene & is.finite(r$nrq$NRQ), ]
@@ -893,7 +931,13 @@ modules_server <- function(input, output, session, ctx) {
   })
   # checks on the loaded data: how the files were combined, duplicate variables, failed injections
   output$bt_checks <- shiny::renderUI({
-    d <- bt$data; shiny::req(d); cb <- bt$combine
+    d <- bt$data
+    if (is.null(d)) {
+      return(shiny::div(class = "pw-empty text-center p-4 mt-2",
+        shiny::icon("layer-group", class = "fa-2x text-muted"),
+        shiny::p(class = "text-muted mt-2 mb-0", "Load the example, use your Multivariable table, or import your CSV/Excel files.")))
+    }
+    cb <- bt$combine
     bcol <- input$bt_batch; nums <- names(d)[vapply(d, is.numeric, TRUE)]
     so <- if (!is.null(bcol) && bcol %in% names(d) && length(nums) >= 3) sample_signal_outliers(d[nums], d[[bcol]], as.character(d[[1]])) else NULL
     dv <- if (length(nums) >= 2 && length(nums) <= 2000) duplicate_variables(d[nums]) else NULL
@@ -990,11 +1034,11 @@ modules_server <- function(input, output, session, ctx) {
       shiny::h5(class = "mt-3", "PCA before and after"),
       shiny::p(class = "small text-muted", "Before correction, samples often cluster by batch. Afterwards they should mix across batches, while the groups you kept stay apart if they really differ."),
       module_style_ui("btp_", order = TRUE),
-      preview_output("bt_pca_plot"), export_ui("btp", 9, 4),
+      preview_output("bt_pca_plot"), export_ui("btp", 9, 4, pin_id = "btp_pin"),
       shiny::h5(class = "mt-3", "One variable"),
       shiny::selectInput("bt_var_show", NULL, r$vars, width = "240px"),
       module_style_ui("btv_", order = TRUE),
-      preview_output("bt_var_plot"), export_ui("btv", 8, 3.5),
+      preview_output("bt_var_plot"), export_ui("btv", 8, 3.5, pin_id = "btv_pin"),
       if (!is.null(r$reference)) shiny::tagList(shiny::h5(class = "mt-3", sprintf("Reference sample (%s)", r$ref_label)),
         shiny::p(class = "small text-muted", "How much the reference itself differed between batches before correction (this is the batch effect being removed), and how well its replicates agreed within a batch."),
         mod_table(r$reference, digits = list(`Reference: CV between batches before (%)` = 1, `Largest batch shift (fold)` = 2, `Reference: SD within batches (analysis scale)` = 3))),
@@ -1011,6 +1055,16 @@ modules_server <- function(input, output, session, ctx) {
   output$bt_var_plot <- preview_image(bt_var_obj, input, session, "btv")
   output$btp_dl <- export_handler(input, "btp", bt_pca_obj, "plotwise_batch_pca")
   output$btv_dl <- export_handler(input, "btv", bt_var_obj, "plotwise_batch_variable")
+  shiny::observeEvent(input$btp_pin, {
+    if (!is.function(ctx$pin_plot)) return()
+    p <- tryCatch(bt_pca_obj(), error = function(e) NULL)
+    if (!is.null(p)) ctx$pin_plot("Batch PCA (before/after)", p, list(source = "module", module = "batch"))
+  })
+  shiny::observeEvent(input$btv_pin, {
+    if (!is.function(ctx$pin_plot)) return()
+    p <- tryCatch(bt_var_obj(), error = function(e) NULL)
+    if (!is.null(p)) ctx$pin_plot(sprintf("Batch: %s", input$bt_var_show %||% "Variable"), p, list(source = "module", module = "batch"))
+  })
   output$bt_out <- shiny::renderUI({
     r <- bt$res; if (is.null(r)) return(shiny::div(class = "text-muted p-4 text-center", "Run the correction first."))
     shiny::tagList(
@@ -1018,7 +1072,8 @@ modules_server <- function(input, output, session, ctx) {
       shiny::div(class = "d-flex flex-wrap gap-2 mb-3",
         shiny::downloadButton("bt_xlsx", "Download Excel (corrected + original + report)", class = "btn-primary btn-sm"),
         shiny::downloadButton("bt_csv", "Download corrected CSV", class = "btn-outline-secondary btn-sm"),
-        shiny::actionButton("bt_to_pca", "Open corrected data as a Multivariable table (PCA)", class = "btn-outline-primary btn-sm", icon = shiny::icon("diagram-project"))),
+        shiny::actionButton("bt_to_pca", "Open corrected data as a Multivariable table (PCA)", class = "btn-outline-primary btn-sm", icon = shiny::icon("diagram-project")),
+        shiny::actionButton("bt_to_volcano", "Open corrected data for Volcano plot", class = "btn-outline-primary btn-sm", icon = shiny::icon("chart-area"))),
       bslib::card(class = "pw-muted-card", bslib::card_body(
         shiny::strong("Test one variable with batch in the model"),
         shiny::p(class = "small mb-2", "Recommended for p values: loads the original (uncorrected) values into a Grouped table with group and batch as the two factors, for a two-way ANOVA."),
@@ -1039,6 +1094,13 @@ modules_server <- function(input, output, session, ctx) {
     d <- r$corrected[c(r$group_col %||% r$batch_col, r$vars)]
     ctx$load_table(list(type = "multivariable", paired = FALSE, data = d), popup = FALSE, goal = "pca", graph = "pca_scores")
     shiny::showNotification("Corrected data loaded as a Multivariable table. Run PCA on the Analyze page.", duration = 6)
+  })
+  shiny::observeEvent(input$bt_to_volcano, {
+    r <- bt$res; shiny::req(r)
+    if (is.null(r$group_col)) { shiny::showNotification("Choose a group column first so Volcano knows which groups to compare.", type = "warning"); return() }
+    d <- r$corrected[c(r$group_col, r$vars)]
+    ctx$load_table(list(type = "multivariable", paired = FALSE, data = d), popup = FALSE, goal = "volcano", graph = "volcano")
+    shiny::showNotification("Corrected data loaded as a Multivariable table for Volcano analysis.", duration = 6)
   })
   shiny::observeEvent(input$bt_to_grouped, {
     r <- bt$res; shiny::req(r, input$bt_test_var)
@@ -1146,7 +1208,7 @@ modules_server <- function(input, output, session, ctx) {
     shiny::tagList(
       shiny::p(sprintf("Treated: %d (%d matched). Controls: %d (%d used).", n[["treated"]], n[["treated_matched"]], n[["control"]], n[["control_matched"]])),
       shiny::p(class = "small text-muted", "Treated subjects are above the line, controls below. Matching works where both groups have subjects with similar scores; treated subjects in regions without controls cannot be matched well."),
-      module_style_ui("psh_", bars = TRUE), preview_output("ps_hist_plot"), export_ui("psh", 8, 4),
+      module_style_ui("psh_", bars = TRUE), preview_output("ps_hist_plot"), export_ui("psh", 8, 4, pin_id = "psh_pin"),
       bslib::accordion(open = FALSE, bslib::accordion_panel("Propensity score model (logistic regression)",
         mod_table(data.frame(Term = names(stats::coef(r$model)), `Odds ratio` = exp(stats::coef(r$model)),
                              p = summary(r$model)$coefficients[match(names(stats::coef(r$model)), rownames(summary(r$model)$coefficients)), 4], check.names = FALSE),
@@ -1158,6 +1220,11 @@ modules_server <- function(input, output, session, ctx) {
   ps_hist_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_ps(ps$res, psh_spec()) })
   output$ps_hist_plot <- preview_image(ps_hist_obj, input, session, "psh")
   output$psh_dl <- export_handler(input, "psh", ps_hist_obj, "plotwise_propensity_scores")
+  shiny::observeEvent(input$psh_pin, {
+    if (!is.function(ctx$pin_plot)) return()
+    p <- tryCatch(ps_hist_obj(), error = function(e) NULL)
+    if (!is.null(p)) ctx$pin_plot("Propensity score overlap", p, list(source = "module", module = "psm"))
+  })
 
   output$ps_balance <- shiny::renderUI({
     r <- ps$res; if (is.null(r)) return(ps_need())
@@ -1168,13 +1235,18 @@ modules_server <- function(input, output, session, ctx) {
         switch(r$verdict, good = "All covariates are balanced (< 0.1).", moderate = "Some covariates are still imbalanced (0.1 to 0.25): adjust for them in the outcome analysis or change the settings.",
                poor = "Balance is poor (> 0.25): change the propensity model or settings before estimating the effect.")),
       notes_ui(r$notes),
-      module_style_ui("psl_"), preview_output("ps_love_plot"), export_ui("psl", 6, max(3, 0.28 * nrow(b) + 1.2)),
+      module_style_ui("psl_"), preview_output("ps_love_plot"), export_ui("psl", 6, max(3, 0.28 * nrow(b) + 1.2), pin_id = "psl_pin"),
       shiny::p(class = "small text-muted", "SMD = difference in means divided by the pooled SD before matching (the same denominator before and after). For categories, each level is shown as a proportion."),
       mod_table(b, digits = list(`Treated mean (before)` = 2, `Control mean (before)` = 2, `SMD before` = 2, `Treated mean (after)` = 2, `Control mean (after)` = 2, `SMD after` = 2, `Variance ratio after` = 2)))
   })
   ps_love_obj <- shiny::reactive({ shiny::req(ps$res); psm_plot_love(ps$res, psl_spec()) })
   output$ps_love_plot <- preview_image(ps_love_obj, input, session, "psl")
   output$psl_dl <- export_handler(input, "psl", ps_love_obj, "plotwise_balance_love_plot")
+  shiny::observeEvent(input$psl_pin, {
+    if (!is.function(ctx$pin_plot)) return()
+    p <- tryCatch(ps_love_obj(), error = function(e) NULL)
+    if (!is.null(p)) ctx$pin_plot("Covariate balance (Love plot)", p, list(source = "module", module = "psm"))
+  })
 
   output$ps_effect <- shiny::renderUI({
     r <- ps$res; if (is.null(r)) return(ps_need())
@@ -1207,7 +1279,10 @@ modules_server <- function(input, output, session, ctx) {
         shiny::tags$li("Observational studies: follow the STROBE checklist.")),
       shiny::div(class = "d-flex gap-2 flex-wrap",
         shiny::downloadButton("ps_xlsx", "Download Excel (matched data, balance, results)", class = "btn-primary"),
-        shiny::downloadButton("ps_csv", "Matched data (CSV)", class = "btn-outline-secondary")),
+        shiny::downloadButton("ps_csv", "Matched data (CSV)", class = "btn-outline-secondary"),
+        shiny::actionButton("ps_to_main", "Open matched cohort (Dataset)", class = "btn-outline-primary btn-sm", icon = shiny::icon("table")),
+        if (!is.null(r$effect) && identical(r$outcome_type$type, "numeric"))
+          shiny::actionButton("ps_to_column", "Compare matched outcome (Graph)", class = "btn-outline-primary btn-sm", icon = shiny::icon("chart-column"))),
       shiny::h6(class = "mt-4", "References"), ref_list(MODULE_REFS[["Propensity score matching"]]))
   })
   ps_sheets <- function(r) {
@@ -1228,6 +1303,37 @@ modules_server <- function(input, output, session, ctx) {
     content = function(file) writexl::write_xlsx(ps_sheets(ps$res), file))
   output$ps_csv <- shiny::downloadHandler(filename = function() "matched_data.csv",
     content = function(file) { m <- ps$res$matched; utils::write.csv(m[m$`Matching weight` > 0, , drop = FALSE], file, row.names = FALSE) })
+  shiny::observeEvent(input$ps_to_main, {
+    r <- ps$res; shiny::req(r)
+    m <- r$matched[r$matched$`Matching weight` > 0, , drop = FALSE]
+    keep <- intersect(unique(c(r$prep$outcome, r$opts$treat, r$prep$covs)), names(m))
+    shiny::req(length(keep) >= 1L)
+    d <- m[, keep, drop = FALSE]
+    rownames(d) <- NULL
+    tys <- stats::setNames(lapply(keep, function(cn) {
+      v <- d[[cn]]
+      uv <- unique(stats::na.omit(trimws(as.character(v))))
+      if (length(uv) == 2L) "binary" else if (is.numeric(v)) "number" else "category"
+    }), keep)
+    preds <- setdiff(intersect(unique(c(r$opts$treat, r$prep$covs)), keep), r$prep$outcome %||% "")
+    roles <- list(outcome = r$prep$outcome, predictors = preds)
+    has_out <- !is.null(r$prep$outcome) && nzchar(r$prep$outcome %||% "")
+    ctx$load_table(list(type = "dataset", paired = FALSE, data = d, roles = roles, types = tys), popup = FALSE,
+                   goal = if (has_out) "regression_multi" else NULL, graph = if (has_out) "forest" else NULL)
+    shiny::showNotification("Matched cohort loaded as a Dataset table in the main workspace.", duration = 6)
+  })
+  shiny::observeEvent(input$ps_to_column, {
+    r <- ps$res; shiny::req(r, r$prep$outcome)
+    m <- r$matched[r$matched$`Matching weight` > 0, , drop = FALSE]
+    tr <- as.character(m[[r$opts$treat]]); yy <- suppressWarnings(as.numeric(m[[r$prep$outcome]]))
+    c_vals <- yy[tr == r$prep$control]; t_vals <- yy[tr == r$prep$treated]
+    nmax <- max(length(c_vals), length(t_vals))
+    d <- stats::setNames(data.frame(c(c_vals, rep(NA_real_, nmax - length(c_vals))),
+                                    c(t_vals, rep(NA_real_, nmax - length(t_vals))), check.names = FALSE),
+                         c(r$prep$control, r$prep$treated))
+    ctx$load_table(list(type = "column", paired = FALSE, data = d), popup = FALSE, goal = "compare", graph = "raincloud")
+    shiny::showNotification("Matched outcome loaded into the main Graph editor.", duration = 6)
+  })
 
   # ---- route undo/redo shortcuts to the page that is open --------------------------------
   route <- function(from, to) switch(input$nav %||% "", qpcr = qp_restore(from, to), batch = bt_restore(from, to), psm = ps_restore(from, to), NULL)

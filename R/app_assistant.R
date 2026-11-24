@@ -29,7 +29,8 @@ assistant_server <- function(input, output, session, rv, ctx) {
   # ---- entry points -----------------------------------------------------------------------
   open_blank <- function() { as$active <- TRUE; as$data <- NULL; as$prof <- NULL; as$name <- NULL; bslib::nav_select("nav", "data") }
   shiny::observeEvent(input$dt_use_assistant, open_blank())
-  shiny::observeEvent(input$start_assistant, { as$active <- TRUE; as$data <- NULL; as$prof <- NULL; bslib::nav_select("nav", "data") })
+  shiny::observeEvent(input$start_assistant, open_blank())
+  shiny::observeEvent(input$start_assistant_quick, open_blank())
   shiny::observeEvent(input$as_example, {
     b <- MASS::birthwt
     start(data.frame(ID = seq_len(nrow(b)), `Low birth weight` = b$low, `Mother's age` = b$age, `Weight (lb)` = b$lwt, Race = b$race,
@@ -357,9 +358,9 @@ assistant_server <- function(input, output, session, rv, ctx) {
     ro <- roles(); tb <- build_from_dataset(as$data, as$prof, ro, r)
     if (is.null(tb)) { shiny::showNotification("This combination cannot be built yet.", type = "warning"); return() }
     tb$prep_log <- as$log
-    goal <- if (r$key == "roc") "roc" else if (r$key == "xy") (if (identical(r$test, "spearman")) "correlation" else "regression") else if (r$key == "describe") "describe" else GOAL_FOR_TABLE[[tb$type]]
+    goal <- if (r$key == "roc") "roc" else if (r$key == "roc_compare") "roc_compare" else if (r$key == "xy") (if (identical(r$test, "spearman")) "correlation" else "regression") else if (r$key == "describe") "describe" else GOAL_FOR_TABLE[[tb$type]]
     graph <- switch(tb$type, nested = "superplot", dataset = "forest", NULL)
-    ctx$load_table(tb, popup = FALSE, goal = goal, graph = if (r$key == "roc") "roc" else graph)
+    ctx$load_table(tb, popup = FALSE, goal = goal, graph = if (r$key == "roc") "roc" else if (r$key == "roc_compare") "roc_compare" else if (r$key == "twoway_rm") "rm_spaghetti" else graph)
     if (!is.null(r$test) && !is.na(r$test)) rv$preset_test <- r$test
     as$active <- FALSE
     bslib::nav_select("nav", "analyze")
