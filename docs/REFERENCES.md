@@ -544,6 +544,27 @@ references under **Method & references** on every result, on the Sample size pag
 - Clopper CJ, Pearson ES. The use of confidence or fiducial limits illustrated in the case of the binomial. Biometrika. 1934;26(4):404-413. doi:10.1093/biomet/26.4.404
 - Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22(158):209-212. doi:10.1080/01621459.1927.10502953
 
+**Drosophila metabolism & body weight**
+
+- Tennessen JM, Barry WE, Cox J, Thummel CS. Methods for studying metabolism in Drosophila. Methods. 2014;68(1):105-115. doi:10.1016/j.ymeth.2014.02.034
+- Musselman LP, Fink JL, Narzinski K, Ramachandran PV, Hathiramani SS, Cagan RL, et al. A high-sugar diet produces obesity and insulin resistance in wild-type Drosophila. Dis Model Mech. 2011;4(6):842-849. doi:10.1242/dmm.007948
+- Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neurosci. 2010;11:5.
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+
+**Drosophila neurological assays**
+
+- Lewis SA, Negelspach DC, Kaladchibachi S, Cowen SL, Fernandez F. Spontaneous alternation: a potential gateway to spatial working memory in Drosophila. Neurobiol Learn Mem. 2017;142(Pt B):230-235. doi:10.1016/j.nlm.2017.05.013
+- Martin JR. A portrait of locomotor behaviour in Drosophila determined by a video-tracking paradigm. Behav Processes. 2004;67(2):207-219. doi:10.1016/j.beproc.2004.04.003
+- Besson M, Martin JR. Centrophobism/thigmotaxis, a new role for the mushroom bodies in Drosophila. J Neurobiol. 2005;62(3):386-396. doi:10.1002/neu.20111
+- Ganetzky B, Wu CF. Indirect suppression involving behavioral mutants with altered nerve excitability in Drosophila melanogaster. Genetics. 1982;100(4):597-614. doi:10.1093/genetics/100.4.597
+- Kuebler D, Tanouye MA. Modifications of seizure susceptibility in Drosophila. J Neurophysiol. 2000;83(2):998-1009. doi:10.1152/jn.2000.83.2.998
+- Iyer J, Wang Q, Le T, Pizzo L, Grönke S, Ambegaokar SS, et al. Quantitative assessment of eye phenotypes for functional genetic studies using Drosophila melanogaster. G3 (Bethesda). 2016;6(5):1427-1437. doi:10.1534/g3.116.027060
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Mantel N. Evaluation of survival data and two new rank order statistics arising in its consideration. Cancer Chemother Rep. 1966;50:163-170.
+- Kruskal WH, Wallis WA. Use of ranks in one-criterion variance analysis. J Am Stat Assoc. 1952;47:583-621.
+- Dunn OJ. Multiple comparisons using rank sums. Technometrics. 1964;6:241-252.
+
 ## Sample size & power
 
 Calculators follow Arifin's Sample Size Calculator (web); the original method for each design is cited below it.

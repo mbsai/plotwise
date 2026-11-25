@@ -13,7 +13,13 @@ DROSO_EXAMPLES <- c(
   "Fecundity & hatchability (Eggs / female / day)"       = "fecundity",
   "Smurf intestinal barrier aging assay (% Smurf)"       = "smurf",
   "Balancer cross viability & Mendelian fit"             = "cross_viability",
-  "3-point testcross mapping (Haldane / Kosambi)"        = "cross_recomb"
+  "3-point testcross mapping (Haldane / Kosambi)"        = "cross_recomb",
+  "Body weight & water content (tubes of 10 flies)"      = "body_weight",
+  "Glucose, trehalose, glycogen & TAG (per protein)"     = "metabolites",
+  "Y-maze spontaneous alternation (arm sequences)"       = "ymaze",
+  "Open-field locomotion & centre time"                  = "openfield",
+  "Bang sensitivity: seizure recovery (censored)"        = "bang",
+  "Rough-eye degeneration score (0-4 per fly)"           = "eye_score"
 )
 
 #' Return a bundled synthetic teaching dataset for a Drosophila workflow
@@ -279,7 +285,7 @@ drosophila_example <- function(id = "lifespan") {
       Count = c(378L, 366L, 42L, 44L, 79L, 82L, 5L, 4L),
       stringsAsFactors = FALSE
     ),
-    stop("Unknown Drosophila example: ", id, call. = FALSE)
+    droso_extra_example(id)   # metabolism and neurological assays (R/drosophila_extra.R)
   )
 }
 

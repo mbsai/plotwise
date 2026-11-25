@@ -171,7 +171,7 @@ ui_start <- function() {
               mod_card("start_biochem", "flask-vial", "Enzyme kinetics & protein assays",
                 "Bradford/BCA/A280, Michaelis-Menten/Hill/Ki, thermal Tm, Debye Mw and protein plots."),
               mod_card("start_drosophila", "bug", "Drosophila experimental assays",
-                "Lifespan & Gompertz mortality, DAM sleep/circadian, climbing/RING, CAFE, behaviour, development, Smurf and crosses — with full citations.")
+                "Lifespan & Gompertz mortality, DAM sleep/circadian, climbing/RING, CAFE, behaviour, body weight & metabolites, Y-maze & other neurological assays, development, Smurf and crosses — with full citations.")
             )
           )
         )

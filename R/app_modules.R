@@ -498,7 +498,7 @@ modules_server <- function(input, output, session, ctx) {
       onclick = "window.pwShortcut('redo')", shiny::icon("rotate-right"), " Redo"))
 
   # =========================== qPCR ===========================================================
-  qp <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, err = NULL, eff_manual = list(), eff_shown = NULL,
+  qp <- shiny::reactiveValues(data = NULL, ver = 0, res = NULL, err = NULL, eff_manual = list(), eff_shown = NULL, layout_note = NULL,
                               undo = list(), redo = list(), source = NULL, checklist = NULL)
   qp_set <- function(d, what, source = NULL, keep_history = TRUE) {
     if (keep_history && !is.null(qp$data)) { qp$undo <- utils::tail(c(qp$undo, list(qp$data)), 50); qp$redo <- list() }
@@ -510,7 +510,7 @@ modules_server <- function(input, output, session, ctx) {
     tryCatch({ s <- qpcr_standardise(qp$data); if (identical(input$qp_wells, "bio")) qpcr_wells_as_bio(s) else s },
              error = function(e) structure(list(msg = conditionMessage(e)), class = "qp_err")) })
   shiny::observeEvent(input$qp_example, {
-    qp_set(qpcr_example(), "example", source = "example", keep_history = FALSE); qp$eff_manual <- list()
+    qp_set(qpcr_example(), "example", source = "example", keep_history = FALSE); qp$eff_manual <- list(); qp$layout_note <- NULL
     pw_log("INFO", "qpcr_example")
     guide("qPCR example loaded", "A simulated heat-shock experiment with standard curves, controls and two plates. Check the reference genes and control group in the sidebar, then:",
           list(list(id = "qp_tabs:plan", label = "See the analysis plan", why = "What your data allow, step by step, and how to present it"),
@@ -518,7 +518,7 @@ modules_server <- function(input, output, session, ctx) {
   })
   shiny::observeEvent(input$qp_template, {
     qp_set(data.frame(Well = "", Run = "Plate 1", Sample = rep("", 12), Group = "", Gene = "", Type = "Unknown", Cq = "", Quantity = "", check.names = FALSE),
-           "template", source = "template", keep_history = FALSE); qp$eff_manual <- list()
+           "template", source = "template", keep_history = FALSE); qp$eff_manual <- list(); qp$layout_note <- NULL
   })
   shiny::observeEvent(input$qp_import, {
     f <- input$qp_import
@@ -555,8 +555,11 @@ modules_server <- function(input, output, session, ctx) {
   })
   qp_finish_import <- function(s, msg = NULL) {
     pw_log("INFO", "qpcr_import_ok", rows = nrow(s), genes = length(unique(s$Gene)))
+    lay <- attr(s, "layout_notes")
     out <- s; out$Cq <- ifelse(is.na(out$Cq), "Undetermined", format(out$Cq, trim = TRUE)); out$Quantity <- ifelse(is.na(out$Quantity), "", format(out$Quantity, trim = TRUE, scientific = FALSE))
-    qp_set(out, "import", source = "import"); qp$eff_manual <- list()
+    qp_set(out, "import", source = "import"); qp$eff_manual <- list(); qp$layout_note <- lay
+    rs <- qpcr_replicate_summary(s)
+    if (!is.null(rs) && rs$multi_sample) shiny::updateRadioButtons(session, "qp_wells", selected = "tech")   # sample names already identify biological replicates
     bslib::nav_select("qp_tabs", "plan")
     shiny::showNotification(paste(msg, sprintf("Read %d wells, %d genes. Check the Type column: Unknown, Standard, NTC, NoRT, IRC.", nrow(s), length(unique(s$Gene)))), duration = 10)
   }
@@ -590,21 +593,31 @@ modules_server <- function(input, output, session, ctx) {
   })
   output$qp_wells_note <- shiny::renderUI({
     shiny::req(qp$data)
-    if (identical(input$qp_wells, "bio"))
-      return(shiny::p(class = "small text-muted", shiny::icon("circle-info"), " Replicate k = the k-th well (in well order) of that sample, for every gene. Check that the plate layout matches, so replicate 1 of every gene comes from the same culture."))
-    s <- tryCatch(qpcr_standardise(qp$data), error = function(e) NULL)
-    if (!is.null(s) && qpcr_replicates_ambiguous(s))
-      shiny::div(class = "alert alert-warning small py-2", shiny::icon("triangle-exclamation"),
-        " Each group has one sample name with several wells, so they are treated as technical replicates (n = 1 per group: no statistics). If the wells are separate cultures or animals, choose 'Separate biological samples'.")
+    s <- tryCatch(qpcr_standardise(qp$data), error = function(e) NULL); shiny::req(s)
+    rs <- qpcr_replicate_summary(s)
+    found <- if (!is.null(rs)) shiny::p(class = "small mb-1", shiny::icon("magnifying-glass"), " ", rs$text)
+    if (identical(input$qp_wells, "bio")) {
+      if (!is.null(rs) && rs$multi_sample)
+        return(shiny::tagList(found, shiny::div(class = "alert alert-danger small py-2", shiny::icon("triangle-exclamation"),
+          sprintf(" Your sample names already identify the biological replicates (%s per group). With this option every well would count as a separate sample, so n would be %s per group instead. Choose 'Technical replicates' unless each well really is a separate culture or animal.",
+                  paste(unique(range(rs$n_bio)), collapse = "\u2013"), paste(unique(range(rs$n_bio * rs$wells)), collapse = "\u2013")))))
+      return(shiny::tagList(found, shiny::p(class = "small text-muted", shiny::icon("circle-info"), " Replicate k = the k-th well (in well order) of that sample, for every gene. Check that the plate layout matches, so replicate 1 of every gene comes from the same culture or animal.")))
+    }
+    if (qpcr_replicates_ambiguous(s))
+      return(shiny::tagList(found, shiny::div(class = "alert alert-warning small py-2", shiny::icon("triangle-exclamation"),
+        " Each group has one sample name with several wells, so they are treated as technical replicates (n = 1 per group: no statistics). If the wells are separate cultures or animals, choose 'Separate biological samples'.")))
+    if (!is.null(rs)) shiny::tagList(found, shiny::p(class = "small text-success mb-1", shiny::icon("circle-check"),
+      sprintf(" Each sample's wells are averaged per gene; n = %s biological replicate(s) per group.", paste(unique(range(rs$n_bio)), collapse = "\u2013"))))
   })
   output$qp_data_note <- shiny::renderUI({
     s <- qp_std(); if (inherits(s, "qp_err")) return(shiny::div(class = "alert alert-warning small py-2", s$msg))
-    v <- qpcr_validate(s)
+    v <- qpcr_validate(s); lay <- qp$layout_note
     tb <- table(factor(s$Type, levels = QPCR_TYPES)); tb <- tb[tb > 0]
     shiny::tagList(
       shiny::div(class = "small", shiny::strong(sprintf("%d wells", nrow(s))), " • ", sprintf("%d genes, %d samples, %d plate(s)", length(unique(s$Gene)),
         length(unique(s$Sample[s$Type == "Unknown"])), length(unique(s$Run)))),
       shiny::div(class = "small text-muted mb-1", paste(sprintf("%s %d", names(tb), tb), collapse = " • ")),
+      if (length(lay)) shiny::div(class = "alert alert-info small py-2 mb-1", shiny::icon("wand-magic-sparkles"), " ", paste(lay, collapse = " ")),
       if (length(v$errors)) shiny::div(class = "alert alert-warning small py-2 mb-1", shiny::tags$ul(class = "mb-0 ps-3", lapply(v$errors, shiny::tags$li))),
       if (length(v$notes)) shiny::div(class = "small text-muted", lapply(v$notes, shiny::div)))
   })

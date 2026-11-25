@@ -316,3 +316,37 @@ test_that("qPCR graphs follow the group order, and colours / patterns stay with 
   f <- qpcr_plot_foldchange(r, list(group_order = ord)); expect_equal(levels(f$data$Group), setdiff(ord, r$control))
   h <- as.character(module_style_ui("qpe_", order = TRUE)); expect_true(grepl("qpe_order_ui", h))
 })
+
+test_that("CFX layout with genes in Sample and samples in Biological Set Name is repaired", {
+  genes <- c("gapA", "gyrB", "tetA"); smp <- c("Par_2", "HR_2", "Par_3", "HR_3"); set.seed(4)
+  d <- do.call(rbind, lapply(genes, function(g) do.call(rbind, lapply(smp, function(s0)
+    data.frame(Well = "", Fluor = "SYBR", Target = NA, Content = "Unkn", Sample = g, `Biological Set Name` = s0,
+               Cq = 20 + rnorm(3, 0, 0.1) - 4 * (g == "tetA" & grepl("HR", s0)), check.names = FALSE)))))
+  d$Well <- sprintf("%s%02d", rep(LETTERS[1:3], each = 12), rep(1:12, 3))
+  d <- rbind(d, data.frame(Well = c("H01", "H02"), Fluor = "SYBR", Target = NA, Content = "NTC", Sample = c("gapA", "gyrb"), `Biological Set Name` = NA, Cq = NA, check.names = FALSE))
+  s <- qpcr_standardise(d)
+  expect_match(attr(s, "layout_notes"), "genes were read from Sample")
+  expect_setequal(unique(s$Gene), c("gapA", "gyrB", "tetA", "gyrb"))
+  expect_setequal(unique(s$Group[s$Type == "Unknown"]), c("Par", "HR"))
+  expect_setequal(unique(s$Sample[s$Type == "Unknown"]), smp)
+  rs <- qpcr_replicate_summary(s)
+  expect_equal(as.vector(rs$n_bio), c(2, 2)); expect_equal(rs$wells, 3); expect_true(rs$multi_sample)
+  expect_match(qpcr_validate(s)$notes, "'gyrb' \\(did you mean 'gyrB'\\?\\)", all = FALSE)
+  pm <- data.frame(Sample = c("S_1", "S_1", "T_1", "T_1", ""), Group = c("S", "S", "T", "T", ""), Gene = c("peml", "ref", "peml", "ref", "pemI"),
+                   Type = c(rep("Unknown", 4), "NTC"), Cq = c(20, 20, 21, 20, NA))
+  expect_match(qpcr_validate(qpcr_standardise(pm))$notes, "'pemI' \\(did you mean 'peml'\\?\\)", all = FALSE)   # capital I vs lower-case l
+  r <- run_qpcr(s, list(refs = c("gapA", "gyrB"), control = "Par"))
+  st <- r$stats[r$stats$Gene == "tetA", ]
+  expect_equal(c(st$n1, st$n2), c(2, 2)); expect_gt(st$FC, 10)
+  # an already-correct layout is left alone
+  ok <- data.frame(Sample = rep(c("A_1", "A_2", "B_1", "B_2"), each = 2), Group = rep(c("A", "B"), each = 4), Gene = rep(c("g1", "g2"), 4), Cq = 20)
+  so <- qpcr_standardise(ok); expect_null(attr(so, "layout_notes")); expect_identical(so$Group, ok$Group)
+})
+
+test_that("groups from replicate-numbered sample names need a separator", {
+  expect_equal(unique(qpcr_group_from_names(c("E6_Parent_2", "E6_HR_2", "E6_Parent_3", "E6_HR_3"))), c("E6_Parent", "E6_HR"))
+  expect_equal(unique(qpcr_group_from_names(c("Ctrl-rep1", "Ctrl-rep2", "Heat-rep1", "Heat-rep2"))), c("Ctrl", "Heat"))
+  expect_null(qpcr_group_from_names(c("E6", "E7", "E8")))          # strain names with digits are not replicate numbers
+  expect_null(qpcr_group_from_names(c("WT1", "WT2", "KO1", "KO2")))
+  expect_null(qpcr_group_from_names(c("A_1", "B_1")))               # nothing merges
+})

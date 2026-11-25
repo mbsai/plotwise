@@ -19,7 +19,7 @@ ui_drosophila <- function() {
                            onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
                            shiny::icon("arrow-left"), " Back to Start"),
         shiny::p(class = "small text-muted",
-          "Lifespan & Gompertz mortality, TriKinetics DAM sleep & circadian periodograms, RING climbing, CAFE feeding, behaviour, development, Smurf and fly crosses — each with primary method citations."),
+          "Lifespan & Gompertz mortality, TriKinetics DAM sleep & circadian periodograms, RING climbing, CAFE feeding, behaviour, body weight & metabolites, neurological assays (Y-maze, open field, bang sensitivity, eye score), development, Smurf and fly crosses — each with primary method citations."),
         shiny::selectInput("dr_example", "Example dataset", DROSO_EXAMPLES, selected = "lifespan"),
         shiny::div(class = "d-flex gap-1 mb-2",
           shiny::actionButton("dr_load_ex", "Load example", class = "btn-sm btn-outline-primary", icon = shiny::icon("bug")),
@@ -156,6 +156,75 @@ ui_drosophila <- function() {
           )
         ),
 
+        # 3b. Metabolism & body weight; 3c. Neurological assays ---------------------
+        bslib::nav_panel("Metabolism & Body Weight", value = "metab",
+          bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
+            bslib::card(
+              bslib::card_header("Assay & replicate data"),
+              bslib::card_body(
+                shiny::radioButtons("dr_met_mode", "Assay", c("Body weight & water content" = "body_weight", "Glucose, trehalose, glycogen & TAG" = "metabolites"), inline = FALSE),
+                shiny::conditionalPanel("input.dr_met_mode == 'body_weight'",
+                  shiny::radioButtons("dr_wt_metric", "Endpoint", c("Wet weight per fly" = "wet", "Dry weight per fly" = "dry", "Water content (%)" = "water"), inline = TRUE),
+                  shiny::p(class = "small text-muted mb-1", "One row per tube: Group, Sex (optional), Tube, Flies (number weighed together), Wet_mg (total), Dry_mg (optional, after drying). The tube is the experimental unit.")),
+                shiny::conditionalPanel("input.dr_met_mode == 'metabolites'",
+                  shiny::radioButtons("dr_met_norm", "Normalise to", c("Total protein" = "protein", "Per fly" = "fly", "None" = "none"), inline = TRUE),
+                  shiny::p(class = "small text-muted mb-1", "One row per sample: Assay (Glucose, Trehalose, Glycogen, TAG), Group, Sample, Amount_ug (from the kit's standard curve), Protein_ug and/or Flies. The Enzyme kinetics & protein assays module can build the standard curves.")),
+                rhandsontable::rHandsontableOutput("dr_met_hot"),
+                shiny::uiOutput("dr_met_tbl"),
+                shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
+                  shiny::downloadButton("dr_met_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
+                  shiny::actionButton("dr_open_met", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+              )
+            ),
+            bslib::card(
+              bslib::card_header("Plot & citations"),
+              bslib::card_body(
+                preview_output("dr_met_preview"),
+                export_ui("dr_met_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_met"),
+                module_style_ui("drm_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
+                shiny::uiOutput("dr_refs_metab")
+              )
+            )
+          )
+        ),
+
+        bslib::nav_panel("Neurological Assays", value = "neuro",
+          bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
+            bslib::card(
+              bslib::card_header("Assay & replicate data"),
+              bslib::card_body(
+                shiny::radioButtons("dr_neu_mode", "Assay", c("Y-maze spontaneous alternation" = "ymaze", "Open-field locomotion" = "openfield", "Bang sensitivity (seizures)" = "bang", "Eye degeneration score" = "eye"), inline = FALSE),
+                shiny::conditionalPanel("input.dr_neu_mode == 'ymaze'",
+                  shiny::fluidRow(
+                    shiny::column(7, shiny::radioButtons("dr_ym_metric", "Endpoint", c("% alternation" = "alternation", "Total entries" = "entries"), inline = TRUE)),
+                    shiny::column(5, shiny::numericInput("dr_ym_min", "Minimum entries", 5, min = 3, step = 1))),
+                  shiny::p(class = "small text-muted mb-1", "One row per fly: Group and Arm_Sequence (arm entries in order, e.g. ABCACB). Alternation = three consecutive entries into three different arms.")),
+                shiny::conditionalPanel("input.dr_neu_mode == 'openfield'",
+                  shiny::radioButtons("dr_of_metric", "Endpoint", c("Distance" = "distance", "Mean speed" = "speed", "Time in centre" = "centre"), inline = TRUE),
+                  shiny::p(class = "small text-muted mb-1", "One row per fly from your tracking software: Group, Distance_mm, Duration_s, Centre_Time_s (or Pct_Centre).")),
+                shiny::conditionalPanel("input.dr_neu_mode == 'bang'",
+                  shiny::p(class = "small text-muted mb-1", "One row per fly after vortexing: Group, Paralysed (1/0), Recovery_s (0 if not paralysed), Recovered (0 if still paralysed when you stopped watching).")),
+                shiny::conditionalPanel("input.dr_neu_mode == 'eye'",
+                  shiny::p(class = "small text-muted mb-1", "One row per fly: Group and Eye_Score (e.g. 0 = normal to 4 = severe), or a continuous image score such as Flynotyper. Score blind to genotype.")),
+                rhandsontable::rHandsontableOutput("dr_neu_hot"),
+                shiny::uiOutput("dr_neu_tbl"),
+                shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
+                  shiny::downloadButton("dr_neu_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
+                  shiny::actionButton("dr_open_neu", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+              )
+            ),
+            bslib::card(
+              bslib::card_header("Plot & citations"),
+              bslib::card_body(
+                preview_output("dr_neu_preview"),
+                export_ui("dr_neu_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_neu"),
+                module_style_ui("drn_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
+                shiny::uiOutput("dr_refs_neuro")
+              )
+            )
+          )
+        ),
+
         # 4. Development, Fecundity & Smurf -----------------------------------
         bslib::nav_panel("Development, Fecundity & Smurf", value = "dev",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
@@ -253,7 +322,13 @@ drosophila_server <- function(input, output, session, ctx) {
     fecundity   = drosophila_example("fecundity"),
     smurf       = drosophila_example("smurf"),
     viability   = drosophila_example("cross_viability"),
-    recomb      = drosophila_example("cross_recomb")
+    recomb      = drosophila_example("cross_recomb"),
+    body_weight = drosophila_example("body_weight"),
+    metabolites = drosophila_example("metabolites"),
+    ymaze       = drosophila_example("ymaze"),
+    openfield   = drosophila_example("openfield"),
+    bang        = drosophila_example("bang"),
+    eye         = drosophila_example("eye_score")
   )
 
   # Dynamic citation box renderer
@@ -324,6 +399,10 @@ drosophila_server <- function(input, output, session, ctx) {
   get_drb_spec <- module_style_server(input, output, "drb_", drb_items, palette = "Colour-blind safe (Okabe-Ito)")
   get_drv_spec <- module_style_server(input, output, "drv_", drv_items, palette = "Colour-blind safe (Okabe-Ito)")
   get_drc_spec <- module_style_server(input, output, "drc_", drc_items, palette = "Colour-blind safe (Okabe-Ito)")
+  drm_items <- shiny::reactive({ r <- tryCatch(met_res(), error = function(e) NULL); if (!is.null(r) && is.null(r$.err)) levels(r$data$Group) else "Group" })
+  drn_items <- shiny::reactive({ r <- tryCatch(neu_res(), error = function(e) NULL); if (!is.null(r) && is.null(r$.err)) levels(r$data$Group) else "Group" })
+  get_drm_spec <- module_style_server(input, output, "drm_", drm_items, palette = "Colour-blind safe (Okabe-Ito)")
+  get_drn_spec <- module_style_server(input, output, "drn_", drn_items, palette = "Colour-blind safe (Okabe-Ito)")
 
   # Load example router
   shiny::observeEvent(input$dr_load_ex, {
@@ -341,6 +420,15 @@ drosophila_server <- function(input, output, session, ctx) {
       rv_dr[[id]] <- d
       shiny::updateRadioButtons(session, "dr_dev_mode", selected = id)
       bslib::nav_select("dr_tabs", "dev")
+    } else if (id %in% c("body_weight", "metabolites")) {
+      rv_dr[[id]] <- d
+      shiny::updateRadioButtons(session, "dr_met_mode", selected = id)
+      bslib::nav_select("dr_tabs", "metab")
+    } else if (id %in% c("ymaze", "openfield", "bang", "eye_score")) {
+      m <- if (id == "eye_score") "eye" else id
+      rv_dr[[m]] <- d
+      shiny::updateRadioButtons(session, "dr_neu_mode", selected = m)
+      bslib::nav_select("dr_tabs", "neuro")
     } else if (id %in% c("cross_viability", "cross_recomb")) {
       m <- if (id == "cross_viability") "viability" else "recomb"
       rv_dr[[m]] <- d
@@ -377,6 +465,18 @@ drosophila_server <- function(input, output, session, ctx) {
         fecundity   = data.frame(Day = c(1, 3, 5, 7), Group = "Control", Vial = "V1", Live_Females = 5L, Eggs = NA_integer_, Hatched = NA_integer_, stringsAsFactors = FALSE),
         smurf       = data.frame(Age_Days = c(10, 20, 30, 40), Group = "Control", Vial = "V1", Smurf_N = NA_integer_, Total_Alive = 25L, stringsAsFactors = FALSE)
       )
+    } else if (tab == "metab") {
+      m <- input$dr_met_mode %||% "body_weight"
+      rv_dr[[m]] <- switch(m,
+        body_weight = data.frame(Group = rep(c("Control", "Treatment"), each = 3), Sex = "Female", Tube = paste0("T", 1:6), Flies = 10L, Wet_mg = NA_real_, Dry_mg = NA_real_, stringsAsFactors = FALSE),
+        metabolites = data.frame(Assay = "Glucose", Group = rep(c("Control", "Treatment"), each = 3), Sample = paste0("S", 1:6), Amount_ug = NA_real_, Protein_ug = NA_real_, Flies = 5L, stringsAsFactors = FALSE))
+    } else if (tab == "neuro") {
+      m <- input$dr_neu_mode %||% "ymaze"
+      rv_dr[[m]] <- switch(m,
+        ymaze     = data.frame(Fly_ID = paste0("F", 1:6), Group = rep(c("Control", "Mutant"), each = 3), Arm_Sequence = "", stringsAsFactors = FALSE),
+        openfield = data.frame(Fly_ID = paste0("F", 1:6), Group = rep(c("Control", "Mutant"), each = 3), Distance_mm = NA_real_, Duration_s = 300, Centre_Time_s = NA_real_, stringsAsFactors = FALSE),
+        bang      = data.frame(Fly_ID = paste0("F", 1:6), Group = rep(c("Control", "Mutant"), each = 3), Paralysed = NA_integer_, Recovery_s = NA_real_, Recovered = 1L, stringsAsFactors = FALSE),
+        eye       = data.frame(Fly_ID = paste0("F", 1:6), Group = rep(c("Control", "Mutant"), each = 3), Eye_Score = NA_integer_, stringsAsFactors = FALSE))
     } else if (tab == "cross") {
       m <- input$dr_cross_mode %||% "viability"
       rv_dr[[m]] <- if (m == "recomb") {
@@ -405,6 +505,8 @@ drosophila_server <- function(input, output, session, ctx) {
     else if (tab == "dam") rv_dr$dam <- df
     else if (tab == "behavior") rv_dr[[input$dr_beh_mode %||% "climbing"]] <- df
     else if (tab == "dev") rv_dr[[input$dr_dev_mode %||% "development"]] <- df
+    else if (tab == "metab") rv_dr[[input$dr_met_mode %||% "body_weight"]] <- df
+    else if (tab == "neuro") rv_dr[[input$dr_neu_mode %||% "ymaze"]] <- df
     else rv_dr[[input$dr_cross_mode %||% "viability"]] <- df
     shiny::showNotification(sprintf("Imported %s (%d rows).", f$name, nrow(df)), duration = 3)
   })
@@ -614,6 +716,74 @@ drosophila_server <- function(input, output, session, ctx) {
       writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
     }
   )
+
+  # 3b/3c. Metabolism & body weight; neurological assays ----------------------------------
+  # Shared builder: grid, result, plot, table, Excel and hand-off to the Graph page for one tab.
+  dr_assay_tab <- function(key, mode_input, default_mode, run_fun, plot_fun, get_spec, label) {
+    mode <- function() input[[mode_input]] %||% default_mode
+    output[[sprintf("dr_%s_hot", key)]] <- rhandsontable::renderRHandsontable(mod_grid(rv_dr[[mode()]], height = 240))
+    shiny::observeEvent(input[[sprintf("dr_%s_hot", key)]], {
+      d <- tryCatch(rhandsontable::hot_to_r(input[[sprintf("dr_%s_hot", key)]]), error = function(e) NULL)
+      if (is.data.frame(d)) rv_dr[[mode()]] <- d
+    })
+    res <- shiny::reactive(tryCatch(run_fun(mode(), rv_dr[[mode()]]), error = function(e) list(.err = conditionMessage(e))))
+    plot_obj <- shiny::reactive({
+      r <- res()
+      if (!is.null(r$.err)) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = r$.err) + ggplot2::theme_void())
+      tryCatch(plot_fun(mode(), r, get_spec()), error = function(e) ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = conditionMessage(e)) + ggplot2::theme_void())
+    })
+    output[[sprintf("dr_%s_preview", key)]] <- preview_image(plot_obj, input, session, sprintf("dr_%s_plot", key))
+    output[[sprintf("dr_%s_plot_dl", key)]] <- export_handler(input, sprintf("dr_%s_plot", key), plot_obj, sprintf("drosophila_%s", key))
+    shiny::observeEvent(input[[sprintf("dr_pin_%s", key)]], ctx$pin_plot(sprintf("Drosophila %s", label), plot_obj(), list(source = "drosophila")))
+    output[[sprintf("dr_%s_tbl", key)]] <- shiny::renderUI({
+      r <- res(); if (!is.null(r$.err)) return(shiny::div(class = "alert alert-warning mt-2 mb-0 small", r$.err))
+      fmt <- list(Mean = 3, SD = 3, SEM = 3, CI_lo = 3, CI_hi = 3, Median = 2, Q1 = 2, Q3 = 2, Pct_Paralysed = 1, Wilson_lo = 1, Wilson_hi = 1, Median_Recovery_s = 1,
+                  Statistic = 2, p_value = 4, Nonparam_p = 4, p_raw = 4, p_adj = 4, p_adj_Holm = 4, z = 2,
+                  n = 0, Excluded_low_entries = 0, Paralysed = 0, Not_Recovered = 0)
+      sm <- r$summary; if (!is.null(sm$Facet) && all(sm$Facet == "")) sm$Facet <- NULL
+      pw <- r$pairwise; if (!is.null(pw$Facet) && all(pw$Facet == "")) pw$Facet <- NULL
+      fn <- r$facet_name %||% "Facet"
+      if (!is.null(sm$Facet)) names(sm)[names(sm) == "Facet"] <- fn
+      if (!is.null(pw$Facet)) names(pw)[names(pw) == "Facet"] <- fn
+      r$pairwise <- pw
+      shiny::tagList(
+        shiny::strong(class = "small d-block mt-2 mb-1", "Summary (one value per replicate)"),
+        shiny::HTML(knitr_table(mod_fmt(sm, fmt))),
+        if (!is.null(r$tests) && nrow(r$tests)) shiny::tagList(shiny::strong(class = "small d-block mt-2 mb-1", "Statistical tests"), shiny::HTML(knitr_table(mod_fmt(r$tests, fmt)))),
+        if (!is.null(r$pairwise) && nrow(r$pairwise)) shiny::tagList(shiny::strong(class = "small d-block mt-2 mb-1", "Pairwise comparisons (Holm-adjusted)"), shiny::HTML(knitr_table(mod_fmt(r$pairwise, fmt)))))
+    })
+    output[[sprintf("dr_refs_%s", c(met = "metab", neu = "neuro")[[key]])]] <- shiny::renderUI(droso_cite_box(res()))
+    output[[sprintf("dr_%s_xlsx", key)]] <- shiny::downloadHandler(
+      filename = function() sprintf("drosophila_%s.xlsx", mode()),
+      content = function(file) { r <- res(); if (!is.null(r$.err)) stop(r$.err)
+        sh <- Filter(Negate(is.null), list(Data = as.data.frame(r$data)[setdiff(names(r$data), "group")], Summary = r$summary, Tests = r$tests, Pairwise = r$pairwise))
+        writexl::write_xlsx(droso_xlsx_sheets(sh, r), file) })
+    shiny::observeEvent(input[[sprintf("dr_open_%s", key)]], {
+      r <- res(); if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
+      sp <- get_spec()
+      if (!is.null(r$fit)) {   # censored recovery times
+        launch_dr_tpl(list(type = "survival", paired = FALSE, data = data.frame(Time = r$data$time, Event = r$data$event, Group = as.character(r$data$Group), stringsAsFactors = FALSE)),
+                      droso_to_graph_spec(sp, list(graph_type = "cum_incidence")))
+      } else if (is.null(r$data$Facet) || length(unique(r$data$Facet)) <= 1) {
+        cols_w <- split(r$data$Value, r$data$Group); mx <- max(lengths(cols_w))
+        wide <- as.data.frame(lapply(cols_w, function(x) c(x, rep(NA_real_, mx - length(x)))), check.names = FALSE)
+        launch_dr_tpl(list(type = "column", paired = FALSE, data = wide), droso_to_graph_spec(sp, list(graph_type = "dot")))
+      } else {
+        ctx$load_table(list(type = "dataset", paired = FALSE, data = data.frame(Facet = r$data$Facet, Group = as.character(r$data$Group), Value = r$data$Value)), popup = FALSE, goal = NULL)
+        shiny::showNotification("Opened the replicate values in the Data tab (one row per replicate).", duration = 3); bslib::nav_select("nav", "data")
+      }
+    })
+    res
+  }
+  met_res <- dr_assay_tab("met", "dr_met_mode", "body_weight",
+    function(m, d) switch(m, body_weight = run_droso_weight(d, metric = input$dr_wt_metric %||% "wet"), metabolites = run_droso_metabolites(d, norm = input$dr_met_norm %||% "protein")),
+    function(m, r, sp) switch(m, body_weight = plot_droso_weight(r, spec = sp), metabolites = plot_droso_metabolites(r, spec = sp)),
+    function() get_drm_spec(), "metabolism assay")
+  neu_res <- dr_assay_tab("neu", "dr_neu_mode", "ymaze",
+    function(m, d) switch(m, ymaze = run_droso_ymaze(d, min_entries = input$dr_ym_min %||% 5, metric = input$dr_ym_metric %||% "alternation"),
+                          openfield = run_droso_openfield(d, metric = input$dr_of_metric %||% "distance"), bang = run_droso_bang(d), eye = run_droso_eye(d)),
+    function(m, r, sp) switch(m, ymaze = plot_droso_ymaze(r, spec = sp), openfield = plot_droso_openfield(r, spec = sp), bang = plot_droso_bang(r, spec = sp), eye = plot_droso_eye(r, spec = sp)),
+    function() get_drn_spec(), "neurological assay")
 
   # 4. Development, Fecundity & Smurf -----------------------------------------
   dev_data <- shiny::reactive(rv_dr[[input$dr_dev_mode %||% "development"]])

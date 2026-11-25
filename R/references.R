@@ -174,6 +174,15 @@ REFS <- list(
   helsel2006     = "Helsel DR. Fabricating data: how substituting values for nondetects can ruin results, and what can be done about it. Chemosphere. 2006;65(11):2434-2439. doi:10.1016/j.chemosphere.2006.04.051",
   fox_weisberg2019 = "Fox J, Weisberg S. An R Companion to Applied Regression. 3rd ed. Thousand Oaks, CA: Sage; 2019.",
   # Graphs
+  # Drosophila metabolism and neurological assays (verified via PubMed, 25 Nov 2026)
+  tennessen2014       = "Tennessen JM, Barry WE, Cox J, Thummel CS. Methods for studying metabolism in Drosophila. Methods. 2014;68(1):105-115. doi:10.1016/j.ymeth.2014.02.034",
+  musselman2011       = "Musselman LP, Fink JL, Narzinski K, Ramachandran PV, Hathiramani SS, Cagan RL, et al. A high-sugar diet produces obesity and insulin resistance in wild-type Drosophila. Dis Model Mech. 2011;4(6):842-849. doi:10.1242/dmm.007948",
+  lewis2017           = "Lewis SA, Negelspach DC, Kaladchibachi S, Cowen SL, Fernandez F. Spontaneous alternation: a potential gateway to spatial working memory in Drosophila. Neurobiol Learn Mem. 2017;142(Pt B):230-235. doi:10.1016/j.nlm.2017.05.013",
+  martin2004          = "Martin JR. A portrait of locomotor behaviour in Drosophila determined by a video-tracking paradigm. Behav Processes. 2004;67(2):207-219. doi:10.1016/j.beproc.2004.04.003",
+  besson_martin2005   = "Besson M, Martin JR. Centrophobism/thigmotaxis, a new role for the mushroom bodies in Drosophila. J Neurobiol. 2005;62(3):386-396. doi:10.1002/neu.20111",
+  ganetzky_wu1982     = "Ganetzky B, Wu CF. Indirect suppression involving behavioral mutants with altered nerve excitability in Drosophila melanogaster. Genetics. 1982;100(4):597-614. doi:10.1093/genetics/100.4.597",
+  kuebler_tanouye2000 = "Kuebler D, Tanouye MA. Modifications of seizure susceptibility in Drosophila. J Neurophysiol. 2000;83(2):998-1009. doi:10.1152/jn.2000.83.2.998",
+  iyer2016            = "Iyer J, Wang Q, Le T, Pizzo L, Gr\u00F6nke S, Ambegaokar SS, et al. Quantitative assessment of eye phenotypes for functional genetic studies using Drosophila melanogaster. G3 (Bethesda). 2016;6(5):1427-1437. doi:10.1534/g3.116.027060",
   # Learn-page lessons (verified via Crossref, 25 Nov 2026)
   weissgerber2015 = "Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128. doi:10.1371/journal.pbio.1002128",
   wasserstein2016 = "Wasserstein RL, Lazar NA. The ASA statement on p-values: context, process, and purpose. Am Stat. 2016;70(2):129-133. doi:10.1080/00031305.2016.1154108",
@@ -309,7 +318,9 @@ MODULE_REFS <- list(
   "Drosophila sleep & circadian rhythms (DAM)" = c("shaw2000", "hendricks2000", "harrisingh2007", "sokolove1978", "lomb1976", "scargle1982", "ruf1999", "cichewicz2018", "geissmann2019", "welch"),
   "Drosophila locomotion, feeding & behaviour" = c("gargano2005", "nichols2012", "ja2007", "diegelmann2017", "tully1985", "siegel1979", "kamyshev1999", "shiraiwa2007", "david1998", "wilson1927", "lazic2010", "lazic2018", "efron_tib"),
   "Drosophila development, fecundity & gut barrier" = c("rera2012", "martins2018", "lazic2010", "lazic2018", "wilson1927", "clopper1934", "pinheiro_bates", "nlme_pkg", "welch"),
-  "Drosophila genetics & recombination" = c("sturtevant1913", "muller1916", "haldane1919", "kosambi1943", "cochran", "clopper1934", "wilson1927")
+  "Drosophila genetics & recombination" = c("sturtevant1913", "muller1916", "haldane1919", "kosambi1943", "cochran", "clopper1934", "wilson1927"),
+  "Drosophila metabolism & body weight" = c("tennessen2014", "musselman2011", "lazic2010", "welch", "holm"),
+  "Drosophila neurological assays" = c("lewis2017", "martin2004", "besson_martin2005", "ganetzky_wu1982", "kuebler_tanouye2000", "iyer2016", "kaplan_meier", "mantel", "kruskal", "dunn")
 )
 
 #' References for the test-choice rules (advisor) and planning tools.

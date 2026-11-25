@@ -51,14 +51,51 @@ qpcr_cq <- function(x) {
   v
 }
 
+#' Group names from sample names that end in a replicate number: "E6_Parent_2" -> "E6_Parent",
+#' "Ctrl-rep3" -> "Ctrl", "WT 1" -> "WT". Returns NULL unless this gives at least two groups and
+#' merges some samples (otherwise the names do not follow that pattern).
+qpcr_group_from_names <- function(x) {
+  x <- trimws(as.character(x)); ok <- x != ""
+  # a separator is required before the replicate number ("WT1" or strain "E6" are left alone)
+  base <- sub("[ _.-]+(rep|bio|br|r)?[ _.-]*[0-9]+$", "", x, ignore.case = TRUE)
+  if (!any(ok) || any(base[ok] == "") || any(base[ok] == x[ok])) return(NULL)
+  if (length(unique(base[ok])) < 2 || length(unique(base[ok])) >= length(unique(x[ok]))) return(NULL)
+  base
+}
+
+#' Bio-Rad CFX plate setups sometimes have the gene typed as the Sample and the sample as the
+#' Biological Set Name, with the Target column left empty. Recognise that layout: the "sample"
+#' column then holds a handful of names, each measured in several biological sets.
+qpcr_gene_in_sample_layout <- function(out) {
+  if (is.null(out$Sample) || is.null(out$Group)) return(FALSE)
+  g <- if (is.null(out$Gene)) rep("", length(out$Sample)) else trimws(as.character(out$Gene))
+  if (any(!is.na(g) & g != "")) return(FALSE)
+  sm <- trimws(as.character(out$Sample)); gr <- trimws(as.character(out$Group))
+  keep <- !is.na(sm) & sm != "" & !is.na(gr) & gr != ""
+  if (sum(keep) < 4) return(FALSE)
+  per <- tapply(gr[keep], sm[keep], function(v) length(unique(v)))
+  length(per) >= 2 && all(per >= 2)
+}
+
 #' Rename recognised instrument columns to the standard names; fill optional ones.
+#' Layout repairs are described in attr(result, "layout_notes").
 qpcr_standardise <- function(d) {
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   low <- tolower(trimws(names(d)))
-  out <- list()
+  out <- list(); notes <- character()
   for (std in names(QPCR_COLUMNS)) {
     hit <- which(low %in% QPCR_COLUMNS[[std]])
     if (length(hit)) out[[std]] <- d[[hit[1]]]
+  }
+  if (qpcr_gene_in_sample_layout(out)) {
+    bio <- trimws(as.character(out$Group)); bio[is.na(bio)] <- ""
+    out$Gene <- out$Sample; out$Sample <- bio
+    grp <- qpcr_group_from_names(bio[bio != ""])
+    out$Group <- bio; if (!is.null(grp)) out$Group[bio != ""] <- grp
+    notes <- c(notes, sprintf("The Target column was empty and the Sample column held gene names, so genes were read from Sample and samples from Biological Set Name%s.",
+                              if (is.null(grp)) ". Add a Group column for the conditions to compare"
+                              else sprintf("; groups were taken from the sample names without their replicate number (%s)",
+                                           paste(utils::head(unique(sprintf("%s \u2192 %s", bio[bio != ""], grp)), 3), collapse = ", "))))
   }
   miss <- setdiff(c("Sample", "Gene", "Cq"), names(out))
   if (length(miss)) stop(sprintf("Missing column(s): %s. A qPCR table needs at least Sample, Gene and Cq (one row per well).",
@@ -73,9 +110,29 @@ qpcr_standardise <- function(d) {
     Cq = qpcr_cq(out$Cq),
     Quantity = if (is.null(out$Quantity)) rep(NA_real_, n) else suppressWarnings(as.numeric(gsub(",", ".", chr(out$Quantity), fixed = TRUE))),
     stringsAsFactors = FALSE)
+  # a group column that only repeats the sample names (one sample per group): use the replicate-number pattern instead
+  u <- res$Type == "Unknown" & res$Sample != ""
+  if (any(u) && all(res$Group[u] == res$Sample[u] | res$Group[u] == "")) {
+    grp <- qpcr_group_from_names(res$Sample[u])
+    if (!is.null(grp)) { res$Group[u] <- grp; notes <- c(notes, "There was no usable Group column (each group held a single sample name, or none), so groups were taken from the sample names without their replicate number.") }
+  }
   res <- res[res$Gene != "" & (res$Sample != "" | res$Type %in% c("NTC", "NoRT", "Negative", "Standard")), , drop = FALSE]
   rownames(res) <- NULL
+  if (length(notes)) attr(res, "layout_notes") <- notes
   res
+}
+
+#' Plain description of the replicate structure, for the panel next to the "same sample name" choice.
+#' Returns list(text, n_bio (named, per group), wells (median wells per sample and gene), warn).
+qpcr_replicate_summary <- function(d) {
+  u <- d[d$Type == "Unknown" & d$Group != "" & d$Sample != "", , drop = FALSE]
+  if (!nrow(u)) return(NULL)
+  nb <- tapply(u$Sample, u$Group, function(x) length(unique(x)))
+  w <- stats::median(table(paste(u$Run, u$Sample, u$Gene)))
+  ex <- utils::head(unique(u$Sample[u$Group == names(nb)[1]]), 3)
+  txt <- sprintf("Found %d groups with %s biological sample(s) each (e.g. %s), each measured in %s well(s) per gene.",
+                 length(nb), paste(unique(range(nb)), collapse = "\u2013"), paste(ex, collapse = ", "), format(w))
+  list(text = txt, n_bio = nb, wells = w, multi_sample = all(nb >= 2))
 }
 
 #' Wells that share a sample name, read as separate biological samples instead of technical
@@ -114,6 +171,14 @@ qpcr_validate <- function(d) {
   if (any(g > 1, na.rm = TRUE)) err <- c(err, sprintf("Sample(s) %s appear in more than one group. Each biological sample needs one group.",
                                                       paste(utils::head(names(g)[g > 1], 5), collapse = ", ")))
   if (nrow(u) && all(is.na(u$Cq))) err <- c(err, "No Cq values could be read in the sample wells.")
+  # control genes that match no sample gene, e.g. "pemI" (capital i) vs "peml" (lower-case L)
+  ctl <- unique(d$Gene[d$Type %in% c("NTC", "NoRT", "Negative") & d$Gene != ""]); sg <- unique(u$Gene)
+  odd <- setdiff(ctl, sg)
+  if (length(odd) && length(sg)) {
+    canon <- function(x) gsub("[il1|]", "l", gsub("[o0]", "o", tolower(x)))
+    sug <- vapply(odd, function(g) { m <- sg[canon(sg) == canon(g)]; if (length(m)) sprintf("'%s' (did you mean '%s'?)", g, m[1]) else sprintf("'%s'", g) }, "")
+    note <- c(note, sprintf("Control well gene name(s) %s match no sample gene, so those controls are not used. Check the spelling (capital I and lower-case l look alike).", paste(sug, collapse = ", ")))
+  }
   st <- d[d$Type == "Standard", ]
   if (nrow(st) && any(!is.finite(st$Quantity) | st$Quantity <= 0))
     note <- c(note, "Some standard wells have no positive Quantity and are ignored.")
