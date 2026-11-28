@@ -158,7 +158,7 @@ restore_spec_from_json <- function(spec, type = "column") {
   for (k in intersect(names(spec), c("colors", "patterns", "group_order", "sig_pairs"))) {
     if (!is.null(spec[[k]])) spec[[k]] <- as.character(unlist(spec[[k]], use.names = FALSE))
   }
-  utils::modifyList(default_spec(type), spec)
+  merge_spec(default_spec(type), spec)
 }
 
 clean_opts_for_json <- function(opts) {

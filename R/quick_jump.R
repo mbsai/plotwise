@@ -26,17 +26,19 @@ QUICK_JUMP_GROUPS <- list(
     "pca", "volcano"
   ),
   "Specialised tools & planning" = c(
-    "mod:power", "mod:qpcr", "mod:batch", "mod:psm", "mod:biochem", "mod:drosophila"
+    "mod:power", "mod:qpcr", "mod:batch", "mod:psm", "mod:biochem", "mod:animal", "mod:drosophila", "mod:advanced"
   )
 )
 
 QUICK_JUMP_MODULES <- c(
-  "mod:power"      = "Sample size & power calculator",
+  "mod:power"      = "Sample size & power: guided planner (biological vs technical replicates, justification) and calculator",
   "mod:qpcr"       = "qPCR gene expression (MIQE 2.0)",
   "mod:batch"      = "Batch correction (ComBat / linear model / bridging)",
-  "mod:psm"        = "Propensity score matching",
+  "mod:psm"        = "Propensity score matching (in Advanced analyses)",
   "mod:biochem"    = "Enzyme kinetics & protein assays",
-  "mod:drosophila" = "Drosophila experimental assays"
+  "mod:animal"     = "Model organisms: mouse, zebrafish & Drosophila (body weight, tumour growth, GTT/ITT, rotarod, water maze, EPM, LC50, larval locomotion, fly assays, ARRIVE)",
+  "mod:drosophila" = "Drosophila assays (in Model organisms)",
+  "mod:advanced"   = "Advanced analyses (prediction models, time-dependent Cox, competing risks, GEE, imputation, PLS-DA, meta-analysis...)"
 )
 
 #' All direct-jump test IDs (excludes mod:* module shortcuts)

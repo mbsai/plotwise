@@ -114,6 +114,7 @@ document.addEventListener("toggle", function (e) {
 
 // Graph data drawer toggle: resize the plot canvas and re-render Handsontable when revealed
 Shiny.addCustomMessageHandler("pw-drawer-toggled", function (m) {
+  $("#pw-graph-drawer").trigger(m && m.open ? "shown" : "hidden");   // un-pause the data grid at once
   setTimeout(function () {
     window.dispatchEvent(new Event("resize"));
     if (m && m.open) {
@@ -368,3 +369,196 @@ if (window.Shiny && typeof Shiny.addCustomMessageHandler === "function") {
     setTimeout(attempt, 140);
   });
 }
+
+// ---- Graph settings navigator (UX review, phase 1) ------------------------------------------
+// Works on top of the bslib accordion #graph_acc: a rail shows one section at a time, a search
+// box filters every control by its label, and "Essentials" shows the settings used most often.
+var PW_ESSENTIALS = ["g_title", "g_x_title", "g_y_title", "g_y_min", "g_y_max", "g_palette", "g_base_size", "g_font_family",
+                     "g_legend_pos", "g_show_points", "g_point_size", "g_error", "g_width", "g_height", "g_dpi", "g_format", "dl_plot"];
+var pwGsState = { section: "*essentials*" };
+
+// Shiny pauses outputs it cannot see (colour pickers, group order...). Showing or hiding parts of
+// the page by changing classes does not tell Shiny, so announce it, as Bootstrap's own panels do.
+// (Shiny listens for "shown" from elements inside the page, so trigger it on the settings panel.)
+function pwVis() { setTimeout(function () { var a = document.getElementById("graph_acc") || document.querySelector(".pw-gset");
+  if (a) $(a).trigger("shown"); window.dispatchEvent(new Event("resize")); }, 20); }
+function pwGsItems() { return Array.prototype.slice.call(document.querySelectorAll("#graph_acc > .accordion-item")); }
+function pwGsTitle(item) { var b = item.querySelector(".accordion-button"); return b ? b.textContent.replace(/\s+/g, " ").trim() : ""; }
+function pwGsUnits(root) {
+  // one "unit" per control: Shiny input containers, plus buttons and download links
+  return Array.prototype.slice.call(root.querySelectorAll(".shiny-input-container, .pw-colour, a.shiny-download-link, .accordion-body > .btn"))
+    .filter(function (u) { return !u.parentElement.closest(".shiny-input-container"); });
+}
+function pwGsUnitText(u) {
+  var l = u.querySelector("label, .control-label, summary"); var t = (l ? l.textContent : u.textContent) || "";
+  var d = u.closest("details"); if (d && d.querySelector("summary")) t += " " + d.querySelector("summary").textContent;
+  return t.replace(/\s+/g, " ").toLowerCase();
+}
+function pwGsReset() {
+  var acc = document.getElementById("graph_acc"); if (!acc) return;
+  acc.classList.remove("pw-gs-filter");
+  acc.querySelectorAll(".pw-gs-off, .pw-gs-hit").forEach(function (e) { e.classList.remove("pw-gs-off", "pw-gs-hit"); });
+  pwGsItems().forEach(function (it) { it.classList.remove("pw-gs-hidden"); });
+  document.querySelectorAll(".pw-gs-essential-extra").forEach(function (e) { e.classList.remove("pw-gs-hidden"); });
+  var em = document.getElementById("pw-gs-empty"); if (em) em.style.display = "none";
+}
+function pwGsOpen(item, open) {
+  var c = item.querySelector(".accordion-collapse"), b = item.querySelector(".accordion-button");
+  if (c) c.classList.toggle("show", open); if (b) { b.classList.toggle("collapsed", !open); b.setAttribute("aria-expanded", open ? "true" : "false"); }
+  if (open) item.querySelectorAll("details").forEach(function (d) { d.open = true; });
+}
+function pwGsRail(key) {
+  document.querySelectorAll(".pw-gs-tab").forEach(function (t) {
+    var on = (key === "*essentials*" && t.getAttribute("data-key") === "Essentials") || t.getAttribute("data-section") === key;
+    t.classList.toggle("active", on); t.setAttribute("aria-selected", on ? "true" : "false"); });
+}
+function pwGraphSection(section, focusId) {
+  var acc = document.getElementById("graph_acc"); if (!acc) return;
+  var q = document.getElementById("pw-gs-q"); if (q && !focusId) q.value = "";
+  pwGsReset(); pwGsState.section = section; pwGsRail(section);
+  if (section === "*essentials*") { pwGsFilter(function (u) { var i = u.querySelector("[id]") || u; return PW_ESSENTIALS.indexOf(u.id) >= 0 || PW_ESSENTIALS.indexOf(i.id) >= 0 || (u.querySelector("input,select,textarea") && PW_ESSENTIALS.indexOf(u.querySelector("input,select,textarea").id) >= 0); }, true); }
+  else {
+    var found = false;
+    pwGsItems().forEach(function (it) { var on = pwGsTitle(it) === section; found = found || on; it.classList.toggle("pw-gs-hidden", !on); pwGsOpen(it, on); });
+    document.querySelectorAll(".pw-gs-essential-extra").forEach(function (e) { e.classList.add("pw-gs-hidden"); });
+    if (!found) pwGraphSection("*essentials*");
+  }
+  pwVis();
+  var sb = acc.closest(".sidebar-content") || acc.closest(".sidebar"); if (sb && !focusId) sb.scrollTop = 0;
+  if (focusId) {
+    var el = document.getElementById(focusId);
+    var unit = el && (el.closest(".shiny-input-container") || el);
+    if (unit) { unit.classList.add("pw-gs-flash"); unit.scrollIntoView({ block: "center", behavior: "smooth" });
+      setTimeout(function () { unit.classList.remove("pw-gs-flash"); }, 1800);
+      var inp = unit.querySelector("input, select, textarea"); if (inp && inp.type !== "checkbox") setTimeout(function () { inp.focus(); }, 350); }
+  }
+}
+function pwGsFilter(match, essentials) {
+  var acc = document.getElementById("graph_acc"); if (!acc) return 0;
+  acc.classList.add("pw-gs-filter"); var total = 0;
+  pwGsItems().forEach(function (it) {
+    var units = pwGsUnits(it), n = 0, secHit = !essentials && match(null, pwGsTitle(it));
+    var keep = [];
+    units.forEach(function (u) { var ok = pwGsLive(u, it) && (secHit || match(u)); u.classList.toggle("pw-gs-hit", ok && !essentials && !secHit); if (ok) { n++; keep.push(u); } });
+    if (!secHit) { var body = it.querySelector(".accordion-body"); if (body) pwGsPrune(body, keep); }   // hide everything that is not a match
+    it.classList.toggle("pw-gs-hidden", n === 0); pwGsOpen(it, n > 0); total += n;
+  });
+  var em = document.getElementById("pw-gs-empty"); if (em) em.style.display = total ? "none" : "block";
+  pwVis();
+  return total;
+}
+// a control inside a conditional panel that is hidden for the current graph type does not count
+function pwGsLive(u, root) {
+  for (var e = u; e && e !== root; e = e.parentElement) if (e.hasAttribute && e.hasAttribute("data-display-if") && e.style.display === "none") return false;
+  return true;
+}
+function pwGsPrune(node, keep) {
+  Array.prototype.forEach.call(node.children, function (c) {
+    if (keep.indexOf(c) >= 0) return;
+    if (keep.some(function (k) { return c.contains(k); })) { pwGsPrune(c, keep); return; }
+    if (c.tagName === "SUMMARY") return;
+    c.classList.add("pw-gs-off");
+  });
+}
+function pwGraphSearch(q) {
+  q = (q || "").trim().toLowerCase();
+  if (!q) { pwGraphSection(pwGsState.section === "*search*" ? "*essentials*" : pwGsState.section); return; }
+  pwGsReset(); pwGsRail("*search*");
+  document.querySelectorAll(".pw-gs-essential-extra").forEach(function (e) { e.classList.add("pw-gs-hidden"); });
+  var words = q.split(/\s+/);
+  pwGsFilter(function (u, title) { var t = u ? pwGsUnitText(u) : (title || "").toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }, false);
+}
+// the server asks for a section (click on an axis, title or legend)
+if (window.Shiny) Shiny.addCustomMessageHandler("pwGraphSection", function (m) {
+  pwGraphSection(m.section, m.focus);
+  var sb = document.querySelector(".pw-graph-layout"); if (sb && sb.classList.contains("sidebar-collapsed")) { var t = sb.querySelector(".collapse-toggle"); if (t) t.click(); }
+});
+// apply the current section whenever the Graph tab is shown or its controls are re-rendered
+$(document).on("shown.bs.tab", "a[data-value='graph']", function () { setTimeout(function () { pwGraphSection(pwGsState.section === "*search*" ? "*essentials*" : pwGsState.section); }, 80); });
+$(document).on("shiny:connected", function () { setTimeout(function () { pwGraphSection("*essentials*"); pwTypeName(); pwViewClass(); }, 400); });
+$(document).on("shiny:value", function (e) { if (e.name === "graph_gallery") setTimeout(pwTypeName, 50); if (e.name === "order_ui" || e.name === "sig_pairs_ui") setTimeout(function () { var q = document.getElementById("pw-gs-q"); if (q && q.value) pwGraphSearch(q.value); }, 50); });
+
+// ---- Graph type button above the graph -----------------------------------------------------------
+function pwTypeName() {
+  var sel = document.getElementById("g_graph_type"), out = document.getElementById("pw-type-name");
+  if (!sel || !out || sel.selectedIndex < 0) return;
+  var tile = document.querySelector(".pw-gal-tile[data-graph='" + sel.value + "'] .pw-gal-label");   // short name from the gallery
+  var full = sel.options[sel.selectedIndex].text;
+  out.textContent = tile ? tile.textContent : full.replace(/\s*\(.*$/, "");
+  out.parentElement.title = "Graph type: " + full + " (click to change)";
+}
+$(document).on("change", "#g_graph_type", pwTypeName);
+$(document).on("shiny:inputchanged", function (e) { if (e.name === "g_graph_type") setTimeout(pwTypeName, 30); });
+$(document).on("click", ".pw-gal-tile", function () { setTimeout(function () { pwTypeName(); $("#pw-type-drawer").collapse("hide"); }, 60); });
+
+// ---- Interactive vs Print preview -------------------------------------------------------------------
+function pwViewClass() {
+  var v = $("input[name='g_view_mode']:checked").val() || "interactive";
+  var card = document.querySelector(".pw-canvas-card"); if (card) { card.classList.toggle("pw-view-print", v === "print"); card.classList.toggle("pw-view-interactive", v !== "print"); }
+}
+function pwSetView(v) { var r = document.querySelector("input[name='g_view_mode'][value='" + v + "']"); if (r) { r.checked = true; $(r).trigger("change"); } }
+$(document).on("change", "input[name='g_view_mode']", pwViewClass);
+
+// ---- Module sub-sections listed in the sidebar (Drosophila) -------------------------------------------
+function pwModNav(navId, value, btn) {
+  if (window.Shiny) Shiny.setInputValue(navId + "_pick", value, { priority: "event" });
+  var list = btn && btn.closest(".pw-mod-nav"); if (list) list.querySelectorAll(".pw-mod-nav-item").forEach(function (b) { b.classList.toggle("active", b === btn); });
+}
+$(document).on("shown.bs.tab", function (e) {
+  var a = e.target, nav = a && a.closest(".nav"); if (!nav) return;
+  var val = a.getAttribute("data-value"); if (!val) return;
+  document.querySelectorAll(".pw-mod-nav-item[data-value='" + val + "']").forEach(function (b) {
+    b.closest(".pw-mod-nav").querySelectorAll(".pw-mod-nav-item").forEach(function (x) { x.classList.toggle("active", x === b); }); });
+});
+
+// ---- click an axis, the title or the legend to open its settings (Interactive view) ---------------
+// Uses the panel map Shiny keeps for the plot (coordmap); clicks inside the panel still go to the
+// server for point inspection.
+$(document).on("click", "#iplot img", function (e) {
+  var card = document.querySelector(".pw-canvas-card");
+  if (card && card.classList.contains("pw-picking")) { setTimeout(function () { card.classList.remove("pw-picking"); }, 150); return; }   // placing a callout
+  var v = window.Shiny && Shiny.shinyapp.$values && Shiny.shinyapp.$values.iplot;
+  var cm = v && v.coordmap; if (!cm || !cm.panels || !cm.panels.length || !cm.dims) return;
+  var sc = cm.dims.width / this.clientWidth, x = e.offsetX * sc, y = e.offsetY * sc;
+  var L = Infinity, R = -Infinity, T = Infinity, B = -Infinity;
+  cm.panels.forEach(function (p) { L = Math.min(L, p.range.left); R = Math.max(R, p.range.right); T = Math.min(T, p.range.top); B = Math.max(B, p.range.bottom); });
+  var region = y < T ? "title" : x < L ? "y" : y > B ? "x" : x > R ? "right" : null;
+  if (!region) return;
+  var flip = $("#g_flip").is(":checked"); if (flip && (region === "x" || region === "y")) region = region === "x" ? "y" : "x";
+  var lp = $("#g_legend_pos").val() || "right";
+  var t = { title: ["Axes & titles", "g_title"], y: ["Axes & titles", "g_y_title"], x: ["Axes & titles", "g_x_title"],
+            right: lp === "right" ? ["Legend", "g_legend_pos"] : ["Axes & titles", "g_y_title"] }[region];
+  pwGraphSection(t[0], t[1]);
+});
+
+// ---- Annotate: "Pick on graph" switches to the Interactive view and shows a hint while picking ----
+function pwAnnPick(which) {
+  pwSetView("interactive");
+  if (window.Shiny) Shiny.setInputValue("g_ann_pick", which, { priority: "event" });
+  var c = document.querySelector(".pw-canvas-card"); if (c) c.classList.add("pw-picking");
+}
+if (window.Shiny) Shiny.addCustomMessageHandler("pwAnnPicked", function (m) { var c = document.querySelector(".pw-canvas-card"); if (c) c.classList.remove("pw-picking"); });
+
+// Learn: graph guide list (search + pick) ------------------------------------------------
+function pwLgPick(key) {
+  document.querySelectorAll('.pw-lg-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-key') === key); });
+  if (window.Shiny) Shiny.setInputValue('lg_pick', key, {priority: 'event'});
+}
+function pwLgFilter(q) {
+  q = (q || '').toLowerCase().trim();
+  document.querySelectorAll('.pw-lg-group').forEach(function (g) {
+    var any = false;
+    g.querySelectorAll('.pw-lg-item').forEach(function (b) {
+      var hit = !q || (b.getAttribute('data-kw') || '').indexOf(q) >= 0;
+      b.style.display = hit ? '' : 'none'; if (hit) any = true;
+    });
+    g.style.display = any ? '' : 'none';
+  });
+}
+Shiny.addCustomMessageHandler('pwLgActive', function (key) {
+  setTimeout(function () {
+    pwLgFilter(''); var s = document.getElementById('lg_search'); if (s) s.value = '';
+    document.querySelectorAll('.pw-lg-item').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-key') === key); });
+    var a = document.querySelector('.pw-lg-item.active'); if (a) a.scrollIntoView({block: 'nearest'});
+  }, 150);
+});

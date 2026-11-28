@@ -44,9 +44,10 @@ test_that("lesson simulations show what they claim", {
   v <- as.numeric(regmatches(sp, gregexpr("[0-9]+\\.[0-9]", sp))[[1]][1:2]); expect_equal(v[2], round(v[1] / 10, 1), tolerance = 0.06)
 })
 
-test_that("the Learn page has the five tabs and every lesson", {
+test_that("the Learn page has the six tabs and every lesson", {
   html <- as.character(ui_learn())
   # each tab needs its own link in the tab bar (a panel nested inside another tab would have none)
+  expect_true(grepl('<a[^>]*data-value="graphs"', html))
   for (t in c("Lessons", "Which analysis?", "Key ideas", "Rules &amp; conventions", "Books &amp; papers"))
     expect_true(grepl(sprintf('<a[^>]*data-value="%s"', gsub("?", "\\?", t, fixed = TRUE)), html), label = t)
   expect_equal(lengths(regmatches(html, gregexpr("pw-lesson-demo", html))), length(LESSONS))

@@ -565,6 +565,342 @@ references under **Method & references** on every result, on the Sample size pag
 - Kruskal WH, Wallis WA. Use of ranks in one-criterion variance analysis. J Am Stat Assoc. 1952;47:583-621.
 - Dunn OJ. Multiple comparisons using rank sums. Technometrics. 1964;6:241-252.
 
+**Guided sample size planner**
+
+- Lakens D. Sample size justification. Collabra Psychol. 2022;8(1):33267. doi:10.1525/collabra.33267
+- Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Vaux DL, Fidler F, Cumming G. Replicates and repeats: what is the difference and is it significant? EMBO Rep. 2012;13(4):291-296. doi:10.1038/embor.2012.36
+- Blainey P, Krzywinski M, Altman N. Replication. Nat Methods. 2014;11(9):879-880. doi:10.1038/nmeth.3091
+- Killip S, Mahfoud Z, Pearce K. What is an intracluster correlation coefficient? Crucial concepts for primary care researchers. Ann Fam Med. 2004;2(3):204-208. doi:10.1370/afm.141
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+- Charan J, Kantharia ND. How to calculate sample size in animal studies? J Pharmacol Pharmacother. 2013;4(4):303-306.
+- Arifin WN, Zahiruddin WM. Sample size calculation in animal studies using resource equation approach. Malays J Med Sci. 2017;24(5):101-105.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, et al. Power failure: why small sample size undermines the reliability of neuroscience. Nat Rev Neurosci. 2013;14(5):365-376. doi:10.1038/nrn3475
+
+**Animal models: mouse**
+
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+- Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Workman P, Aboagye EO, Balkwill F, Balmain A, Bruder G, Chaplin DJ, et al. Guidelines for the welfare and use of animals in cancer research. Br J Cancer. 2010;102(11):1555-1577. doi:10.1038/sj.bjc.6605642
+- Tomayko MM, Reynolds CP. Determination of subcutaneous tumor size in athymic (nude) mice. Cancer Chemother Pharmacol. 1989;24(3):148-154. doi:10.1007/BF00300234
+- Hather G, Liu R, Bandi S, Mettetal J, Manfredi M, Shyu WC, et al. Growth rate analysis and efficient experimental design for tumor xenograft studies. Cancer Inform. 2014;13(Suppl 4):65-72. doi:10.4137/CIN.S13974
+- Andrikopoulos S, Blair AR, Deluca N, Fam BC, Proietto J. Evaluating the glucose tolerance test in mice. Am J Physiol Endocrinol Metab. 2008;295(6):E1323-E1332. doi:10.1152/ajpendo.90617.2008
+- Deacon RMJ. Measuring motor coordination in mice. J Vis Exp. 2013;(75):e2609. doi:10.3791/2609
+- Vorhees CV, Williams MT. Morris water maze: procedures for assessing spatial and related forms of learning and memory. Nat Protoc. 2006;1(2):848-858. doi:10.1038/nprot.2006.116
+- Walf AA, Frye CA. The use of the elevated plus maze as an assay of anxiety-related behavior in rodents. Nat Protoc. 2007;2(2):322-328. doi:10.1038/nprot.2007.44
+- Seibenhener ML, Wooten MC. Use of the open field maze to measure locomotor and anxiety-like behavior in mice. J Vis Exp. 2015;(96):e52434. doi:10.3791/52434
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Mantel N. Evaluation of survival data and two new rank order statistics arising in its consideration. Cancer Chemother Rep. 1966;50:163-170.
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+
+**Animal models: zebrafish**
+
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+- OECD. Test No. 236: Fish Embryo Acute Toxicity (FET) Test. OECD Guidelines for the Testing of Chemicals, Section 2. Paris: OECD Publishing (adopted 2013; current version 2025). doi:10.1787/9789264203709-en
+- MacPhail RC, Brooks J, Hunter DL, Padnos B, Irons TD, Padilla S. Locomotion in larval zebrafish: influence of time of day, lighting and ethanol. Neurotoxicology. 2009;30(1):52-58. doi:10.1016/j.neuro.2008.09.011
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. New York: Springer; 2002. doi:10.1007/978-0-387-21706-2
+- Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22(158):209-212. doi:10.1080/01621459.1927.10502953
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+
+## Advanced analyses
+
+Each analysis in the Advanced analyses module cites its method papers (shown with every result):
+
+**PLS-DA / sparse PLS-DA (cross-validated)**
+
+- (references are added to the result according to the options used)
+
+**OPLS-DA (two groups; VIP, S-plot)**
+
+- (references are added to the result according to the options used)
+
+**Moderated t tests (limma), omics features**
+
+- (references are added to the result according to the options used)
+
+**RNA-seq counts: differential expression**
+
+- (references are added to the result according to the options used)
+
+**Random forest (classification, regression, survival)**
+
+- (references are added to the result according to the options used)
+
+**Propensity score matching (matching workspace)**
+
+- Rosenbaum PR, Rubin DB. The central role of the propensity score in observational studies for causal effects. Biometrika. 1983;70:41-55.
+- Austin PC. An introduction to propensity score methods for reducing the effects of confounding in observational studies. Multivariate Behav Res. 2011;46:399-424.
+
+**Linear mixed model over time (follow-up visits)**
+
+- (references are added to the result according to the options used)
+
+**ANCOVA: follow-up adjusted for baseline**
+
+- (references are added to the result according to the options used)
+
+**GEE (population-averaged, correlated data)**
+
+- (references are added to the result according to the options used)
+
+**Mixed model for binary or count outcomes (GLMM)**
+
+- (references are added to the result according to the options used)
+
+**Regression with multiple imputation (mice)**
+
+- (references are added to the result according to the options used)
+
+**Inverse probability weighting (IPTW)**
+
+- (references are added to the result according to the options used)
+
+**Equivalence test (TOST)**
+
+- (references are added to the result according to the options used)
+
+**Meta-analysis (fixed / random effects, forest plot)**
+
+- (references are added to the result according to the options used)
+
+**Mediation analysis (indirect effect)**
+
+- (references are added to the result according to the options used)
+
+**Prediction model: build, select & validate**
+
+- (references are added to the result according to the options used)
+
+**Unadjusted associations (one predictor at a time)**
+
+- (references are added to the result according to the options used)
+
+**Firth logistic regression (separation, small samples)**
+
+- (references are added to the result according to the options used)
+
+**Decision curve analysis (net benefit)**
+
+- (references are added to the result according to the options used)
+
+**Added value of a new marker (ΔAUC, NRI, IDI)**
+
+- (references are added to the result according to the options used)
+
+**Sample size for a prediction model (Riley criteria)**
+
+- (references are added to the result according to the options used)
+
+**Time-dependent Cox model (repeated measurements)**
+
+- (references are added to the result according to the options used)
+
+**Landmark analysis (exposure that starts after baseline)**
+
+- (references are added to the result according to the options used)
+
+**Competing risks (cumulative incidence, Fine-Gray)**
+
+- (references are added to the result according to the options used)
+
+**Time-dependent ROC / AUC(t)**
+
+- (references are added to the result according to the options used)
+
+**Cox model: strata, clusters, frailty, time-varying effect**
+
+- (references are added to the result according to the options used)
+
+**Joint model: longitudinal marker + survival**
+
+- (references are added to the result according to the options used)
+
+References used by the advanced analyses (depending on the options chosen):
+
+- Harrell FE Jr, Lee KL, Mark DB. Multivariable prognostic models: issues in developing models, evaluating assumptions and adequacy, and measuring and reducing errors. Stat Med. 1996;15(4):361-387. doi:10.1002/(SICI)1097-0258(19960229)15:4<361::AID-SIM168>3.0.CO;2-4
+- Steyerberg EW, Harrell FE Jr, Borsboom GJ, Eijkemans MJ, Vergouwe Y, Habbema JD. Internal validation of predictive models: efficiency of some procedures for logistic regression analysis. J Clin Epidemiol. 2001;54(8):774-781. doi:10.1016/S0895-4356(01)00341-9
+- Van Calster B, McLernon DJ, van Smeden M, Wynants L, Steyerberg EW. Calibration: the Achilles heel of predictive analytics. BMC Med. 2019;17(1):230. doi:10.1186/s12916-019-1466-7
+- Heinze G, Wallisch C, Dunkler D. Variable selection - a review and recommendations for the practicing statistician. Biom J. 2018;60(3):431-449. doi:10.1002/bimj.201700067
+- Tibshirani R. Regression shrinkage and selection via the lasso. J R Stat Soc Series B Stat Methodol. 1996;58(1):267-288. doi:10.1111/j.2517-6161.1996.tb02080.x
+- Friedman J, Hastie T, Tibshirani R. Regularization paths for generalized linear models via coordinate descent. J Stat Softw. 2010;33(1). doi:10.18637/jss.v033.i01
+- Royston P, Altman DG, Sauerbrei W. Dichotomizing continuous predictors in multiple regression: a bad idea. Stat Med. 2006;25(1):127-141. doi:10.1002/sim.2331
+- Riley RD, Ensor J, Snell KIE, Harrell FE Jr, Martin GP, Reitsma JB, et al. Calculating the sample size required for developing a clinical prediction model. BMJ. 2020;368:m441. doi:10.1136/bmj.m441
+- Sun GW, Shook TL, Kay GL. Inappropriate use of bivariable analysis to screen risk factors for use in multivariable analysis. J Clin Epidemiol. 1996;49(8):907-916. doi:10.1016/0895-4356(96)00025-X
+- Firth D. Bias reduction of maximum likelihood estimates. Biometrika. 1993;80(1):27-38. doi:10.1093/biomet/80.1.27
+- Heinze G, Schemper M. A solution to the problem of separation in logistic regression. Stat Med. 2002;21(16):2409-2419. doi:10.1002/sim.1047
+- Vickers AJ, Elkin EB. Decision curve analysis: a novel method for evaluating prediction models. Med Decis Making. 2006;26(6):565-574. doi:10.1177/0272989X06295361
+- Pencina MJ, D'Agostino RB Sr, D'Agostino RB Jr, Vasan RS. Evaluating the added predictive ability of a new marker: from area under the ROC curve to reclassification and beyond. Stat Med. 2008;27(2):157-172. doi:10.1002/sim.2929
+- DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics. 1988;44:837-845.
+- Fisher LD, Lin DY. Time-dependent covariates in the Cox proportional-hazards regression model. Annu Rev Public Health. 1999;20:145-157. doi:10.1146/annurev.publhealth.20.1.145
+- Grambsch PM, Therneau TM. Proportional hazards tests and diagnostics based on weighted residuals. Biometrika. 1994;81:515-526.
+- Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
+- Dafni U. Landmark analysis at the 25-year landmark point. Circ Cardiovasc Qual Outcomes. 2011;4(3):363-371. doi:10.1161/CIRCOUTCOMES.110.957951
+- Fine JP, Gray RJ. A proportional hazards model for the subdistribution of a competing risk. J Am Stat Assoc. 1999;94(446):496-509. doi:10.1080/01621459.1999.10474144
+- Putter H, Fiocco M, Geskus RB. Tutorial in biostatistics: competing risks and multi-state models. Stat Med. 2007;26(11):2389-2430. doi:10.1002/sim.2712
+- Austin PC, Lee DS, Fine JP. Introduction to the analysis of survival data in the presence of competing risks. Circulation. 2016;133(6):601-609. doi:10.1161/CIRCULATIONAHA.115.017719
+- Heagerty PJ, Lumley T, Pepe MS. Time-dependent ROC curves for censored survival data and a diagnostic marker. Biometrics. 2000;56(2):337-344. doi:10.1111/j.0006-341X.2000.00337.x
+- Blanche P, Dartigues JF, Jacqmin-Gadda H. Estimating and comparing time-dependent areas under receiver operating characteristic curves for censored event times with competing risks. Stat Med. 2013;32(30):5381-5397. doi:10.1002/sim.5958
+- Rizopoulos D, Miranda Afonso P, Papageorgiou G. JMbayes2: Extended Joint Models for Longitudinal and Time-to-Event Data. R package version 0.6-6. 2026. https://CRAN.R-project.org/package=JMbayes2
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+- Vickers AJ, Altman DG. Analysing controlled trials with baseline and follow up measurements. BMJ. 2001;323(7321):1123-1124. doi:10.1136/bmj.323.7321.1123
+- Liang KY, Zeger SL. Longitudinal data analysis using generalized linear models. Biometrika. 1986;73(1):13-22. doi:10.1093/biomet/73.1.13
+- Halekoh U, Højsgaard S, Yan J. The R package geepack for generalized estimating equations. J Stat Softw. 2006;15(2). doi:10.18637/jss.v015.i02
+- Bates D, Mächler M, Bolker B, Walker S. Fitting linear mixed-effects models using lme4. J Stat Softw. 2015;67(1). doi:10.18637/jss.v067.i01
+- van Buuren S, Groothuis-Oudshoorn K. mice: multivariate imputation by chained equations in R. J Stat Softw. 2011;45(3). doi:10.18637/jss.v045.i03
+- Sterne JAC, White IR, Carlin JB, Spratt M, Royston P, Kenward MG, Wood AM, Carpenter JR. Multiple imputation for missing data in epidemiological and clinical research: potential and pitfalls. BMJ. 2009;338:b2393. doi:10.1136/bmj.b2393
+- White IR, Royston P. Imputing missing covariate values for the Cox model. Stat Med. 2009;28(15):1982-1998. doi:10.1002/sim.3618
+- Austin PC. An introduction to propensity score methods for reducing the effects of confounding in observational studies. Multivariate Behav Res. 2011;46:399-424.
+- Austin PC, Stuart EA. Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. Stat Med. 2015;34(28):3661-3679. doi:10.1002/sim.6607
+- Schuirmann DJ. A comparison of the two one-sided tests procedure and the power approach for assessing the equivalence of average bioavailability. J Pharmacokinet Biopharm. 1987;15(6):657-680. doi:10.1007/BF01068419
+- Lakens D. Equivalence tests: a practical primer for t tests, correlations, and meta-analyses. Soc Psychol Personal Sci. 2017;8(4):355-362. doi:10.1177/1948550617697177
+- DerSimonian R, Laird N. Meta-analysis in clinical trials. Control Clin Trials. 1986;7(3):177-188. doi:10.1016/0197-2456(86)90046-2
+- Higgins JPT, Thompson SG. Quantifying heterogeneity in a meta-analysis. Stat Med. 2002;21(11):1539-1558. doi:10.1002/sim.1186
+- Viechtbauer W. Conducting meta-analyses in R with the metafor package. J Stat Softw. 2010;36(3). doi:10.18637/jss.v036.i03
+- Imai K, Keele L, Tingley D. A general approach to causal mediation analysis. Psychol Methods. 2010;15(4):309-334. doi:10.1037/a0020761
+- Westerhuis JA, Hoefsloot HCJ, Smit S, Vis DJ, Smilde AK, van Velzen EJJ, et al. Assessment of PLSDA cross validation. Metabolomics. 2008;4(1):81-89. doi:10.1007/s11306-007-0099-6
+- Wold S, Sjöström M, Eriksson L. PLS-regression: a basic tool of chemometrics. Chemometr Intell Lab Syst. 2001;58(2):109-130. doi:10.1016/S0169-7439(01)00155-1
+- Rohart F, Gautier B, Singh A, Lê Cao KA. mixOmics: an R package for 'omics feature selection and multiple data integration. PLoS Comput Biol. 2017;13(11):e1005752. doi:10.1371/journal.pcbi.1005752
+- Trygg J, Wold S. Orthogonal projections to latent structures (O-PLS). J Chemom. 2002;16(3):119-128. doi:10.1002/cem.695
+- Thévenot EA, Roux A, Xu Y, Ezan E, Junot C. Analysis of the human adult urinary metabolome variations with age, body mass index, and gender by implementing a comprehensive workflow for univariate and OPLS statistical analyses. J Proteome Res. 2015;14(8):3322-3335. doi:10.1021/acs.jproteome.5b00354
+- Smyth GK. Linear models and empirical Bayes methods for assessing differential expression in microarray experiments. Stat Appl Genet Mol Biol. 2004;3(1):Article 3. doi:10.2202/1544-6115.1027
+- Ritchie ME, Phipson B, Wu D, Hu Y, Law CW, Shi W, Smyth GK. limma powers differential expression analyses for RNA-sequencing and microarray studies. Nucleic Acids Res. 2015;43:e47.
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.
+- Rosenbaum PR, Rubin DB. The central role of the propensity score in observational studies for causal effects. Biometrika. 1983;70:41-55.
+- Love MI, Huber W, Anders S. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biol. 2014;15(12):550. doi:10.1186/s13059-014-0550-8
+- Robinson MD, McCarthy DJ, Smyth GK. edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. Bioinformatics. 2010;26(1):139-140. doi:10.1093/bioinformatics/btp616
+- Chen Y, Lun ATL, Smyth GK. From reads to genes to pathways: differential expression analysis of RNA-Seq experiments using Rsubread and the edgeR quasi-likelihood pipeline. F1000Res. 2016;5:1438. doi:10.12688/f1000research.8987.1
+- Breiman L. Random forests. Mach Learn. 2001;45(1):5-32. doi:10.1023/A:1010933404324
+- Wright MN, Ziegler A. ranger: a fast implementation of random forests for high dimensional data in C++ and R. J Stat Softw. 2017;77(1). doi:10.18637/jss.v077.i01
+
+## Animal models (mouse, rat, zebrafish)
+
+**Body weight over time**
+
+- Workman P, Aboagye EO, Balkwill F, Balmain A, Bruder G, Chaplin DJ, et al. Guidelines for the welfare and use of animals in cancer research. Br J Cancer. 2010;102(11):1555-1577. doi:10.1038/sj.bjc.6605642
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+
+**Tumour growth (xenograft / syngeneic)**
+
+- Hather G, Liu R, Bandi S, Mettetal J, Manfredi M, Shyu WC, et al. Growth rate analysis and efficient experimental design for tumor xenograft studies. Cancer Inform. 2014;13(Suppl 4):65-72. doi:10.4137/CIN.S13974
+- Tomayko MM, Reynolds CP. Determination of subcutaneous tumor size in athymic (nude) mice. Cancer Chemother Pharmacol. 1989;24(3):148-154. doi:10.1007/BF00300234
+- Workman P, Aboagye EO, Balkwill F, Balmain A, Bruder G, Chaplin DJ, et al. Guidelines for the welfare and use of animals in cancer research. Br J Cancer. 2010;102(11):1555-1577. doi:10.1038/sj.bjc.6605642
+
+**Glucose / insulin tolerance test (GTT, ITT)**
+
+- Andrikopoulos S, Blair AR, Deluca N, Fam BC, Proietto J. Evaluating the glucose tolerance test in mice. Am J Physiol Endocrinol Metab. 2008;295(6):E1323-E1332. doi:10.1152/ajpendo.90617.2008
+
+**Rotarod (motor coordination)**
+
+- Deacon RMJ. Measuring motor coordination in mice. J Vis Exp. 2013;(75):e2609. doi:10.3791/2609
+
+**Morris water maze**
+
+- Vorhees CV, Williams MT. Morris water maze: procedures for assessing spatial and related forms of learning and memory. Nat Protoc. 2006;1(2):848-858. doi:10.1038/nprot.2006.116
+
+**Elevated plus maze / open field**
+
+- Walf AA, Frye CA. The use of the elevated plus maze as an assay of anxiety-related behavior in rodents. Nat Protoc. 2007;2(2):322-328. doi:10.1038/nprot.2007.44
+- Seibenhener ML, Wooten MC. Use of the open field maze to measure locomotor and anxiety-like behavior in mice. J Vis Exp. 2015;(96):e52434. doi:10.3791/52434
+
+**Embryo toxicity: LC50 / EC50 (FET)**
+
+- OECD. Test No. 236: Fish Embryo Acute Toxicity (FET) Test. OECD Guidelines for the Testing of Chemicals, Section 2. Paris: OECD Publishing (adopted 2013; current version 2025). doi:10.1787/9789264203709-en
+- Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. New York: Springer; 2002. doi:10.1007/978-0-387-21706-2
+
+**Survival, hatching or malformation rate**
+
+- OECD. Test No. 236: Fish Embryo Acute Toxicity (FET) Test. OECD Guidelines for the Testing of Chemicals, Section 2. Paris: OECD Publishing (adopted 2013; current version 2025). doi:10.1787/9789264203709-en
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+
+**Larval locomotion (light-dark test)**
+
+- MacPhail RC, Brooks J, Hunter DL, Padnos B, Irons TD, Padilla S. Locomotion in larval zebrafish: influence of time of day, lighting and ethanol. Neurotoxicology. 2009;30(1):52-58. doi:10.1016/j.neuro.2008.09.011
+
+**Heart rate, body length or other per-larva measure**
+
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+
+**ARRIVE 2.0 Essential 10 checklist**
+
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+
+**Lifespan & stress survival**
+
+- 
+
+**Sleep & circadian (DAM)**
+
+- 
+
+**Locomotion, feeding & behaviour**
+
+- 
+
+**Metabolism & body weight**
+
+- 
+
+**Neurological assays**
+
+- 
+
+**Development, fecundity & Smurf**
+
+- 
+
+**Fly crosses & templates**
+
+- 
+
+References used by the animal-model analyses (depending on the options chosen):
+
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+- Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Workman P, Aboagye EO, Balkwill F, Balmain A, Bruder G, Chaplin DJ, et al. Guidelines for the welfare and use of animals in cancer research. Br J Cancer. 2010;102(11):1555-1577. doi:10.1038/sj.bjc.6605642
+- Tomayko MM, Reynolds CP. Determination of subcutaneous tumor size in athymic (nude) mice. Cancer Chemother Pharmacol. 1989;24(3):148-154. doi:10.1007/BF00300234
+- Hather G, Liu R, Bandi S, Mettetal J, Manfredi M, Shyu WC, et al. Growth rate analysis and efficient experimental design for tumor xenograft studies. Cancer Inform. 2014;13(Suppl 4):65-72. doi:10.4137/CIN.S13974
+- Andrikopoulos S, Blair AR, Deluca N, Fam BC, Proietto J. Evaluating the glucose tolerance test in mice. Am J Physiol Endocrinol Metab. 2008;295(6):E1323-E1332. doi:10.1152/ajpendo.90617.2008
+- Deacon RMJ. Measuring motor coordination in mice. J Vis Exp. 2013;(75):e2609. doi:10.3791/2609
+- Vorhees CV, Williams MT. Morris water maze: procedures for assessing spatial and related forms of learning and memory. Nat Protoc. 2006;1(2):848-858. doi:10.1038/nprot.2006.116
+- Walf AA, Frye CA. The use of the elevated plus maze as an assay of anxiety-related behavior in rodents. Nat Protoc. 2007;2(2):322-328. doi:10.1038/nprot.2007.44
+- Seibenhener ML, Wooten MC. Use of the open field maze to measure locomotor and anxiety-like behavior in mice. J Vis Exp. 2015;(96):e52434. doi:10.3791/52434
+- OECD. Test No. 236: Fish Embryo Acute Toxicity (FET) Test. OECD Guidelines for the Testing of Chemicals, Section 2. Paris: OECD Publishing (adopted 2013; current version 2025). doi:10.1787/9789264203709-en
+- MacPhail RC, Brooks J, Hunter DL, Padnos B, Irons TD, Padilla S. Locomotion in larval zebrafish: influence of time of day, lighting and ethanol. Neurotoxicology. 2009;30(1):52-58. doi:10.1016/j.neuro.2008.09.011
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+- Pinheiro J, Bates D, R Core Team. nlme: Linear and Nonlinear Mixed Effects Models. R package. https://CRAN.R-project.org/package=nlme
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Mantel N. Evaluation of survival data and two new rank order statistics arising in its consideration. Cancer Chemother Rep. 1966;50:163-170.
+- Therneau TM. A Package for Survival Analysis in R. R package 'survival'. https://CRAN.R-project.org/package=survival
+- Venables WN, Ripley BD. Modern Applied Statistics with S. 4th ed. New York: Springer; 2002. doi:10.1007/978-0-387-21706-2
+- Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22(158):209-212. doi:10.1080/01621459.1927.10502953
+- Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.
+- Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.
+
+## Guided sample size planner
+
+The planner explains what counts as n (biological vs technical replicates, cages, litters and clutches) and writes a sample size justification:
+
+- Lakens D. Sample size justification. Collabra Psychol. 2022;8(1):33267. doi:10.1525/collabra.33267
+- Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Vaux DL, Fidler F, Cumming G. Replicates and repeats: what is the difference and is it significant? EMBO Rep. 2012;13(4):291-296. doi:10.1038/embor.2012.36
+- Blainey P, Krzywinski M, Altman N. Replication. Nat Methods. 2014;11(9):879-880. doi:10.1038/nmeth.3091
+- Killip S, Mahfoud Z, Pearce K. What is an intracluster correlation coefficient? Crucial concepts for primary care researchers. Ann Fam Med. 2004;2(3):204-208. doi:10.1370/afm.141
+- Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
+- Charan J, Kantharia ND. How to calculate sample size in animal studies? J Pharmacol Pharmacother. 2013;4(4):303-306.
+- Arifin WN, Zahiruddin WM. Sample size calculation in animal studies using resource equation approach. Malays J Med Sci. 2017;24(5):101-105.
+- Cohen J. Statistical Power Analysis for the Behavioral Sciences. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum; 1988.
+- Button KS, Ioannidis JPA, Mokrysz C, Nosek BA, Flint J, Robinson ESJ, et al. Power failure: why small sample size undermines the reliability of neuroscience. Nat Rev Neurosci. 2013;14(5):365-376. doi:10.1038/nrn3475
+
 ## Sample size & power
 
 Calculators follow Arifin's Sample Size Calculator (web); the original method for each design is cited below it.
@@ -730,6 +1066,110 @@ Calculators follow Arifin's Sample Size Calculator (web); the original method fo
 
 - Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128. doi:10.1371/journal.pbio.1002128
 - Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.
+
+## Learn page (graphs explained)
+
+Ideas behind good graphs:
+
+**Show the data, not just a summary**
+
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128. doi:10.1371/journal.pbio.1002128
+- Streit M, Gehlenborg N. Bar charts and box plots. Nat Methods. 2014;11(2):117. doi:10.1038/nmeth.2807
+- Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.
+
+**Bin width and smoothing change the shape**
+
+- Hintze JL, Nelson RD. Violin plots: a box plot-density trace synergism. Am Stat. 1998;52(2):181-184. doi:10.1080/00031305.1998.10480559
+- Allen M, Poggiali D, Whitaker K, Marshall TR, van Langen J, Kievit RA. Raincloud plots: a multi-platform tool for robust data visualization [version 2]. Wellcome Open Res. 2021;4:63. doi:10.12688/wellcomeopenres.15191.2
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+
+**Linear or logarithmic axis?**
+
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+- Cleveland WS, McGill R. Graphical perception: theory, experimentation, and application to the development of graphical methods. J Am Stat Assoc. 1984;79(387):531-554. doi:10.1080/01621459.1984.10478080
+
+**Where should the axis start?**
+
+- Cleveland WS, McGill R. Graphical perception: theory, experimentation, and application to the development of graphical methods. J Am Stat Assoc. 1984;79(387):531-554. doi:10.1080/01621459.1984.10478080
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+
+**Heatmaps: what does the colour mean?**
+
+- Eisen MB, Spellman PT, Brown PO, Botstein D. Cluster analysis and display of genome-wide expression patterns. Proc Natl Acad Sci U S A. 1998;95(25):14863-14868.
+- Wong B. Points of view: Color blindness. Nat Methods. 2011;8:441.
+
+**Two y-axes can tell any story**
+
+- Cleveland WS, McGill R. Graphical perception: theory, experimentation, and application to the development of graphical methods. J Am Stat Assoc. 1984;79(387):531-554. doi:10.1080/01621459.1984.10478080
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+
+**Colour that everyone can read**
+
+- Wong B. Points of view: Color blindness. Nat Methods. 2011;8:441.
+
+**Too many points on top of each other**
+
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128. doi:10.1371/journal.pbio.1002128
+
+**Correlation is not agreement**
+
+- Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;327(8476):307-310. doi:10.1016/S0140-6736(86)90837-8
+- Bland JM, Altman DG. Measuring agreement in method comparison studies. Stat Methods Med Res. 1999;8(2):135-160. doi:10.1177/096228029900800204
+
+**PCA: scale the variables first**
+
+- Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
+- Gabriel KR. The biplot graphic display of matrices with application to principal component analysis. Biometrika. 1971;58(3):453-467. doi:10.1093/biomet/58.3.453
+- Cattell RB. The scree test for the number of factors. Multivariate Behav Res. 1966;1(2):245-276. doi:10.1207/s15327906mbr0102_10
+
+Graph guide (one card per graph; sources used across the cards):
+
+- Allen M, Poggiali D, Whitaker K, Marshall TR, van Langen J, Kievit RA. Raincloud plots: a multi-platform tool for robust data visualization [version 2]. Wellcome Open Res. 2021;4:63. doi:10.12688/wellcomeopenres.15191.2
+- Altman DG, Bland JM. Standard deviations and standard errors. BMJ. 2005;331:903.
+- Benjamini Y, Hochberg Y. Controlling the false discovery rate: a practical and powerful approach to multiple testing. J R Stat Soc Series B. 1995;57(1):289-300.
+- Bland JM, Altman DG. Statistical methods for assessing agreement between two methods of clinical measurement. Lancet. 1986;327(8476):307-310. doi:10.1016/S0140-6736(86)90837-8
+- Bland JM, Altman DG. Measuring agreement in method comparison studies. Stat Methods Med Res. 1999;8(2):135-160. doi:10.1177/096228029900800204
+- Cattell RB. The scree test for the number of factors. Multivariate Behav Res. 1966;1(2):245-276. doi:10.1207/s15327906mbr0102_10
+- Cleveland WS. Robust locally weighted regression and smoothing scatterplots. J Am Stat Assoc. 1979;74(368):829-836. doi:10.1080/01621459.1979.10481038
+- Cleveland WS, McGill R. Graphical perception: theory, experimentation, and application to the development of graphical methods. J Am Stat Assoc. 1984;79(387):531-554. doi:10.1080/01621459.1984.10478080
+- Cleveland WS. The Elements of Graphing Data. Monterey, CA: Wadsworth; 1985.
+- Collett D. Modelling Survival Data in Medical Research. 3rd ed. Boca Raton: CRC Press; 2015.
+- Cui X, Churchill GA. Statistical tests for differential expression in cDNA microarray experiments. Genome Biol. 2003;4(4):210.
+- Cumming G. The new statistics: why and how. Psychol Sci. 2014;25(1):7-29. doi:10.1177/0956797613504966
+- DeLong ER, DeLong DM, Clarke-Pearson DL. Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. Biometrics. 1988;44:837-845.
+- Efron B, Tibshirani RJ. An Introduction to the Bootstrap. New York: Chapman & Hall; 1993.
+- Eisen MB, Spellman PT, Brown PO, Botstein D. Cluster analysis and display of genome-wide expression patterns. Proc Natl Acad Sci U S A. 1998;95(25):14863-14868.
+- Fox J, Weisberg S. An R Companion to Applied Regression. 3rd ed. Thousand Oaks, CA: Sage; 2019.
+- Friendly M. Mosaic displays for multi-way contingency tables. J Am Stat Assoc. 1994;89(425):190-200. doi:10.1080/01621459.1994.10476460
+- Friendly M. Corrgrams: exploratory displays for correlation matrices. Am Stat. 2002;56(4):316-324. doi:10.1198/000313002533
+- Gabriel KR. The biplot graphic display of matrices with application to principal component analysis. Biometrika. 1971;58(3):453-467. doi:10.1093/biomet/58.3.453
+- Hanley JA, McNeil BJ. The meaning and use of the area under a receiver operating characteristic (ROC) curve. Radiology. 1982;143:29-36.
+- Hintze JL, Nelson RD. Violin plots: a box plot-density trace synergism. Am Stat. 1998;52(2):181-184. doi:10.1080/00031305.1998.10480559
+- Ho J, Tumkaya T, Aryal S, Choi H, Claridge-Chang A. Moving beyond P values: data analysis with estimation graphics. Nat Methods. 2019;16:565-566.
+- Horn JL. A rationale and test for the number of factors in factor analysis. Psychometrika. 1965;30(2):179-185. doi:10.1007/BF02289447
+- Hosmer DW, Lemeshow S, Sturdivant RX. Applied Logistic Regression. 3rd ed. Hoboken, NJ: Wiley; 2013.
+- Inselberg A. The plane with parallel coordinates. Vis Comput. 1985;1(2):69-91. doi:10.1007/BF01898350
+- Jolliffe IT, Cadima J. Principal component analysis: a review and recent developments. Philos Trans R Soc A. 2016;374:20150202.
+- Kaplan EL, Meier P. Nonparametric estimation from incomplete observations. J Am Stat Assoc. 1958;53:457-481.
+- Krzywinski M, Altman N. Error bars. Nat Methods. 2013;10(10):921-922. doi:10.1038/nmeth.2659
+- Krzywinski M, Altman N. Visualizing samples with box plots. Nat Methods. 2014;11(2):119-120. doi:10.1038/nmeth.2813
+- Lazic SE, Clarke-Williams CJ, Munafò MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.
+- Lewis S, Clarke M. Forest plots: trying to see the wood and the trees. BMJ. 2001;322(7300):1479-1480. doi:10.1136/bmj.322.7300.1479
+- Lord SJ, Velle KB, Mullins RD, Fritz-Laylin LK. SuperPlots: communicating reproducibility and variability in cell biology. J Cell Biol. 2020;219(6):e202001064.
+- Maxwell SE, Delaney HD, Kelley K. Designing Experiments and Analyzing Data: A Model Comparison Perspective. 3rd ed. New York: Routledge; 2018.
+- Motulsky H, Christopoulos A. Fitting Models to Biological Data Using Linear and Nonlinear Regression: A Practical Guide to Curve Fitting. New York: Oxford University Press; 2004.
+- Motulsky H. Intuitive Biostatistics: A Nonmathematical Guide to Statistical Thinking. 4th ed. New York: Oxford University Press; 2018.
+- Newcombe RG. Two-sided confidence intervals for the single proportion: comparison of seven methods. Stat Med. 1998;17(8):857-872. doi:10.1002/(SICI)1097-0258(19980430)17:8<857::AID-SIM777>3.0.CO;2-E
+- Pinheiro JC, Bates DM. Mixed-Effects Models in S and S-PLUS. New York: Springer; 2000.
+- Putter H, Fiocco M, Geskus RB. Tutorial in biostatistics: competing risks and multi-state models. Stat Med. 2007;26(11):2389-2430. doi:10.1002/sim.2712
+- Royston P, Parmar MKB. Restricted mean survival time: an alternative to the hazard ratio for the design and analysis of randomized trials with a time-to-event outcome. BMC Med Res Methodol. 2013;13:152. doi:10.1186/1471-2288-13-152
+- Schemper M, Smith TL. A note on quantifying follow-up in studies of failure time. Control Clin Trials. 1996;17:343-346.
+- Sebaugh JL. Guidelines for accurate EC50/IC50 estimation. Pharm Stat. 2011;10(2):128-134. doi:10.1002/pst.426
+- Streit M, Gehlenborg N. Bar charts and box plots. Nat Methods. 2014;11(2):117. doi:10.1038/nmeth.2807
+- Uno H, Claggett B, Tian L, Inoue E, Gallo P, Miyata T, et al. Moving beyond the hazard ratio in quantifying the between-group difference in survival analysis. J Clin Oncol. 2014;32(22):2380-2385. doi:10.1200/JCO.2014.55.2208
+- Weissgerber TL, Milic NM, Winham SJ, Garovic VD. Beyond bar and line graphs: time for a new data presentation paradigm. PLoS Biol. 2015;13(4):e1002128. doi:10.1371/journal.pbio.1002128
+- Wilson EB. Probable inference, the law of succession, and statistical inference. J Am Stat Assoc. 1927;22(158):209-212. doi:10.1080/01621459.1927.10502953
 
 ## Learn page (glossary)
 

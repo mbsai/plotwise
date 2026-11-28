@@ -81,7 +81,9 @@ test_that("rule trail, versions and the SAMPL methods paragraph", {
   expect_true(any(other$trail$Step == "Test chosen by the user"))
   txt <- record_text(rec); expect_match(txt, "RULE TRAIL"); expect_match(txt, "METHODS")
   nr <- analysis_record(example_table("oxide"), "welch_t", list(), run_analysis(example_table("oxide"), "welch_t"), advise(example_table("oxide"), "compare"))
-  expect_match(nr$methods, "n refers to lots \\(Source 1: 4 lots, 36 readings")
+  expect_match(nr$methods, "n refers to lots", fixed = TRUE)
+  expect_match(nr$results, "Source 1: n = 4 lots, 36 readings", fixed = TRUE)
+  expect_false(grepl("p = 0|95% CI -", nr$methods))   # observed numbers stay out of Methods
   expect_true(any(nr$trail$Step == "Analysis level"))
   # exact CSV round trip, including values that need 17 digits
   d <- data.frame(x = c(0.1, 1/3, 2), g = c("a", "b", "c"))

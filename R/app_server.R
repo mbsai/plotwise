@@ -40,7 +40,7 @@ app_server <- function(input, output, session) {
 
   rv <- shiny::reactiveValues(tbl = NULL, result = NULL, graph_seen = FALSE, preset_goal = NULL, preset_graph = NULL, g_order = NULL, sel = NULL, sel_point = NULL,
                               dt_path = "start", preset_test = NULL, override_reason = NULL, run_after_reason = FALSE, last_import = NULL, guide = NULL,
-                              panels = list(), panel_seq = 0L, study_plan = NULL, run_history = list(), sensitivity = NULL,
+                              panels = list(), panel_seq = 0L, study_plan = NULL, run_history = list(), methods_log = list(), sensitivity = NULL,
                               annotations = list(), ann_seq = 0L, inset_img = NULL)
   pin_panel <- function(label, plot, meta = list()) {
     rv$panel_seq <- (rv$panel_seq %||% 0L) + 1L
@@ -220,6 +220,7 @@ app_server <- function(input, output, session) {
 
   # ---- start page ------------------------------------------------------------
   load_table <- function(tbl, popup = TRUE, goal = NULL, graph = NULL, preset_test = NULL) {
+    from_view(NULL)   # a Start pick sets it again when the page changes; other routes (Quick Jump, import) have no Start page to go back to
     pw_log("INFO", "table_loaded", shape = pw_table_shape(tbl), sample = popup)
     old_type <- shiny::isolate(rv$tbl$type)
     gr <- graph %||% unname(GRAPH_TYPES[[tbl$type]][1])
@@ -335,6 +336,22 @@ app_server <- function(input, output, session) {
   }
   shiny::observeEvent(input$start_jump_go, jump_to_test(input$start_jump_test, with_example = FALSE))
   shiny::observeEvent(input$start_jump_example, jump_to_test(input$start_jump_test, with_example = TRUE))
+  # remember which Start sub-page (tests, plots, layouts) the user left from, so Data and Graph can link back to it
+  START_VIEW_LABELS <- c(tests = "all tests", plots = "the plot gallery", layouts = "the data layouts")
+  last_nav <- shiny::reactiveVal("start"); from_view <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$nav, {
+    if (identical(last_nav(), "start") && !identical(input$nav, "start")) {
+      v <- input$start_views %||% "home"; from_view(if (v %in% names(START_VIEW_LABELS)) v else NULL)
+    }
+    last_nav(input$nav)
+  }, ignoreInit = TRUE)
+  back_link_ui <- function() { v <- from_view(); if (is.null(v)) return(NULL)
+    shiny::div(class = "pw-backbar", shiny::actionLink("back_to_start_view", shiny::span(shiny::icon("arrow-left"), sprintf(" Back to %s", START_VIEW_LABELS[[v]])))) }
+  output$back_to_start_data <- shiny::renderUI(back_link_ui())
+  output$back_to_start_graph <- shiny::renderUI(back_link_ui())
+  keep_start_view <- shiny::reactiveVal(FALSE)     # the Back link opens a Start sub-page, not the Start home
+  shiny::observeEvent(input$back_to_start_view, { v <- from_view(); shiny::req(v)
+    keep_start_view(TRUE); bslib::nav_select("start_views", v); bslib::nav_select("nav", "start") })
   shiny::observeEvent(input$start_opt_tests, bslib::nav_select("start_views", "tests"))
   shiny::observeEvent(input$start_opt_plots, bslib::nav_select("start_views", "plots"))
   shiny::observeEvent(input$start_opt_layouts, bslib::nav_select("start_views", "layouts"))
@@ -357,8 +374,10 @@ app_server <- function(input, output, session) {
       easyClose = TRUE, size = "m",
       shiny::div(class = "pw-qj-modal",
         shiny::p(class = "small text-muted", "Start directly with a pre-labelled empty table or a worked example. Plotwise pre-fills your analysis goal, test and graph."),
-        shiny::selectizeInput("qj_test", "Search by test, method or question", choices = quick_jump_choices(), width = "100%",
-                              options = list(placeholder = "Type a test name (e.g. Kruskal, Cox, bland, qpcr)..."))),
+        shiny::selectizeInput("qj_test", "Search by test, method or question", width = "100%",
+                              choices = c(quick_jump_choices(), list("Needs a decision, not a cleaning step" = decision_choices())),
+                              options = list(placeholder = "Type a test name (e.g. Kruskal, Cox, bland, qpcr) or a task (outliers, impute)...")),
+        shiny::uiOutput("qj_decision")),
       footer = shiny::tagList(
         shiny::modalButton("Cancel"),
         shiny::actionButton("qj_example", "Open with example", class = "btn-outline-secondary", icon = shiny::icon("flask")),
@@ -366,8 +385,17 @@ app_server <- function(input, output, session) {
       )
     ))
   })
-  shiny::observeEvent(input$qj_go, { shiny::removeModal(); jump_to_test(input$qj_test, with_example = FALSE) })
-  shiny::observeEvent(input$qj_example, { shiny::removeModal(); jump_to_test(input$qj_test, with_example = TRUE) })
+  output$qj_decision <- shiny::renderUI({
+    id <- input$qj_test; shiny::req(is.character(id), startsWith(id, "dec:"))
+    decision_topic_ui(sub("^dec:", "", id))
+  })
+  go_decision <- function(where) switch(where, advisor = bslib::nav_select("nav", "analyze"), design = bslib::nav_select("nav", "data"),
+                                        qpcr = bslib::nav_select("nav", "qpcr"), batch = bslib::nav_select("nav", "batch"),
+                                        sensitivity = bslib::nav_select("nav", "analyze"), NULL)
+  shiny::observeEvent(input$qj_go, { shiny::removeModal()
+    if (isTRUE(startsWith(input$qj_test %||% "", "dec:"))) go_decision(DECISION_TOPICS[[sub("^dec:", "", input$qj_test)]]$where)
+    else jump_to_test(input$qj_test, with_example = FALSE) })
+  shiny::observeEvent(input$qj_example, { if (isTRUE(startsWith(input$qj_test %||% "", "dec:"))) return(); shiny::removeModal(); jump_to_test(input$qj_test, with_example = TRUE) })
   # ---- example datasets (real, published data shipped with R) -------------------------
   apply_presets <- function(e) {
     for (nm in names(e$preset)) {
@@ -725,6 +753,12 @@ app_server <- function(input, output, session) {
     tryCatch(advice()$test, error = function(e) NULL)
   })
 
+  output$run_bar_label <- shiny::renderUI({
+    t <- tryCatch(active_test(), error = function(e) NULL)
+    if (is.null(t)) return(shiny::span(class = "text-muted small", "Choose a goal above"))
+    shiny::span(shiny::span(class = "pw-run-kicker", "Selected analysis"), shiny::span(class = "pw-run-name", TESTS[[t]]$label %||% t))
+  })
+
   active_addon_opts <- shiny::reactive({
     t <- active_test()
     if (is.null(t)) return(list())
@@ -885,6 +919,14 @@ app_server <- function(input, output, session) {
     rv$run_history <- next_hist
     rv$result <- res
     rv$last_run <- list(test = test, opts = opts, advice = tryCatch(advice(), error = function(e) NULL))
+    mp <- tryCatch({                                   # remember this analysis for the combined methods section
+      ver <- analysis_record(rv$tbl, test, opts, res)$versions
+      x <- record_methods_parts(rv$tbl, res, ver, opts); x$data_key <- data_key(rv$tbl); x$time <- format(Sys.time(), "%H:%M"); x
+    }, error = function(e) NULL)
+    if (!is.null(mp)) {
+      ml <- shiny::isolate(rv$methods_log); k <- paste(mp$test, mp$data_key, opts$posthoc %||% "", sep = "@")
+      ml[[k]] <- NULL; ml[[k]] <- mp; rv$methods_log <- ml
+    }
     g <- switch(test, roc = "roc", roc_compare = "roc_compare", bland_altman = "bland_altman",
                 boot_diff = if (nlevels(column_long(rv$tbl)$group) >= 2) "estimation" else NULL,
                 boot_cor = "boot_dist", dose_response = "dose_curve",
@@ -975,13 +1017,18 @@ app_server <- function(input, output, session) {
           shiny::actionButton("run_sensitivity", "Check robustness", class = "btn-sm btn-outline-primary", icon = shiny::icon("shield-halved"))),
         shiny::uiOutput("sensitivity_ui"),
         shiny::tags$details(class = "pw-method mt-3", open = NA, shiny::tags$summary(shiny::icon("file-code"), " Methods paragraph & reproducible analysis"),
-          shiny::div(class = "pw-report small mt-2", id = "pw-methods", shiny::textOutput("methods_text", inline = TRUE)),
+          shiny::p(class = "small text-muted mt-2 mb-1", "Methods: what was done, with no observed numbers."),
+          shiny::div(class = "pw-report small", id = "pw-methods", shiny::textOutput("methods_text", inline = TRUE)),
+          shiny::p(class = "small text-muted mt-2 mb-1", "Results: the observed numbers (sample sizes, estimates, assumption checks). Put these in your Results section, not in Methods."),
+          shiny::div(class = "pw-report small", id = "pw-results-detail", shiny::textOutput("results_detail_text", inline = TRUE)),
           shiny::div(class = "d-flex flex-wrap gap-1 mt-1",
             shiny::tags$button(class = "btn btn-sm btn-outline-secondary", onclick = "pwCopy('pw-methods')", shiny::icon("copy"), " Copy methods"),
+            shiny::tags$button(class = "btn btn-sm btn-outline-secondary", onclick = "pwCopy('pw-results-detail')", shiny::icon("copy"), " Copy results"),
             shiny::downloadButton("dl_script", "R script", class = "btn-sm btn-outline-primary"),
             shiny::downloadButton("dl_rdata", "Data (CSV)", class = "btn-sm btn-outline-secondary"),
             shiny::downloadButton("dl_record", "Analysis record", class = "btn-sm btn-outline-secondary")),
           shiny::p(class = "small text-muted mt-1 mb-0", "The R script contains the data and reproduces this result exactly with the same R functions (run it with Rscript or in RStudio). The record lists the rules that chose the test, every check, any override, and the software versions. The methods paragraph covers the SAMPL reporting items.")),
+        shiny::uiOutput("combined_methods_ui"),
         shiny::tags$details(class = "pw-method mt-3", shiny::tags$summary(shiny::icon("book"), " Method & references (cite these in your methods section)"),
           shiny::p(class = "small mt-2", sprintf("Analysis: %s, performed in Plotwise using R.", r$label)),
           shiny::tags$ol(class = "pw-refs", lapply(result_refs(r), shiny::tags$li)))
@@ -1032,6 +1079,26 @@ app_server <- function(input, output, session) {
 
   # ---- analysis record: R script, data, rule trail, methods (SAMPL) ----------------------
   output$methods_text <- shiny::renderText({ rec <- record(); if (is.null(rec)) "" else rec$methods })
+  output$results_detail_text <- shiny::renderText({ rec <- record(); if (is.null(rec)) "" else rec$results %||% "" })
+
+  # ---- combined methods for every analysis run in this session ------------------------------
+  output$combined_methods_ui <- shiny::renderUI({
+    ml <- rv$methods_log
+    if (length(ml) < 2) return(NULL)
+    labs <- vapply(ml, function(e) sprintf("%s (%s)", e$label, e$time %||% ""), "")
+    shiny::tags$details(class = "pw-method mt-3", shiny::tags$summary(shiny::icon("layer-group"), sprintf(" Combined methods for this session (%d analyses)", length(ml))),
+      shiny::p(class = "small text-muted mt-2 mb-1", "One statistical-analysis paragraph for all the analyses below, with repeated sentences written once. Untick analyses you will not report; if you ran several analyses on the same data, the paragraph says so."),
+      shiny::checkboxGroupInput("cm_include", NULL, stats::setNames(names(ml), labs), selected = names(ml), width = "100%"),
+      shiny::div(class = "pw-report small", id = "pw-combined-methods", shiny::textOutput("combined_methods_text", inline = TRUE)),
+      shiny::div(class = "d-flex flex-wrap gap-1 mt-1",
+        shiny::tags$button(class = "btn btn-sm btn-outline-secondary", onclick = "pwCopy('pw-combined-methods')", shiny::icon("copy"), " Copy combined methods"),
+        shiny::actionButton("cm_clear", "Start a new list", class = "btn-sm btn-outline-secondary", icon = shiny::icon("rotate-left"))))
+  })
+  output$combined_methods_text <- shiny::renderText({
+    ml <- rv$methods_log; keep <- input$cm_include %||% names(ml)
+    combined_methods(unname(ml[intersect(names(ml), keep)]))
+  })
+  shiny::observeEvent(input$cm_clear, { rv$methods_log <- list() })
   record <- shiny::reactive({
     r <- rv$result; lr <- rv$last_run; shiny::req(r, lr, rv$tbl)
     tryCatch(analysis_record(rv$tbl, lr$test, lr$opts, r, lr$advice), error = function(e) { pw_log_error(e, "record_failed", test = lr$test); NULL })
@@ -1055,7 +1122,7 @@ app_server <- function(input, output, session) {
       if (!is.null(r$extra$loadings)) sheets$Loadings <- r$extra$loadings
       sheets$References <- data.frame(Reference = result_refs(r))
       rec <- tryCatch(record(), error = function(e) NULL)
-      if (!is.null(rec)) { sheets$`Methods (SAMPL)` <- data.frame(Methods = rec$methods); sheets$`Rule trail` <- rec$trail; sheets$Software <- rec$versions
+      if (!is.null(rec)) { sheets$`Methods (SAMPL)` <- data.frame(Methods = rec$methods); sheets$`Results details` <- data.frame(Results = rec$results %||% ""); sheets$`Rule trail` <- rec$trail; sheets$Software <- rec$versions
                            sheets$`Analysed data` <- rec$data }
       for (nm in names(r$extra$tables)) sheets[[substr(gsub("[^A-Za-z0-9 ()-]", "", nm), 1, 31)]] <- r$extra$tables[[nm]]
       writexl::write_xlsx(Filter(Negate(is.null), sheets), file)
@@ -1135,41 +1202,56 @@ app_server <- function(input, output, session) {
                          selected = shiny::isolate(input[[paste0("g_lt_", i)]]) %||% rep_len(LINETYPE_CYCLE, i)[i], width = "100%")))
   })
 
-  shiny::observeEvent(input$g_ann_add, {
+  # Annotate: "Pick on graph" -> the next click on the graph sets the text position or the arrow tip
+  ann_pick <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$g_ann_pick, {
+    ann_pick(input$g_ann_pick)
+    shiny::showNotification(if (identical(input$g_ann_pick, "tip")) "Click the point the arrow should point to." else "Click the graph where the text should go.",
+                            id = "ann_pick_note", duration = 6)
+  })
+  # the callout being edited is drawn on the graph straight away (as soon as it has text and a position);
+  # "Keep it & add another" stores it and clears the fields for the next one
+  ann_draft <- shiny::reactive({
     txt <- trimws(input$g_ann_text %||% "")
-    ax <- suppressWarnings(as.numeric(input$g_ann_x))
-    ay <- suppressWarnings(as.numeric(input$g_ann_y))
-    if (!nzchar(txt) || !is.finite(ax) || !is.finite(ay)) {
-      shiny::showNotification("Enter callout text plus finite X and Y data coordinates.", type = "warning", duration = 4)
+    ax <- suppressWarnings(as.numeric(input$g_ann_x)); ay <- suppressWarnings(as.numeric(input$g_ann_y))
+    if (!nzchar(txt) || !length(ax) || !length(ay) || !is.finite(ax) || !is.finite(ay)) return(NULL)
+    list(id = "draft", text = txt, x = ax, y = ay, arrow = isTRUE(input$g_ann_arrow),
+         xto = suppressWarnings(as.numeric(input$g_ann_xto)), yto = suppressWarnings(as.numeric(input$g_ann_yto)),
+         linetype = input$g_ann_lt %||% "dashed", colour = input$g_ann_col %||% "#0F172A", bold = isTRUE(input$g_ann_bold))
+  })
+  ann_draft_d <- shiny::debounce(ann_draft, 500)
+  shiny::observeEvent(input$g_ann_add, {
+    item <- ann_draft()
+    if (is.null(item)) {
+      shiny::showNotification("Type the text and click 'Pick on graph' (or enter X and Y) first.", type = "warning", duration = 4)
       return()
     }
     rv$ann_seq <- (rv$ann_seq %||% 0L) + 1L
-    item <- list(
-      id = sprintf("ann_%d", rv$ann_seq),
-      text = txt, x = ax, y = ay,
-      arrow = isTRUE(input$g_ann_arrow),
-      xto = suppressWarnings(as.numeric(input$g_ann_xto)),
-      yto = suppressWarnings(as.numeric(input$g_ann_yto)),
-      linetype = input$g_ann_lt %||% "dashed",
-      colour = input$g_ann_col %||% "#0F172A",
-      bold = isTRUE(input$g_ann_bold)
-    )
+    item$id <- sprintf("ann_%d", rv$ann_seq)
     rv$annotations <- c(rv$annotations, list(item))
+    shiny::updateTextInput(session, "g_ann_text", value = "")
+    for (k in c("g_ann_x", "g_ann_y", "g_ann_xto", "g_ann_yto")) shiny::updateNumericInput(session, k, value = NA)
+    shiny::updateCheckboxInput(session, "g_ann_arrow", value = FALSE)
   })
   shiny::observeEvent(input$g_ann_remove, {
     id <- input$g_ann_remove
     if (!is.null(id)) rv$annotations <- Filter(function(a) !identical(a$id, id), rv$annotations)
   })
-  shiny::observeEvent(input$g_ann_clear, { rv$annotations <- list() })
+  shiny::observeEvent(input$g_ann_clear, {
+    rv$annotations <- list(); shiny::updateTextInput(session, "g_ann_text", value = "")
+    for (k in c("g_ann_x", "g_ann_y", "g_ann_xto", "g_ann_yto")) shiny::updateNumericInput(session, k, value = NA)
+  })
   output$ann_list_ui <- shiny::renderUI({
-    anns <- rv$annotations
-    if (!length(anns)) return(shiny::p(class = "small text-muted mb-1", "No callouts added yet."))
-    shiny::tags$ul(class = "pw-composer-list", lapply(anns, function(a) {
+    anns <- rv$annotations; dr <- ann_draft()
+    draft_ui <- if (!is.null(dr)) shiny::p(class = "small mb-1 text-success", shiny::icon("circle-check"), sprintf(" '%s' is on the graph. Click 'Keep it & add another' to keep it and start the next one.", dr$text))
+                else shiny::p(class = "small text-muted mb-1", "The label appears on the graph once it has text and a position.")
+    if (!length(anns)) return(draft_ui)
+    shiny::tagList(draft_ui, shiny::strong(class = "small", "Kept callouts"), shiny::tags$ul(class = "pw-composer-list", lapply(anns, function(a) {
       rm <- sprintf("Shiny.setInputValue('g_ann_remove', '%s', {priority: 'event'})", a$id)
       shiny::tags$li(class = "pw-composer-item",
         shiny::div(class = "pw-composer-lbl", sprintf("%s (%.3g, %.3g)", a$text, a$x, a$y)),
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link text-danger p-0 px-1", onclick = rm, "\u00D7"))
-    }))
+    })))
   })
 
   shiny::observeEvent(input$g_inset_file, {
@@ -1197,6 +1279,80 @@ app_server <- function(input, output, session) {
         shiny::HTML(it$svg),
         shiny::span(class = "pw-gal-label", it$label))
     }))
+  })
+
+  # ---- multivariable tables: which text column groups the samples (the first text column does) -------
+  mv_text_cols <- function(d) names(d)[!vapply(d, function(v) { v2 <- v[!is.na(v) & v != ""]; length(v2) > 0 && all(!is.na(suppressWarnings(as.numeric(v2)))) }, TRUE)]
+  output$mv_group_ui <- shiny::renderUI({
+    shiny::req(rv$tbl, identical(rv$tbl$type, "multivariable"))
+    tc <- mv_text_cols(rv$tbl$data); if (length(tc) < 2) return(NULL)
+    shiny::selectInput("g_mv_group", shiny::span(shiny::icon("layer-group"), " Group samples by"), tc, selected = tc[1], width = "100%")
+  })
+  shiny::observeEvent(input$g_mv_group, {
+    shiny::req(rv$tbl, identical(rv$tbl$type, "multivariable"))
+    d <- rv$tbl$data; g <- input$g_mv_group; tc <- mv_text_cols(d)
+    shiny::req(g %in% names(d), !identical(tc[1], g))
+    remember("group samples by"); rv$tbl$data <- d[c(g, setdiff(names(d), g))]; rv$result <- NULL; refresh_grid()
+    shiny::showNotification(sprintf("Samples are now grouped by '%s' in graphs and tests.", g), duration = 4)
+  }, ignoreInit = TRUE)
+
+  # ---- Make groups from a variable (stratify) -------------------------------------------------------
+  strat_numeric_cols <- function(d) names(d)[vapply(d, function(v) { n <- suppressWarnings(as.numeric(as.character(v))); k <- !is.na(v) & nzchar(trimws(as.character(v)))
+    any(k) && mean(!is.na(n[k])) > 0.95 && length(unique(stats::na.omit(n))) > 3 }, TRUE)]
+  open_stratify <- function() {
+    tb <- rv$tbl
+    if (is.null(tb)) { shiny::showNotification("Load a table first.", type = "warning"); return() }
+    if (!tb$type %in% c("dataset", "multivariable")) {
+      shiny::showNotification("Making groups needs one row per sample or patient with variables in columns (a Dataset or Multivariable table). Use the Data assistant to import such data.", type = "warning", duration = 8); return() }
+    cols <- strat_numeric_cols(tb$data)
+    if (!length(cols)) { shiny::showNotification("No numeric column to split.", type = "warning"); return() }
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("layer-group"), " Make groups from a variable"), size = "l", easyClose = TRUE,
+      shiny::p(class = "small text-muted", "Split one variable into groups (for example patients with high and low expression of a gene, or up / no change / down fold change), then use the groups to compare everything else."),
+      bslib::layout_columns(col_widths = c(5, 7),
+        shiny::div(
+          shiny::selectizeInput("st_col", "Variable to split", cols, width = "100%"),
+          shiny::radioButtons("st_method", "How", STRATIFY_METHODS),
+          shiny::conditionalPanel("input.st_method == 'cutoffs'", shiny::textInput("st_cut", "Cut-off value(s), comma-separated", "", placeholder = "e.g. 2 or 1, 5")),
+          shiny::conditionalPanel("input.st_method == 'fold'",
+            shiny::radioButtons("st_scale", "The values are", c("Fold changes (1 = no change)" = "ratio", "log2 fold changes (0 = no change)" = "log2"), inline = FALSE),
+            shiny::numericInput("st_fc", "Fold-change threshold", 2, min = 1.05, step = 0.25)),
+          shiny::textInput("st_name", "Name of the new column", ""),
+          if (identical(tb$type, "multivariable")) shiny::checkboxInput("st_as_group", "Use the new groups as the grouping of this table (heatmap, volcano, PCA, tests)", TRUE)),
+        shiny::div(shiny::plotOutput("st_plot", height = "230px"), shiny::uiOutput("st_preview"))),
+      footer = shiny::tagList(shiny::modalButton("Cancel"), shiny::actionButton("st_apply", "Add the groups", class = "btn-primary", icon = shiny::icon("check")))))
+  }
+  shiny::observeEvent(input$data_stratify, open_stratify())
+  shiny::observeEvent(input$g_stratify, open_stratify())
+  st_res <- shiny::reactive({
+    shiny::req(rv$tbl, input$st_col, input$st_method)
+    tryCatch(stratify_values(rv$tbl$data[[input$st_col]], input$st_method, cut = strsplit(input$st_cut %||% "", ",")[[1]],
+                             fc = input$st_fc %||% 2, scale = input$st_scale %||% "ratio", name = input$st_col),
+             error = function(e) structure(list(msg = conditionMessage(e)), class = "st_err"))
+  })
+  output$st_plot <- shiny::renderPlot({ r <- st_res(); shiny::req(!inherits(r, "st_err")); plot_stratify(r, input$st_col) }, res = 96)
+  output$st_preview <- shiny::renderUI({
+    r <- st_res(); if (inherits(r, "st_err")) return(shiny::div(class = "alert alert-warning small", r$msg))
+    shiny::tagList(shiny::HTML(knitr_table(adv_fmt(r$summary))),
+      shiny::div(class = "pw-checks", lapply(r$notes, function(n) shiny::div(class = "pw-check warn", shiny::icon("circle-exclamation"), shiny::div(class = "small", n)))),
+      shiny::p(class = "pw-src small mt-1", shiny::strong("Sources: "), paste(cite(c("royston2006", "altman1994")), collapse = " \u2022 ")))
+  })
+  shiny::observeEvent(input$st_apply, {
+    r <- st_res(); if (inherits(r, "st_err")) { shiny::showNotification(r$msg, type = "warning"); return() }
+    nm <- if (nzchar(trimws(input$st_name %||% ""))) trimws(input$st_name) else sprintf("%s group", input$st_col)
+    remember("make groups")
+    rv$tbl <- stratify_table(rv$tbl, input$st_col, r, nm, isTRUE(input$st_as_group))
+    rv$tbl$prep_log <- rbind(rv$tbl$prep_log, data.frame(Column = nm, Change = sprintf("Groups made from %s (%s): %s", input$st_col,
+      names(STRATIFY_METHODS)[STRATIFY_METHODS == input$st_method], paste(sprintf("%s %d", r$summary$Group, r$summary$n), collapse = ", ")), Cells = sum(!is.na(r$groups))))
+    rv$result <- NULL; refresh_grid(); shiny::removeModal()
+    shiny::showNotification(sprintf("Added '%s' (%s).%s", nm, paste(sprintf("%s %d", r$summary$Group, r$summary$n), collapse = ", "),
+      if (identical(rv$tbl$type, "multivariable") && isTRUE(input$st_as_group)) " It is now the grouping: graphs and tests compare these groups." else " Choose it as a predictor or group in the Data assistant or Advanced analyses."), duration = 8)
+    pw_log("INFO", "stratify", method = input$st_method, groups = nrow(r$summary))
+  })
+
+  output$alluvial_cols_ui <- shiny::renderUI({
+    shiny::req(rv$tbl, identical(rv$tbl$type, "dataset")); cand <- alluvial_candidate_cols(rv$tbl$data)
+    shiny::selectizeInput("g_alluvial_cols", "Stages (categorical columns, in order)", cand, selected = utils::head(cand, 4), multiple = TRUE,
+                          options = list(plugins = list("drag_drop", "remove_button")))
   })
 
   output$sig_pairs_ui <- shiny::renderUI({
@@ -1230,6 +1386,7 @@ app_server <- function(input, output, session) {
       vline_x = input$g_vline_x %||% NA_real_, vline_label = input$g_vline_label %||% "",
       yband_min = input$g_yband_min %||% NA_real_, yband_max = input$g_yband_max %||% NA_real_,
       ridge_overlap = input$g_ridge_overlap, ridge_median = input$g_ridge_median,
+      alluvial_cols = input$g_alluvial_cols, alluvial_colour = input$g_alluvial_colour %||% "first",
       waterfall_mode = input$g_waterfall_mode, dumbbell_sort = input$g_dumbbell_sort,
       loess_span = input$g_loess_span, parallel_scale = input$g_parallel_scale,
       sig_show = input$g_sig_show, sig_hide_ns = input$g_sig_hide_ns, sig_spacing = input$g_sig_spacing,
@@ -1242,7 +1399,7 @@ app_server <- function(input, output, session) {
       sp_sub_spread = input$g_sp_sub_spread, sp_unit_size = input$g_sp_unit_size, sp_unit_shape = input$g_sp_unit_shape,
       sp_lines = input$g_sp_lines, sp_legend = input$g_sp_legend, sp_caption = input$g_sp_caption,
       vol_label_size = input$g_vol_label_size, vol_label_vars = input$g_vol_label_vars, vol_lines = input$g_vol_lines, vol_label_box = input$g_vol_label_box,
-      hm_rows_cluster = input$g_hm_rows_cluster, hm_cols_cluster = input$g_hm_cols_cluster, hm_zlim = input$g_hm_zlim,
+      hm_rows_cluster = input$g_hm_rows_cluster, hm_cols_cluster = !identical(input$g_hm_col_order, "none"), hm_col_order = input$g_hm_col_order %||% "cluster", hm_zlim = input$g_hm_zlim,
       hm_low = input$g_hm_low, hm_mid = input$g_hm_mid, hm_high = input$g_hm_high, hm_row_size = (input$g_hm_row_size %||% 100) / 100,
       hm_col_size = (input$g_hm_col_size %||% 100) / 100, hm_row_labels = input$g_hm_row_labels, hm_col_labels = input$g_hm_col_labels,
       hm_borders = input$g_hm_borders, hm_values = input$g_hm_values, hm_value_size = (input$g_hm_value_size %||% 100) / 100, hm_triangle = input$g_hm_triangle,
@@ -1262,7 +1419,7 @@ app_server <- function(input, output, session) {
       thresh_preset = input$g_thresh_preset, thresh_breaks = input$g_thresh_breaks %||% "50, 70, 90",
       thresh_cols = input$g_thresh_cols %||% "#FF7D45, #FFDB13, #65CBF3, #0053D6",
       curve_model = input$g_curve_model, curve_drop_mid = input$g_curve_drop_mid, curve_eq_box = input$g_curve_eq_box,
-      annotations = rv$annotations,
+      annotations = c(rv$annotations, if (!is.null(ann_draft_d())) list(ann_draft_d())),
       inset_img = if (!is.null(rv$inset_img)) list(path = rv$inset_img$path, name = rv$inset_img$name, pos = input$g_inset_pos %||% "tl", size = input$g_inset_size %||% 0.36) else NULL,
       width = max(1, input$g_width %||% 5), height = max(1, input$g_height %||% 4),
       dpi = min(1200, max(150, as.numeric(input$g_dpi %||% 300)))))
@@ -1398,8 +1555,21 @@ app_server <- function(input, output, session) {
   shiny::observeEvent(input$iplot_click, {
     ck <- input$iplot_click; tb <- rv$tbl; s <- spec()
     shiny::req(tb, !is.null(ck$x), !is.null(ck$y))
+    if (!is.null(ann_pick())) {                      # placing a callout, not selecting a point
+      fx <- if (flip_ok(s)) ck$y else ck$x; fy <- if (flip_ok(s)) ck$x else ck$y
+      r4 <- function(v) signif(v, 4)
+      if (identical(ann_pick(), "tip")) { shiny::updateNumericInput(session, "g_ann_xto", value = r4(fx)); shiny::updateNumericInput(session, "g_ann_yto", value = r4(fy)) }
+      else { shiny::updateNumericInput(session, "g_ann_x", value = r4(fx)); shiny::updateNumericInput(session, "g_ann_y", value = r4(fy)) }
+      ann_pick(NULL); shiny::removeNotification("ann_pick_note"); session$sendCustomMessage("pwAnnPicked", list())
+      return()
+    }
     gt <- s$graph_type
-    if (gt %in% c("roc", "estimation", "boot_dist", "bland_altman", "roc_compare", "rmst", "prop_ci", "ridgeline", "ecdf", "dumbbell", "waterfall", "grouped_heatmap", "balloon", "mosaic", "parallel", "radar")) return()
+    show_all <- function() {   # graphs where a click cannot be traced to one value: show the whole table
+      rv$sel_point <- NULL; rv$sel <- "all"; shiny::updateSelectInput(session, "sel_choice", selected = "all")
+      if (!isTRUE(drawer_open())) drawer_open(TRUE)
+      pw_log("INFO", "graph_click_select", kind = "all")
+    }
+    if (gt %in% c("roc", "estimation", "boot_dist", "bland_altman", "roc_compare", "rmst", "prop_ci", "ridgeline", "ecdf", "dumbbell", "waterfall", "grouped_heatmap", "balloon", "mosaic", "sankey", "alluvial", "parallel", "radar", "forest", "reg_diag", "pred_prob")) return(show_all())
     flipped <- flip_ok(s)
     cx_click <- if (flipped) ck$y else ck$x
     cy_click <- if (flipped) ck$x else ck$y
@@ -1447,7 +1617,7 @@ app_server <- function(input, output, session) {
       shiny::updateSelectInput(session, "sel_choice", selected = key)
       if (!isTRUE(drawer_open())) drawer_open(TRUE)
       pw_log("INFO", "graph_click_select", kind = sub(":.*", "", key))
-    }
+    } else show_all()
   })
 
   # selecting a cell in the data panel rings the matching point in the interactive view
@@ -1517,7 +1687,7 @@ app_server <- function(input, output, session) {
 
   shiny::observeEvent(input$nav, {
     if (identical(input$nav, "start")) {
-      bslib::nav_select("start_views", "home")
+      if (isTRUE(keep_start_view())) keep_start_view(FALSE) else bslib::nav_select("start_views", "home")
     }
     if (input$nav == "graph" && !rv$graph_seen && !is.null(rv$tbl)) {
       rv$graph_seen <- TRUE
@@ -1557,7 +1727,7 @@ app_server <- function(input, output, session) {
     for (k in c("hm_row_size", "hm_col_size", "hm_value_size")) shiny::updateSliderInput(session, paste0("g_", k), value = 100)
     for (k in c("sp_show_subs", "sp_lines", "sp_legend", "sp_caption", "vol_lines", "vol_label_box", "hm_rows_cluster", "hm_cols_cluster",
                 "hm_row_labels", "hm_col_labels", "hm_borders", "hm_values", "fo_values", "fo_ref_line", "ridge_median")) shiny::updateCheckboxInput(session, paste0("g_", k), value = d[[k]])
-    for (k in c("sp_colour", "hm_triangle", "fo_sort")) shiny::updateRadioButtons(session, paste0("g_", k), selected = d[[k]])
+    for (k in c("sp_colour", "hm_triangle", "fo_sort", "hm_col_order")) shiny::updateRadioButtons(session, paste0("g_", k), selected = d[[k]])
     shiny::updateSelectInput(session, "g_sp_unit_shape", selected = d$sp_unit_shape); shiny::updateNumericInput(session, "g_hm_zlim", value = 0)
     shiny::updateTextAreaInput(session, "g_vol_label_vars", value = "")
     for (k in c("caption_align", "hm_label_align")) shiny::updateRadioButtons(session, paste0("g_", k), selected = d[[k]])
@@ -1785,6 +1955,7 @@ app_server <- function(input, output, session) {
         last_run = shiny::isolate(rv$last_run),
         study_plan = shiny::isolate(rv$study_plan),
         run_history = shiny::isolate(rv$run_history),
+        methods_log = shiny::isolate(rv$methods_log),
         panels = shiny::isolate(rv$panels),
         composer_opts = list(
           layout = input$cmp_layout %||% "auto", tags = input$cmp_tags %||% "A",
@@ -1811,6 +1982,7 @@ app_server <- function(input, output, session) {
     rv$last_run <- st$last_run
     rv$study_plan <- st$study_plan
     rv$run_history <- st$run_history %||% list()
+    rv$methods_log <- st$methods_log %||% list()
     rv$panels <- st$panels %||% list()
     rv$panel_seq <- length(rv$panels)
     if (!is.null(st$spec)) apply_spec_to_inputs(st$spec)
@@ -1937,6 +2109,14 @@ app_server <- function(input, output, session) {
 
   # ---- sample size & power -----------------------------------------------------------
   ss_prefill <- shiny::reactiveVal(NULL)
+  ss_guide_server(input, output, session, list(prefill = function(vals) {
+    ss_prefill(vals); shiny::updateSelectInput(session, "ss_design", selected = vals$id)
+    shiny::updateRadioButtons(session, "pw_solve", selected = "n")
+    shiny::updateSelectInput(session, "pw_alpha", selected = vals$alpha %||% input$ssg_alpha)
+    shiny::updateSliderInput(session, "pw_power", value = input$ssg_power %||% 80)
+    if (!is.null(input$ssg_loss)) shiny::updateSliderInput(session, "pw_dropout", value = input$ssg_loss)
+    shiny::showNotification("Copied the planner's values into the calculator.", type = "message")
+  }))
 
   prefill_power <- function() {
     h <- rv$result$power_hint
@@ -2128,8 +2308,23 @@ app_server <- function(input, output, session) {
   # ---- specialised modules (qPCR, batch correction, enzyme kinetics & protein assays) ------
   modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
   learn_server(input, output, session, list(load_example = function(id) load_example(id)))
+  learn_graphs_server(input, output, session)
+  shiny::observeEvent(input$g_about, {
+    shiny::req(rv$tbl); cc <- graph_concept(input$g_graph_type %||% "", rv$tbl$type)
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("circle-info"), " About this graph"), easyClose = TRUE, size = "l",
+      if (is.null(cc)) shiny::p(class = "text-muted", "No explanation is available for this graph yet.") else graph_concept_card(cc$key, with_buttons = FALSE),
+      footer = shiny::tagList(
+        if (!is.null(cc)) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary",
+          onclick = sprintf("Shiny.setInputValue('lg_pick', '%s', {priority: 'event'}); Shiny.setInputValue('lg_go_guide', Date.now(), {priority: 'event'})", cc$key),
+          `data-bs-dismiss` = "modal", shiny::icon("graduation-cap"), " Open in Learn"),
+        if (!is.null(cc) && length(cc$idea)) lapply(cc$idea, function(i) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
+          onclick = sprintf("Shiny.setInputValue('lg_idea', '%s', {priority: 'event'})", i), shiny::icon("lightbulb"), " ", GRAPH_IDEAS[[i]]$title)),
+        shiny::modalButton("Close"))))
+  })
   biochem_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs))
   drosophila_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs))
+  advanced_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
+  animal_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
 }
 
 # small helpers for rendering tables/checks -------------------------------------------

@@ -1323,10 +1323,12 @@ plot_gallery_start_meta <- function() {
       entry("percent_bar", "contingency", "100% stacked percent", "Relative outcome proportions summing to 100%", "percent bar proportion 100 stacked", "birthwt", "chisq", "association"),
       entry("balloon", "contingency", "Balloon / dot matrix", "Area-scaled bubbles encoding table counts", "balloon bubble dot matrix contingency", "birthwt", "chisq", "association", is_new = TRUE),
       entry("mosaic", "contingency", "Mosaic / Marimekko", "Joint widths and heights proportional to table", "mosaic marimekko contingency two way proportion", "birthwt", "chisq", "association", is_new = TRUE),
+      entry("sankey", "contingency", "Sankey flow", "Flows from row categories to column categories, sized by counts", "sankey flow river contingency transition", "birthwt", "chisq", "association", is_new = TRUE),
       entry("prop_ci", "contingency", "Proportions + Wilson CI", "Outcome percentage trend with 95% intervals", "proportion wilson trend ci", "esoph_trend", "cochran_armitage", "trend")
     ),
     "Diagnostic tests, models & multivariable" = list(
       entry("roc", "column", "ROC curve (biomarker)", "Sensitivity vs 1−specificity + Youden cut-off", "roc auc diagnostic biomarker cutoff", "pima", "roc", "roc"),
+      entry("alluvial", "dataset", "Alluvial / Sankey (stages)", "Subjects flowing through 2+ categorical stages (e.g. stage at baseline \u2192 follow-up \u2192 outcome)", "alluvial sankey river flow stages transition categorical", "birthwt_reg", NULL, NULL, is_new = TRUE),
       entry("roc_compare", "dataset", "Compare two ROCs", "Overlay paired ROC curves with DeLong test", "roc compare delong two markers", "birthwt_reg", "roc_compare", "roc_compare"),
       entry("forest", "dataset", "Forest plot (OR / HR / beta)", "Adjusted regression effects with 95% CI", "forest plot regression odds hazard linear ratio", "birthwt_reg", "multi_linreg", "regression_multi"),
       entry("pred_prob", "dataset", "Predicted probability", "Logistic curve with 95% confidence ribbon", "predicted probability logistic curve", "birthwt_reg", "logistic", "regression_multi"),
@@ -1411,4 +1413,95 @@ template_for_plot <- function(graph, type = "column") {
                                   `Var 3` = n10, `Var 4` = n10, `Var 5` = n10, check.names = FALSE)))
   }
   empty_table(type)
+}
+
+# ---- Sankey / alluvial flows --------------------------------------------------------------------
+#' Alluvial (Sankey-style) plot of 2+ categorical stages. `d` holds one factor per stage (in
+#' order) and `w` the weight of each row (1 per subject, or a count). Each stage is a stacked bar of
+#' its categories; ribbons between neighbouring stages are sized by the number moving from one
+#' category to the next. Ribbons are coloured by the category on the first stage (colour_by =
+#' "first"), the last stage ("last") or the stage they leave ("source").
+alluvial_layout <- function(d, w, key = NULL, gap = 0.03, bar_w = 0.18) {
+  # key: colour of each row (e.g. its first-stage category); flows are split by key so every
+  # ribbon keeps one colour along the whole path
+  k <- ncol(d); tot <- sum(w); g <- gap * tot
+  if (is.null(key)) key <- factor(rep("all", nrow(d)))
+  bars <- list(); flows <- list(); base <- vector("list", k)
+  for (s in seq_len(k)) {
+    lv <- levels(d[[s]]); cnt <- vapply(lv, function(l) sum(w[d[[s]] == l]), 0)
+    y0 <- numeric(length(lv)); cur <- 0
+    for (i in seq_along(lv)) { y0[i] <- cur; cur <- cur + cnt[i] + if (cnt[i] > 0) g else 0 }
+    base[[s]] <- stats::setNames(y0, lv)
+    bars[[s]] <- data.frame(stage = s, cat = lv, ymin = y0, ymax = y0 + cnt, n = cnt, stringsAsFactors = FALSE)
+  }
+  for (s in seq_len(k - 1)) {
+    tab <- stats::aggregate(w, list(from = d[[s]], to = d[[s + 1]], key = key), sum); tab <- tab[tab$x > 0, , drop = FALSE]
+    out_ord <- order(as.integer(tab$from), as.integer(tab$to), as.integer(tab$key))
+    in_ord <- order(as.integer(tab$to), as.integer(tab$from), as.integer(tab$key))
+    out_pos <- base[[s]]; in_pos <- base[[s + 1]]; ya <- yb <- numeric(nrow(tab))
+    for (i in out_ord) { f <- as.character(tab$from[i]); ya[i] <- out_pos[[f]]; out_pos[[f]] <- out_pos[[f]] + tab$x[i] }
+    for (i in in_ord) { t <- as.character(tab$to[i]); yb[i] <- in_pos[[t]]; in_pos[[t]] <- in_pos[[t]] + tab$x[i] }
+    flows[[s]] <- data.frame(stage = s, from = as.character(tab$from), to = as.character(tab$to), key = as.character(tab$key), n = tab$x,
+                             y0a = ya, y1a = ya + tab$x, y0b = yb, y1b = yb + tab$x, stringsAsFactors = FALSE)
+  }
+  list(bars = do.call(rbind, bars), flows = do.call(rbind, flows), bar_w = bar_w, total = tot)
+}
+
+#' Ribbon polygons (sigmoid edges) for alluvial flows
+alluvial_ribbons <- function(fl, bar_w, n = 30) {
+  if (is.null(fl) || !nrow(fl)) return(NULL)
+  t <- seq(0, 1, length.out = n); sm <- t * t * (3 - 2 * t)
+  do.call(rbind, lapply(seq_len(nrow(fl)), function(i) { r <- fl[i, ]
+    xa <- r$stage + bar_w / 2; xb <- r$stage + 1 - bar_w / 2; x <- xa + (xb - xa) * t
+    top <- r$y1a + (r$y1b - r$y1a) * sm; bot <- r$y0a + (r$y0b - r$y0a) * sm
+    data.frame(id = i, x = c(x, rev(x)), y = c(top, rev(bot)), from = r$from, to = r$to, key = r$key, stage = r$stage, n = r$n) }))
+}
+
+plot_alluvial_df <- function(d, w, spec, stage_names = names(d), colour_by = "first") {
+  d <- as.data.frame(lapply(d, function(v) { v <- as.character(v); v[is.na(v) | !nzchar(trimws(v))] <- "(missing)"; factor(v, levels = unique(c(sort(setdiff(unique(v), "(missing)")), if ("(missing)" %in% v) "(missing)"))) }),
+                     check.names = FALSE, stringsAsFactors = FALSE)
+  keep <- !is.na(w) & w > 0; d <- d[keep, , drop = FALSE]; w <- w[keep]
+  if (ncol(d) < 2) stop("A Sankey / alluvial plot needs at least two categorical stages.", call. = FALSE)
+  if (!length(w)) stop("No counts to draw.", call. = FALSE)
+  col_stage <- if (identical(colour_by, "last")) ncol(d) else 1L
+  key <- if (identical(colour_by, "source")) NULL else d[[col_stage]]
+  lay <- alluvial_layout(d, w, key = key); rb <- alluvial_ribbons(lay$flows, lay$bar_w)
+  if (identical(colour_by, "source")) { rb$colour <- rb$from; allv <- unique(unlist(lapply(d[-ncol(d)], levels)))
+    cols <- stats::setNames(palette_colors(spec$palette, length(allv), spec$colors), allv); legend_name <- "Leaving" }
+  else { rb$colour <- rb$key; lv <- levels(d[[col_stage]]); cols <- stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv); legend_name <- stage_names[col_stage] }
+  bars <- lay$bars; bars <- bars[bars$n > 0, , drop = FALSE]
+  bars$xmin <- bars$stage - lay$bar_w / 2; bars$xmax <- bars$stage + lay$bar_w / 2
+  bars$label <- sprintf("%s\n%s", bars$cat, format(round(bars$n), big.mark = ","))
+  alpha <- max(0.25, min(0.85, 1 - (spec$bar_alpha %||% 0.35)))
+  p <- ggplot2::ggplot()
+  if (!is.null(rb)) p <- p + ggplot2::geom_polygon(data = rb, ggplot2::aes(x, y, group = id, fill = colour), alpha = alpha, colour = NA)
+  p <- p + ggplot2::geom_rect(data = bars, ggplot2::aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), fill = "#E9ECF2", colour = "#4B5563",
+                              linewidth = (spec$line_width %||% 0.7) * 0.6) +
+    ggplot2::geom_text(data = bars[bars$n >= 0.035 * lay$total, , drop = FALSE], ggplot2::aes(x = stage, y = (ymin + ymax) / 2, label = label),
+                       size = (spec$base_size %||% 14) * 0.22, lineheight = 0.9, family = spec$font_family %||% "sans") +
+    ggplot2::scale_fill_manual(values = cols, name = legend_name) +
+    ggplot2::scale_x_continuous(breaks = seq_len(ncol(d)), labels = stage_names, expand = ggplot2::expansion(add = 0.3)) +
+    ggplot2::scale_y_continuous(labels = NULL, breaks = NULL, expand = ggplot2::expansion(mult = c(0.01, 0.01))) +
+    ggplot2::labs(x = spec$x_title %||% NULL, y = spec$y_title %||% NULL,
+                  caption = sprintf("Bar heights and ribbon widths are proportional to the number of %s (total %s).", spec$alluvial_unit %||% "observations", format(round(lay$total), big.mark = ",")))
+  p
+}
+
+#' Sankey of a contingency table: rows -> columns, flows sized by the counts
+plot_sankey_contingency <- function(tbl, spec) {
+  m <- contingency_matrix(tbl)
+  df <- expand.grid(Row = rownames(m), Column = colnames(m), stringsAsFactors = FALSE); df$n <- as.vector(m)
+  d <- data.frame(a = factor(df$Row, levels = rownames(m)), b = factor(df$Column, levels = colnames(m)))
+  nm <- names(tbl$data); stage <- c(if (length(nm)) nm[1] else "Rows", "Outcome")
+  if (!is.null(tbl$col_title) && nzchar(tbl$col_title)) stage[2] <- tbl$col_title
+  plot_alluvial_df(d, df$n, utils::modifyList(spec, list(alluvial_unit = "counts")), stage_names = stage, colour_by = spec$alluvial_colour %||% "first")
+}
+
+#' Alluvial of a dataset table: one row per subject, chosen categorical columns as stages
+alluvial_candidate_cols <- function(d) names(d)[vapply(d, function(v) { u <- length(unique(stats::na.omit(v))); u >= 2 && u <= 12 && (!is.numeric(v) || u <= 6) }, TRUE)]
+plot_alluvial_dataset <- function(tbl, spec) {
+  d <- tbl$data; cols <- intersect(spec$alluvial_cols %||% character(), names(d))
+  if (length(cols) < 2) cols <- utils::head(alluvial_candidate_cols(d), 4)
+  if (length(cols) < 2) stop("Choose at least two categorical columns (stages) for the alluvial plot.", call. = FALSE)
+  plot_alluvial_df(d[cols], rep(1, nrow(d)), utils::modifyList(spec, list(alluvial_unit = "subjects")), stage_names = cols, colour_by = spec$alluvial_colour %||% "first")
 }

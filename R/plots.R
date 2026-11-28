@@ -123,6 +123,8 @@ scheme_swatches <- function(name) {
 }
 
 palette_colors <- function(name, n, custom = NULL) {
+  if (is.null(name) || !length(name) || is.na(name[1]) || !nzchar(name[1])) name <- names(PALETTES)[1]   # input not ready yet
+  name <- name[1]
   base <- if (name == "Viridis") grDevices::hcl.colors(max(n, 2), "viridis")[seq_len(n)]
           else rep_len(PALETTES[[name]] %||% PALETTES[[1]], n)
   if (length(custom)) {
@@ -178,9 +180,11 @@ GRAPH_TYPES <- list(
                   "Stacked bars (percent)" = "percent_bar",
                   "Balloon / dot matrix" = "balloon",
                   "Mosaic / Marimekko plot" = "mosaic",
+                  "Sankey flow (rows \u2192 columns)" = "sankey",
                   "Proportions with 95% CI (trend / groups)" = "prop_ci"),
   dataset = c("Forest plot of coefficients / odds / hazard / rate ratios" = "forest", "Residual diagnostics (linear regression)" = "reg_diag",
-              "Predicted probability (logistic regression)" = "pred_prob", "ROC comparison (two biomarkers)" = "roc_compare"),
+              "Predicted probability (logistic regression)" = "pred_prob", "ROC comparison (two biomarkers)" = "roc_compare",
+              "Alluvial / Sankey (categorical columns as stages)" = "alluvial"),
   nested = c("SuperPlot (every sub-sample + unit means)" = "superplot",
              "Scatter dot plot of unit means" = "dot",
              "Beeswarm plot of unit means" = "beeswarm",
@@ -200,7 +204,7 @@ GRAPH_TYPES <- list(
 
 NO_FLIP_GRAPHS <- c(
   "ridgeline", "dumbbell", "heatmap", "corr_heatmap", "grouped_heatmap",
-  "radar", "anova_diag", "reg_diag", "estimation", "mosaic",
+  "radar", "anova_diag", "reg_diag", "estimation", "mosaic", "sankey", "alluvial",
   "roc", "roc_compare", "km", "cum_incidence", "rmst", "reverse_km", "dual_y"
 )
 
@@ -257,7 +261,7 @@ default_spec <- function(type) {
     sp_colour = "unit", sp_show_subs = TRUE, sp_sub_size = 1.4, sp_sub_alpha = 0.5, sp_sub_spread = 0.19, sp_unit_size = 4.25, sp_unit_shape = 21,
     sp_lines = TRUE, sp_legend = TRUE, sp_caption = TRUE,
     vol_label_size = 1, vol_label_vars = "", vol_lines = TRUE, vol_label_box = FALSE,
-    hm_rows_cluster = TRUE, hm_cols_cluster = TRUE, hm_zlim = 0, hm_low = "#2166AC", hm_mid = "#FFFFFF", hm_high = "#B2182B",
+    hm_rows_cluster = TRUE, hm_cols_cluster = TRUE, hm_col_order = "cluster", hm_zlim = 0, hm_low = "#2166AC", hm_mid = "#FFFFFF", hm_high = "#B2182B",
     hm_row_size = 1, hm_col_size = 1, hm_row_labels = TRUE, hm_col_labels = TRUE, hm_borders = FALSE, hm_label_align = "left", hm_top = 50, hm_values = TRUE, hm_value_size = 1, hm_triangle = "lower",
     fo_sort = "model", fo_values = FALSE, fo_ref_line = TRUE,
     volcano_labels = 10, hm_scale = "row", hm_dist = "euclidean", hm_link = "average", hm_cluster = TRUE, hm_cor = "pearson", hm_palette = "diverging",
@@ -387,8 +391,16 @@ group_cols <- function(spec, lv) {
 }
 
 #' Main builder
+#' Fill a graph spec with defaults. utils::modifyList() silently drops unnamed list elements, so
+#' list-of-lists settings (the callouts in `annotations`) are carried over as given.
+merge_spec <- function(defaults, spec) {
+  out <- utils::modifyList(defaults, spec)
+  if (!is.null(spec$annotations)) out$annotations <- spec$annotations
+  out
+}
+
 build_plot <- function(tbl, spec, result = NULL) {
-  spec <- utils::modifyList(default_spec(tbl$type), spec)
+  spec <- merge_spec(default_spec(tbl$type), spec)
   cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
   if (length(cg)) spec$color_map <- stats::setNames(palette_colors(spec$palette, length(cg), spec$colors), cg)
   if (length(cg)) { pt <- spec$patterns %||% character(); pt <- ifelse(seq_along(cg) <= length(pt) & !is.na(pt[seq_along(cg)]) & nzchar(pt[seq_along(cg)]) & pt[seq_along(cg)] %in% PATTERNS, pt[seq_along(cg)], rep_len(PATTERN_CYCLE, length(cg)))
@@ -398,6 +410,8 @@ build_plot <- function(tbl, spec, result = NULL) {
   if (identical(spec$graph_type, "heatmap")) return(plot_heatmap(tbl, spec))                  # themes its own panels
   if (identical(spec$graph_type, "anova_diag") && tbl$type %in% c("column", "grouped")) return(plot_anova_diagnostics(tbl, spec, result))
   if (tbl$type == "dataset") {
+    if (identical(spec$graph_type, "alluvial"))
+      return(apply_theme(plot_alluvial_dataset(tbl, spec), spec) + ggplot2::theme(axis.line.y = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank()))
     if (identical(spec$graph_type, "roc_compare")) {
       if (!identical(result$test, "roc_compare")) result <- tryCatch(run_analysis(tbl, "roc_compare"), error = function(e) NULL)
       return(apply_theme(add_ref_lines(plot_roc_compare(tbl, spec, result), spec), spec))
@@ -872,7 +886,8 @@ add_annotations <- function(p, spec) {
     sz_mul <- suppressWarnings(as.numeric(a$size %||% 1))
     if (!is.finite(sz_mul) || sz_mul <= 0) sz_mul <- 1
     face <- if (isTRUE(a$bold)) "bold" else "plain"
-    p <- p + ggplot2::annotate("text", x = ax, y = ay, label = txt, colour = col,
+    has_arrow <- isTRUE(a$arrow) && is.finite(suppressWarnings(as.numeric(a$xto %||% NA))) && is.finite(suppressWarnings(as.numeric(a$yto %||% NA)))
+    p <- p + ggplot2::annotate("text", x = ax, y = ay, label = txt, colour = col, vjust = if (has_arrow) -0.5 else 0.5,   # sit above the arrow's start
                                size = bs * 0.27 * sz_mul, fontface = face, family = ff)
     xto <- suppressWarnings(as.numeric(a$xto %||% NA_real_))
     yto <- suppressWarnings(as.numeric(a$yto %||% NA_real_))
@@ -1022,6 +1037,7 @@ plot_contingency <- function(tbl, spec) {
   if (identical(spec$graph_type, "prop_ci")) return(plot_prop_ci(tbl, spec))
   if (identical(spec$graph_type, "balloon")) return(plot_balloon(tbl, spec))
   if (identical(spec$graph_type, "mosaic")) return(plot_mosaic(tbl, spec))
+  if (identical(spec$graph_type, "sankey")) return(plot_sankey_contingency(tbl, spec))
   m <- contingency_matrix(tbl)
   d <- data.frame(Group = factor(rep(rownames(m), ncol(m)), levels = rownames(m)),
                   Outcome = factor(rep(colnames(m), each = nrow(m)), levels = colnames(m)),
@@ -1312,7 +1328,7 @@ save_plot <- function(p, file, format = c("png", "tiff", "pdf", "svg"), width = 
 #' from. Returns data.frame(.row, .col, x, y) or NULL when the graph has no raw points
 #' (e.g. mean & error only, survival curves, PCA, dose-response means).
 point_map <- function(tbl, spec, p) {
-  spec <- utils::modifyList(default_spec(tbl$type), spec)
+  spec <- merge_spec(default_spec(tbl$type), spec)
   gt <- spec$graph_type
   tb <- apply_order(tbl, spec$group_order)
   long <- switch(tbl$type,
@@ -1484,7 +1500,7 @@ GRAPH_GALLERY_LABELS <- c(
   grouped_violin = "Grouped violins", grouped_heatmap = "Summary tiles",
   interaction = "Interaction", rm_spaghetti = "Trajectories",
   km = "Kaplan\u2013Meier", cum_incidence = "Cum. incidence", rmst = "RMST area", reverse_km = "Follow-up (rev. KM)",
-  stacked_bar = "Stacked counts", percent_bar = "Stacked %", balloon = "Balloon matrix", mosaic = "Mosaic plot", prop_ci = "Proportions + CI",
+  stacked_bar = "Stacked counts", percent_bar = "Stacked %", balloon = "Balloon matrix", mosaic = "Mosaic plot", sankey = "Sankey flow", alluvial = "Alluvial flow", prop_ci = "Proportions + CI",
   forest = "Forest plot", reg_diag = "Residuals & Q-Q", pred_prob = "Predicted prob.", roc_compare = "Compare ROCs",
   superplot = "SuperPlot",
   pca_scores = "PCA scores", pca_biplot = "PCA biplot", pca_scree = "Scree plot",
@@ -1539,6 +1555,8 @@ graph_svg_icon <- function(gt) {
     stacked_bar = '<rect x="11" y="15" width="9" height="9" fill="#2457C5" fill-opacity="0.8"/><rect x="11" y="8" width="9" height="7" fill="#D55E00" fill-opacity="0.8"/><rect x="27" y="13" width="9" height="11" fill="#2457C5" fill-opacity="0.8"/><rect x="27" y="5" width="9" height="8" fill="#D55E00" fill-opacity="0.8"/>',
     percent_bar = '<rect x="11" y="12" width="9" height="12" fill="#2457C5" fill-opacity="0.8"/><rect x="11" y="5" width="9" height="7" fill="#D55E00" fill-opacity="0.8"/><rect x="27" y="16" width="9" height="8" fill="#2457C5" fill-opacity="0.8"/><rect x="27" y="5" width="9" height="11" fill="#D55E00" fill-opacity="0.8"/>',
     balloon = '<circle cx="15" cy="9" r="3.6" fill="#2457C5" fill-opacity="0.75"/><circle cx="31" cy="9" r="1.9" fill="#D55E00" fill-opacity="0.75"/><circle cx="15" cy="18" r="2.1" fill="#2457C5" fill-opacity="0.75"/><circle cx="31" cy="18" r="4.1" fill="#D55E00" fill-opacity="0.75"/>',
+    sankey = '<rect x="7" y="5" width="4" height="10" fill="#64748B"/><rect x="7" y="17" width="4" height="7" fill="#64748B"/><rect x="35" y="5" width="4" height="6" fill="#64748B"/><rect x="35" y="13" width="4" height="11" fill="#64748B"/><path d="M11,5 C23,5 23,5 35,5 L35,11 C23,11 23,15 11,15 Z" fill="#2457C5" fill-opacity="0.6"/><path d="M11,17 C23,17 23,13 35,13 L35,24 C23,24 23,24 11,24 Z" fill="#D55E00" fill-opacity="0.6"/>',
+    alluvial = '<rect x="5" y="5" width="3.5" height="10" fill="#64748B"/><rect x="5" y="17" width="3.5" height="7" fill="#64748B"/><rect x="21" y="5" width="3.5" height="12" fill="#64748B"/><rect x="21" y="19" width="3.5" height="5" fill="#64748B"/><rect x="37" y="5" width="3.5" height="8" fill="#64748B"/><rect x="37" y="15" width="3.5" height="9" fill="#64748B"/><path d="M8.5,5 C15,5 15,5 21,5 L21,14 C15,14 15,15 8.5,15 Z" fill="#2457C5" fill-opacity="0.6"/><path d="M8.5,17 C15,17 15,14 21,14 L21,17 C15,17 15,24 8.5,24 Z" fill="#D55E00" fill-opacity="0.6"/><path d="M24.5,5 C31,5 31,5 37,5 L37,13 C31,13 31,17 24.5,17 Z" fill="#2457C5" fill-opacity="0.6"/><path d="M24.5,19 C31,19 31,15 37,15 L37,24 C31,24 31,24 24.5,24 Z" fill="#D55E00" fill-opacity="0.6"/>',
     mosaic = '<rect x="8" y="6" width="12" height="11" fill="#2457C5" fill-opacity="0.75" stroke="#fff"/><rect x="8" y="17" width="12" height="6" fill="#D55E00" fill-opacity="0.75" stroke="#fff"/><rect x="21" y="6" width="17" height="6" fill="#2457C5" fill-opacity="0.75" stroke="#fff"/><rect x="21" y="12" width="17" height="11" fill="#D55E00" fill-opacity="0.75" stroke="#fff"/>',
     prop_ci = '<line x1="12" y1="15" x2="12" y2="22" stroke="#0F172A" stroke-width="1.1"/><circle cx="12" cy="18.5" r="1.8" fill="#2457C5"/><line x1="23" y1="10" x2="23" y2="17" stroke="#0F172A" stroke-width="1.1"/><circle cx="23" cy="13.5" r="1.8" fill="#2457C5"/><line x1="34" y1="5" x2="34" y2="12" stroke="#0F172A" stroke-width="1.1"/><circle cx="34" cy="8.5" r="1.8" fill="#2457C5"/>',
     forest = '<line x1="22" y1="4" x2="22" y2="24" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2"/><line x1="12" y1="9" x2="24" y2="9" stroke="#0F172A" stroke-width="1.2"/><circle cx="18" cy="9" r="1.8" fill="#2457C5"/><line x1="24" y1="15" x2="36" y2="15" stroke="#0F172A" stroke-width="1.2"/><circle cx="30" cy="15" r="1.8" fill="#2457C5"/><line x1="17" y1="21" x2="27" y2="21" stroke="#0F172A" stroke-width="1.2"/><circle cx="22" cy="21" r="1.8" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.1"/>',

@@ -449,6 +449,7 @@ analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
   ver <- data.frame(Software = c("Plotwise", "R", pk), Version = c(pw_version(), paste(R.version$major, R.version$minor, sep = "."),
                     vapply(pk, function(p) tryCatch(as.character(utils::packageVersion(p)), error = function(e) "not installed"), "")), row.names = NULL)
   code <- record_code(tbl, test, opts, res, rd)
+  mp <- record_methods_parts(tbl, res, ver, opts)
   script <- c(
     "# Plotwise analysis record: reproducible R script",
     sprintf("# Created %s with Plotwise %s, %s", format(Sys.time(), "%Y-%m-%d %H:%M"), pw_version(), R.version.string),
@@ -463,7 +464,7 @@ analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
     "cat(sprintf(\"p value: %.6g   effect size: %.6g\\n\", p, effect))",
     "cat(sprintf(\"PLOTWISE_P=%a\\nPLOTWISE_EFFECT=%a\\n\", p, effect))   # exact (hexadecimal) values")
   list(script = paste(script, collapse = "\n"), data = rd$data, versions = ver, trail = record_trail(tbl, test, opts, res, advice),
-       methods = record_methods(tbl, res, ver, opts), p = res$p, effect = record_effect(res))
+       methods = record_methods(tbl, res, ver, opts, parts = mp), results = record_results(mp), parts = mp, p = res$p, effect = record_effect(res))
 }
 
 #' Which rules fired, what was checked, what the user changed
@@ -514,29 +515,37 @@ record_trail <- function(tbl, test, opts, res, advice = NULL) {
   do.call(rbind, out)
 }
 
-#' Methods paragraph covering the SAMPL items
-record_methods <- function(tbl, res, ver, opts = list()) {
+#' Methods text and the numbers that belong in Results, as separate pieces.
+#' Methods describe what was done (unit, test, sidedness, alpha, adjustment, how assumptions were
+#' checked, which effect size, software). Observed numbers (n, assumption-check p values,
+#' estimates and CIs) go to $results, following SAMPL (Lang & Altman 2015).
+record_methods_parts <- function(tbl, res, ver, opts = list()) {
   d <- table_design(tbl); alpha <- opts$alpha %||% 0.05
-  sw <- sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), ver$Version[2],
-                if (nrow(ver) > 2) paste0("; packages ", paste(sprintf("%s %s", ver$Software[-(1:2)], ver$Version[-(1:2)]), collapse = ", ")) else "")
+  counts_txt <- NULL
   unit <- if (tbl$type == "nested") {
     cn <- nested_counts(tbl)
+    counts_txt <- paste(sprintf("%s: %d %s, %d %s", cn$Group, cn$Units, vapply(cn$Units, plural_word, "", d$unit_name), cn$`Sub-samples`, vapply(cn$`Sub-samples`, plural_word, "", d$sub_name)), collapse = "; ")
     sprintf("The experimental unit was the %s; several %s were measured per %s. %s",
             d$unit_name, plural_word(2, d$sub_name), d$unit_name,
-            if (identical(res$unit_info$level, "unit")) sprintf("To avoid pseudoreplication, the %s of each %s were averaged and n refers to %s (%s).", plural_word(2, d$sub_name), d$unit_name,
-                                                            plural_word(2, d$unit_name), paste(sprintf("%s: %d %s, %d %s", cn$Group, cn$Units, vapply(cn$Units, plural_word, "", d$unit_name), cn$`Sub-samples`, vapply(cn$`Sub-samples`, plural_word, "", d$sub_name)), collapse = "; "))
-            else if (identical(res$unit_info$level, "mixed")) sprintf("All %s were analysed with a random intercept per %s (%s).", plural_word(2, d$sub_name), d$unit_name,
-                                                                      paste(sprintf("%s: %d %s, %d %s", cn$Group, cn$Units, vapply(cn$Units, plural_word, "", d$unit_name), cn$`Sub-samples`, vapply(cn$`Sub-samples`, plural_word, "", d$sub_name)), collapse = "; "))
+            if (identical(res$unit_info$level, "unit")) sprintf("To avoid pseudoreplication, the %s of each %s were averaged and n refers to %s.", plural_word(2, d$sub_name), d$unit_name, plural_word(2, d$unit_name))
+            else if (identical(res$unit_info$level, "mixed")) sprintf("All %s were analysed with a random intercept per %s.", plural_word(2, d$sub_name), d$unit_name)
             else sprintf("[The %s were analysed as independent observations (override; reason: %s).]", plural_word(2, d$sub_name), res$override$reason))
   } else if (isTRUE(d$declared)) {
-    ns <- if (!is.null(res$descriptives$n)) paste(sprintf("%s n = %d", res$descriptives$Group %||% res$descriptives[[1]], as.integer(res$descriptives$n)), collapse = "; ") else NULL
-    sprintf("The experimental unit was the %s; each value came from a different %s%s.", d$unit_name, d$unit_name, if (!is.null(ns)) sprintf(" (%s)", ns) else "")
-  } else "[State the experimental unit and n per group.]"
-  checks <- if (!is.null(res$checks) && nrow(res$checks)) {
-    cc <- res$checks[!grepl("^Independence", res$checks$check), , drop = FALSE]
-    if (nrow(cc)) sprintf("Assumptions were checked as follows: %s.", paste(sprintf("%s (%s)", tolower_first(cc$check), cc$result), collapse = "; ")) else ""
-  } else ""
-  eff <- if (!is.null(res$effect$value)) {
+    if (!is.null(res$descriptives$n)) counts_txt <- paste(sprintf("%s n = %d", res$descriptives$Group %||% res$descriptives[[1]], as.integer(res$descriptives$n)), collapse = "; ")
+    sprintf("The experimental unit was the %s; each value came from a different %s.", d$unit_name, d$unit_name)
+  } else {
+    if (!is.null(res$descriptives$n)) counts_txt <- paste(sprintf("%s n = %d", res$descriptives$Group %||% res$descriptives[[1]], as.integer(res$descriptives$n)), collapse = "; ")
+    "[State the experimental unit.]"
+  }
+  cc <- if (!is.null(res$checks) && nrow(res$checks)) res$checks[!grepl("^Independence|^Sample size", res$checks$check), , drop = FALSE] else NULL
+  check_methods <- if (!is.null(cc) && nrow(cc)) vapply(seq_len(nrow(cc)), function(i) {
+    m <- regmatches(cc$result[i], regexpr("^[A-Z][A-Za-z'– -]+?(?= (p|W|χ²) ?[=<])", cc$result[i], perl = TRUE))
+    if (length(m) && !grepl("(", cc$check[i], fixed = TRUE)) sprintf("%s (%s)", tolower_first(cc$check[i]), m) else tolower_first(cc$check[i])
+  }, "") else character()
+  check_results <- if (!is.null(cc) && nrow(cc)) sprintf("%s: %s", cc$check, cc$result) else character()
+  has_ci <- all(c("CI lower", "CI upper") %in% names(res$main))
+  est <- NULL
+  if (!is.null(res$effect$value)) {
     ci_col <- match("CI lower", names(res$main))
     est_col <- if (!is.na(ci_col) && ci_col > 1) {
       cand <- ci_col - 1L
@@ -544,26 +553,111 @@ record_methods <- function(tbl, res, ver, opts = list()) {
       if (names(res$main)[cand] %in% c("Subjects", "Respondents", "Pairs (N)", "Model", "Weights") ||
           names(res$main)[1] %in% c("Metric", "Quantity")) NA_integer_ else cand
     } else NA_integer_
-    ci <- if (!is.na(est_col) && all(c("CI lower", "CI upper") %in% names(res$main)))
-      sprintf(" The %s was %s (95%% CI %s to %s).", names(res$main)[est_col], fmt_num(res$main[[est_col]][1]),
-              fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
-    sprintf("The effect size is reported as %s.%s", res$effect$name, ci)
-  } else if (!is.null(res$main$Difference) && !is.null(res$main$`CI lower`)) sprintf("The estimated difference was %s (95%% CI %s to %s).", fmt_num(res$main$Difference[1]), fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1])) else ""
+    if (!is.na(est_col) && has_ci)
+      est <- sprintf("The %s was %s (95%% CI %s to %s).", names(res$main)[est_col], fmt_num(res$main[[est_col]][1]), fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1]))
+    est <- c(est, sprintf("%s = %s%s.", res$effect$name, fmt_num(res$effect$value), if (nzchar(res$effect$size %||% "")) sprintf(" (%s)", res$effect$size) else ""))
+  } else if (!is.null(res$main$Difference) && has_ci)
+    est <- sprintf("The estimated difference was %s (95%% CI %s to %s).", fmt_num(res$main$Difference[1]), fmt_num(res$main$`CI lower`[1]), fmt_num(res$main$`CI upper`[1]))
   mc <- res$extra$posthoc_name %||% (if (!is.null(res$posthoc) && nrow(res$posthoc) > 1) "Tukey-adjusted pairwise comparisons" else NULL)
-  paste(c(unit,
-          if (is.na(res$p)) sprintf("Data were summarised descriptively (%s); no hypothesis test was performed.", res$label)
-          else sprintf("Groups were compared with %s; all tests were two-sided with a significance level of %s.", tolower_first(res$label), alpha),
-          if (!is.null(mc) && !is.na(res$p)) sprintf("Multiple comparisons: %s.", mc),
-          checks, eff,
-          "Data are presented as mean \u00B1 SD unless stated otherwise.", sw,
+  pk <- if (nrow(ver) > 2) stats::setNames(ver$Version[-(1:2)], ver$Software[-(1:2)]) else character()
+  list(test = res$test, label = res$label, descriptive = is.na(res$p), alpha = alpha, unit = unit,
+       mc = if (!is.na(res$p)) mc, checks = check_methods, effect = res$effect$name, ci = has_ci || !is.null(est),
+       r_version = ver$Version[2], packages = pk,
+       counts = counts_txt, check_results = check_results, estimate = est, report = res$report)
+}
+
+#' Methods paragraph covering the SAMPL items (no observed numbers; see record_results)
+record_methods <- function(tbl, res, ver, opts = list(), parts = record_methods_parts(tbl, res, ver, opts)) {
+  p <- parts
+  sw <- sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), p$r_version,
+                if (length(p$packages)) paste0("; packages ", paste(sprintf("%s %s", names(p$packages), p$packages), collapse = ", ")) else "")
+  paste(c(p$unit,
+          if (p$descriptive) sprintf("Data were summarised descriptively (%s); no hypothesis test was performed.", p$label)
+          else sprintf("Groups were compared with %s; all tests were two-sided with a significance level of %s.", tolower_first(p$label), p$alpha),
+          if (!is.null(p$mc)) sprintf("Multiple comparisons: %s.", p$mc),
+          if (length(p$checks)) sprintf("Assumptions were checked as follows: %s.", paste(p$checks, collapse = "; ")),
+          if (!is.null(p$effect)) sprintf("The effect size is reported as %s%s.", p$effect, if (isTRUE(p$ci)) " with its 95% CI" else ""),
+          "Data are presented as mean ± SD unless stated otherwise.", sw,
           "The analysis can be reproduced with the exported R script and data."), collapse = " ") |> gsub(pattern = "  +", replacement = " ")
 }
-tolower_first <- function(x) paste0(tolower(substr(x, 1, 1)), substring(x, 2))
+
+#' The observed numbers that belong in the Results section (n, assumption checks, estimates)
+record_results <- function(parts) {
+  p <- parts
+  paste(c(p$report,
+          if (!is.null(p$counts) && !grepl("n = [0-9]", p$report %||% "")) sprintf("Sample sizes: %s.", p$counts),
+          p$estimate,
+          if (length(p$check_results)) sprintf("Assumption checks: %s.", paste(p$check_results, collapse = "; "))), collapse = " ") |>
+    gsub(pattern = "  +", replacement = " ")
+}
+
+#' One Statistical-analysis paragraph for several analyses run in a session.
+#' entries: list of record_methods_parts() results, each with $data_key (which table it used).
+#' Repeated sentences are written once; analyses on the same data are flagged as multiple testing.
+combined_methods <- function(entries) {
+  entries <- Filter(Negate(is.null), entries)
+  if (!length(entries)) return("")
+  uniq <- function(x) unique(unlist(x))
+  units <- uniq(lapply(entries, `[[`, "unit"))
+  tested <- Filter(function(e) !isTRUE(e$descriptive), entries)
+  desc <- Filter(function(e) isTRUE(e$descriptive), entries)
+  join <- function(x) if (length(x) <= 1) x else paste0(paste(x[-length(x)], collapse = ", "), " and ", x[length(x)])
+  analyses <- if (length(tested)) {
+    labs <- vapply(tested, function(e) tolower_first(e$label), "")
+    sprintf("%s %s.", if (length(labs) == 1) "The analysis was" else "The analyses were", join(unique(labs)))
+  }
+  alphas <- uniq(lapply(tested, `[[`, "alpha"))
+  alpha_txt <- if (length(alphas) == 1) sprintf("All tests were two-sided with a significance level of %s.", alphas)
+               else if (length(alphas) > 1) sprintf("All tests were two-sided; significance levels: %s.",
+                                                    paste(vapply(tested, function(e) sprintf("%s for %s", e$alpha, tolower_first(e$label)), ""), collapse = "; "))
+  mcs <- uniq(lapply(tested, `[[`, "mc"))
+  checks <- uniq(lapply(tested, `[[`, "checks"))
+  effs <- uniq(lapply(entries, `[[`, "effect"))
+  pk <- unlist(lapply(entries, function(e) if (length(e$packages)) sprintf("%s %s", names(e$packages), e$packages)))
+  pk <- sort(unique(pk))
+  keys <- vapply(tested, function(e) e$data_key %||% "", "")
+  same <- table(keys[nzchar(keys)])
+  mult <- if (length(same) && max(same) >= 2)
+    sprintf("%d analyses were performed on the same data set; they should be read as exploratory unless one was specified in advance, and the number of analyses performed is reported here so readers can judge the risk of chance findings.", max(same))
+  paste(c(units, analyses,
+          if (length(desc)) sprintf("Descriptive summaries: %s.", join(unique(vapply(desc, function(e) tolower_first(e$label), "")))),
+          alpha_txt,
+          if (length(mcs)) sprintf("Multiple comparisons were adjusted as follows: %s.", paste(mcs, collapse = "; ")),
+          if (length(checks)) sprintf("Assumptions were checked as follows: %s.", paste(checks, collapse = "; ")),
+          if (length(effs)) sprintf("Effect sizes are reported as %s, with 95%% CIs where available.", join(effs)),
+          mult,
+          "Data are presented as mean ± SD unless stated otherwise.",
+          sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), entries[[1]]$r_version,
+                  if (length(pk)) paste0("; packages ", paste(pk, collapse = ", ")) else ""),
+          "Each analysis can be reproduced with its exported R script and data."), collapse = " ") |> gsub(pattern = "  +", replacement = " ")
+}
+
+#' A key identifying which data an analysis used (same table -> same key)
+data_key <- function(tbl) {
+  d <- tbl$data
+  num <- vapply(d, is.numeric, TRUE)
+  paste(tbl$type, nrow(d), ncol(d), paste(names(d), collapse = "|"),
+        format(sum(vapply(d[num], function(v) sum(v, na.rm = TRUE), 0)), digits = 12), sep = "#")
+}
+
+# Lower-case the first letter of an analysis label inside a sentence, except for names and
+# acronyms ("Kruskal-Wallis", "Welch's", "ROC" stay as they are).
+LOWER_FIRST_WORDS <- c("Descriptive", "One-sample", "Unpaired", "Paired", "One-way", "Repeated-measures", "Intraclass",
+                       "Simple", "Chi-square", "Goodness-of-fit", "Bootstrap", "Dose-response", "Two-way", "Median",
+                       "Restricted", "Principal", "Linear", "Volcano", "Multiple", "Logistic", "Multivariable",
+                       "Negative-binomial", "Ordinal", "Normality", "Equal", "Sample", "Independence", "Proportional",
+                       "Residual", "Linearity", "Homogeneity", "Spread", "Outliers", "Collinearity", "Expected", "Parallel")
+tolower_first <- function(x) {
+  first <- sub("[ (:].*", "", x)
+  ifelse(first %in% LOWER_FIRST_WORDS | grepl("^[A-Z][a-z]+$", first) & !first %in% c("Pearson", "Spearman", "Friedman", "Wilcoxon", "Poisson", "Cox", "Fisher", "Kendall", "Welch", "Tukey", "Dunn", "Holm", "Bonferroni", "Shapiro", "Levene", "Brown"),
+         paste0(tolower(substr(x, 1, 1)), substring(x, 2)), x)
+}
 
 #' Plain-text record (methods, rule trail, versions) for download
 record_text <- function(rec) {
   paste(c("PLOTWISE ANALYSIS RECORD", strrep("=", 24), "",
           "METHODS (SAMPL items)", strwrap(rec$methods, 90), "",
+          if (!is.null(rec$results)) c("RESULTS (observed values; report these in Results, not Methods)", strwrap(rec$results, 90), ""),
           "RULE TRAIL", sprintf("- %s: %s", rec$trail$Step, rec$trail$Detail), "",
           "SOFTWARE", sprintf("- %s %s", rec$versions$Software, rec$versions$Version), "",
           sprintf("RESULT: p = %s; effect = %s", format(rec$p, digits = 6), format(rec$effect, digits = 6)), "",

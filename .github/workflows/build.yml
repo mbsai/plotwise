@@ -114,6 +114,7 @@ jobs:
         with:
           name: plotwise-windows-unsigned
           if-no-files-found: error
+          retention-days: 1
           path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
       - name: Sign with SignPath (waits for the release to be approved in SignPath)
         if: steps.unsigned.outcome == 'success'
@@ -145,6 +146,9 @@ jobs:
         with:
           name: plotwise-${{ matrix.name }}
           if-no-files-found: error
+          # installers live in the GitHub release; keep CI copies briefly so Actions storage
+          # (500 MB on GitHub Free for private repositories) does not fill up again
+          retention-days: 3
           path: |
             desktop/src-tauri/target/**/release/bundle/nsis/*.exe
             desktop/src-tauri/target/**/release/bundle/nsis/*.exe.sig

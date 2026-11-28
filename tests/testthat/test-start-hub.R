@@ -18,27 +18,25 @@ test_that("test_icon_gallery_meta covers all 49 statistical tests with descripti
   }
 })
 
-test_that("Start hub renders 4 lane cards, 4 specialised modules below, dedicated sub-menus, and no Modules navbar item", {
+test_that("Start hub renders 4 lane cards, grouped specialised modules, dedicated sub-menus and a Modules menu", {
   html <- paste(as.character(app_ui()), collapse = "\n")
 
-  # Home view has 4 lane cards (Option B) and 6 specialised modules directly below
+  # Home view has 4 lane cards and the modules grouped as Plan / Lab workflows / Statistics
   for (tok in c(
     "pw-start-lanes", "start_assistant_quick", "start_opt_tests", "start_opt_plots", "start_opt_layouts",
-    "pw-start-modules", "start_power", "start_psm", "start_qpcr", "start_batch", "start_biochem", "start_drosophila"
+    "pw-start-modules", "pw-mod-groups", "start_power", "start_qpcr", "start_batch", "start_biochem", "start_animal", "start_advanced"
   )) {
     expect_match(html, tok, fixed = TRUE, label = tok)
   }
+  # propensity score matching is reached from Advanced analyses, not from its own Start card (UX review, Nov 2026)
+  expect_false(grepl('id="start_psm"', html, fixed = TRUE))
+  expect_match(html, "Back to Advanced analyses", fixed = TRUE)
 
-  # Top navbar must NOT expose a Modules dropdown menu
-  expect_false(grepl('data-value="modules"', html, fixed = TRUE))
-  expect_false(grepl(">Modules<", html, fixed = TRUE))
-
-  # Hidden panels exist for all 6 modules, each with a Back to Start button
-  for (mod in c("power", "psm", "qpcr", "batch", "biochem", "drosophila")) {
+  # Top bar has a Modules menu (UX review phase 1) holding every module page
+  for (mod in c("power", "psm", "qpcr", "batch", "biochem", "drosophila", "advanced")) {
     expect_match(html, sprintf('data-value="%s"', mod), fixed = TRUE)
-    expect_false(grepl(sprintf('class="nav-link[^"]*"[^>]*data-value="%s"', mod), html))
   }
-  expect_equal(length(gregexpr("pw-mod-back", html, fixed = TRUE)[[1]]), 6L)
+  expect_match(html, "dropdown-header", fixed = TRUE)
 
   # Tests sub-menu has visual SVG icon cards for all 49 tests and no dropdown
   expect_false(grepl('id="start_jump_test"', html, fixed = TRUE))
@@ -103,7 +101,7 @@ test_that("Start hub server routes sub-menus, visual icon card clicks, plot gall
     expect_no_error({
       session$setInputs(start_power = 1); session$flushReact()
       session$setInputs(goto_start = 1); session$flushReact()
-      session$setInputs(start_psm = 1); session$flushReact()
+      session$setInputs(start_advanced = 1); session$flushReact()
       session$setInputs(goto_start = 2); session$flushReact()
       session$setInputs(start_qpcr = 1); session$flushReact()
       session$setInputs(goto_start = 3); session$flushReact()

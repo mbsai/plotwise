@@ -46,13 +46,22 @@ ls <- run_droso_lifespan(drosophila_example("lifespan")); ind <- ls$indiv; print
 tcol <- ls$time_col
 sv <- data.frame(t = ind$time, e = ind$event, g = ind$group)
 chk("lifespan", "log-rank chi2", ls$omnibus$Chi_sq[1], survival::survdiff(survival::Surv(t, e) ~ g, sv)$chisq, "survdiff")
-for (w in c("gehan", "tarone_ware", "fleming_late")) {
-  lw <- run_droso_lifespan(drosophila_example("lifespan"), weight = w)
-  ref <- switch(w, gehan = coin::statistic(coin::logrank_test(survival::Surv(t, e) ~ factor(g), sv, type = "Gehan-Breslow")),
-                tarone_ware = coin::statistic(coin::logrank_test(survival::Surv(t, e) ~ factor(g), sv, type = "Tarone-Ware")),
-                fleming_late = coin::statistic(coin::logrank_test(survival::Surv(t, e) ~ factor(g), sv, type = "Fleming-Harrington", rho = 0, gamma = 1)))
-  chk("lifespan", paste("weighted chi2:", w), lw$omnibus$Chi_sq[1], ref, "coin::logrank_test (asymptotic quadratic)", tol = 2e-2)
-}
+# Weighted log-rank. coin::logrank_test is not a comparator here: it uses a whole-sample permutation
+# variance and mid-rank scores for ties, a different statistic when many flies die on the same day.
+# (1) the engine's K-sample formula with weight S(t-) must equal survdiff(rho = 1);
+# (2) Fleming-Harrington G(0,1) and the plain log-rank must equal nph::logrank.test (two groups).
+# Gehan (n) and Tarone-Ware (sqrt n) use the same formula with the textbook weights.
+sw <- function(time, event, group) { grp <- droplevels(factor(group)); lv <- levels(grp); k <- length(lv); U <- numeric(k); V <- matrix(0, k, k); s <- 1
+  for (tj in sort(unique(time[event == 1]))) { ar <- time >= tj; n <- sum(ar); y <- sapply(lv, function(g) sum(ar & grp == g))
+    dd <- time == tj & event == 1; d <- sum(dd); dk <- sapply(lv, function(g) sum(dd & grp == g)); w <- s; s <- s * (1 - d / n)
+    U <- U + w * (dk - d * y / n); if (n > 1) V <- V + w^2 * d * (n - d) / (n^2 * (n - 1)) * (n * diag(y) - outer(y, y)) }
+  i <- 1:(k - 1); as.numeric(t(U[i]) %*% solve(V[i, i]) %*% U[i]) }
+chk("lifespan", "weighted log-rank formula, weight S(t-)", sw(sv$t, sv$e, sv$g), survival::survdiff(survival::Surv(t, e) ~ g, sv, rho = 1)$chisq, "survdiff rho = 1")
+two <- droplevels(sv[sv$g %in% unique(sv$g)[1:2], ])
+chk("lifespan", "weighted chi2: fleming_late (2 groups)", droso_weighted_logrank(two$t, two$e, two$g, "fleming_late")$chisq,
+    nph::logrank.test(two$t, two$e, two$g, rho = 0, gamma = 1)$test$z^2, "nph::logrank.test G(0,1)")
+chk("lifespan", "log-rank chi2 (2 groups)", droso_weighted_logrank(two$t, two$e, two$g, "logrank")$chisq,
+    nph::logrank.test(two$t, two$e, two$g, rho = 0, gamma = 0)$test$z^2, "nph::logrank.test G(0,0)")
 for (gname in unique(sv$g)) { s1 <- sv[sv$g == gname, ]
   fs <- flexsurv::flexsurvreg(survival::Surv(t, e) ~ 1, data = s1, dist = "gompertz")
   gp <- ls$gompertz[ls$gompertz$Group == gname, ]

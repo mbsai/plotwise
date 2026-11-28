@@ -221,7 +221,7 @@ test_that("Phase 2 UI exposes Quick Jump, Start icon cards, Add-ons container, S
   for (tok in c(
     "start_views", "start_opt_tests", "start_opt_layouts", "start_pick_test",
     "pw-start-lanes", "pw-start-modules", "pw-test-card", "start_assistant_quick",
-    "start_power", "start_psm", "start_qpcr", "start_batch",
+    "start_power", "start_advanced", "start_qpcr", "start_batch",
     "open_quick_jump", "addons_ui", "graph_gallery", "pw-hidden-select",
     "g_x_min", "g_x_max", "g_x_log", "g_y_num_fmt",
     "g_hline_y", "g_hline_label", "g_vline_x", "g_vline_label",

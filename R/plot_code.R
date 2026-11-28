@@ -192,10 +192,11 @@ pc_ref_lines <- function(spec) {
       col <- if (!is.null(a$colour) && nzchar(a$colour)) a$colour else "#0F172A"
       sz_mul <- suppressWarnings(as.numeric(a$size %||% 1)); if (!is.finite(sz_mul) || sz_mul <= 0) sz_mul <- 1
       face <- if (isTRUE(a$bold)) "bold" else "plain"
-      out <- c(out, sprintf("annotate('text', x = %s, y = %s, label = %s, colour = %s, size = %s, fontface = %s, family = %s)",
-                            pc_q(ax), pc_q(ay), pc_q(txt), pc_q(col), pc_q(bs_a * 0.27 * sz_mul), pc_q(face), pc_q(ff)))
       xto <- suppressWarnings(as.numeric(a$xto %||% NA_real_))
       yto <- suppressWarnings(as.numeric(a$yto %||% NA_real_))
+      vj <- if (isTRUE(a$arrow) && is.finite(xto) && is.finite(yto)) -0.5 else 0.5     # same placement as build_plot()
+      out <- c(out, sprintf("annotate('text', x = %s, y = %s, label = %s, colour = %s, vjust = %s, size = %s, fontface = %s, family = %s)",
+                            pc_q(ax), pc_q(ay), pc_q(txt), pc_q(col), pc_q(vj), pc_q(bs_a * 0.27 * sz_mul), pc_q(face), pc_q(ff)))
       if (isTRUE(a$arrow) && is.finite(xto) && is.finite(yto)) {
         alt <- if (!is.null(a$linetype) && a$linetype %in% c("solid", "dashed", "dotted")) a$linetype else "dashed"
         out <- c(out, sprintf("annotate('segment', x = %s, y = %s, xend = %s, yend = %s, colour = %s, linetype = %s, linewidth = %s, arrow = grid::arrow(length = grid::unit(0.18, 'cm'), type = 'closed'))",
@@ -264,7 +265,7 @@ pc_bracket_lines <- function(br_df, spec) {
 
 #' Generate a standalone ggplot2 R script reproducing the active graph
 plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png") {
-  spec <- utils::modifyList(default_spec(tbl$type), spec)
+  spec <- merge_spec(default_spec(tbl$type), spec)
   cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
   if (length(cg)) spec$color_map <- stats::setNames(palette_colors(spec$palette, length(cg), spec$colors), cg)
   tbl <- apply_order(tbl, spec$group_order)
@@ -1068,7 +1069,7 @@ plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png")
       X <- X[, top_variable(X, min(spec$hm_top %||% 50, HEATMAP_MAX)), drop = FALSE]
       M <- t(X); if (!identical(spec$hm_scale, "none")) M <- t(scale(t(M)))
       ro <- if (isTRUE(spec$hm_rows_cluster %||% TRUE) && nrow(M) > 2L) heatmap_cluster(M, "rows", spec$hm_dist %||% "euclidean", spec$hm_link %||% "average")$order else rev(seq_len(nrow(M)))
-      co <- if (isTRUE(spec$hm_cols_cluster %||% TRUE) && ncol(M) > 2L) heatmap_cluster(M, "cols", spec$hm_dist %||% "euclidean", spec$hm_link %||% "average")$order else seq_len(ncol(M))
+      co <- heatmap_col_order(M, s$group, heatmap_col_mode(spec, !is.null(s$group)), spec$hm_dist %||% "euclidean", spec$hm_link %||% "average")$order
       df <- data.frame(var = rep(rownames(M), ncol(M)), sample = match(rep(seq_len(ncol(M)), each = nrow(M)), co), z = as.vector(M), stringsAsFactors = FALSE)
       setup <- c(pc_embed_df("df", df), sprintf("df$var <- factor(df$var, levels = %s)", pc_q(rownames(M)[ro])))
       plot_lines <- paste0("p <- ggplot(df, aes(sample, var, fill = z)) + geom_tile() + ",

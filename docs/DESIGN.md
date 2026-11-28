@@ -30,7 +30,8 @@ Everything runs locally, nothing uses AI, and R does the computing.
 ```
 ┌──────────────────────────── UI layer (Shiny + bslib) ────────────────────────────┐
 │  4-card Start Hub & Quick Jump │ Data + Assistant │ Analyze │ 4 Graph │ 5 Figure │
-│  6 Specialised Modules (Power, PSM, qPCR, Batch, Biochem, Drosophila) │ Learn     │
+│  Modules (Power + guided planner, qPCR, Batch, Biochem, Model organisms incl.     │
+│  Drosophila, Advanced incl. PSM) │ Learn (lessons, graphs explained)              │
 └───────────────────────────────┬───────────────────────────────────────────────────┘
                                 │ calls plain R functions only
 ┌───────────────────────────────▼──── Engine layer (pure R, unit-tested) ───────────┐
@@ -63,10 +64,12 @@ without changing the statistics.
 | Diagnostics | ROC, AUC (DeLong), Youden cut-off, paired DeLong ROC comparison, 2×2 sensitivity/specificity/PPV/NPV/LR+/LR− | |
 | Categorical | Chi-square (Cochran's rule), Fisher, OR/RR/RD (2×2), paired McNemar mid-p, exact binomial / chi-square goodness-of-fit, Cochran-Armitage trend | Multinomial regression |
 | Multivariate | PCA (scores, loadings, scree, biplot); volcano analysis (per-variable Welch or Mann-Whitney, Benjamini-Hochberg FDR); clustered heatmap and correlation heatmap | |
-| Planning | Arifin's sample size calculator (21 designs: means, proportions, correlation, diagnostic accuracy, regression EPV, reliability, animal resource equation) + ANOVA and log-rank survival; power for a given n | Non-inferiority, cluster designs |
+| Planning | Guided planner (`ss_guide.R`): study system, biological vs technical replicates, cluster design effect, effect source, sensitivity table, justification paragraph and reviewer Q&A; Arifin's sample size calculator (21 designs: means, proportions, correlation, diagnostic accuracy, regression EPV, reliability, animal resource equation) + ANOVA and log-rank survival; power for a given n | Non-inferiority, cluster designs |
 | Specialised modules | Propensity score matching (`psm.R`), qPCR MIQE 2.0 (`qpcr.R`), Batch correction (`batch.R`), Enzyme kinetics & protein assays (`biochem.R`), *Drosophila* experimental assays (`drosophila.R`) | Reproducible `record.R` script export for standalone modules |
 | Graphs & Composer | 58 unique graph types (69 table slots), Origin-style editing controls (inside-frame legends, box borders, dual-Y, pLDDT thresholds, per-series linetypes, significant-bar highlight, axis flip, paired `ba_mean`, proportional `rm_numeric_x`), Y-axis breaks, PNG/TIFF/PDF/SVG export (150–1200 dpi), standalone `ggplot2` script (`plot_code.R`), multi-panel Figure Composer (`composer.R`) with pinned plots + raster uploads | |
-| Project & Reproducibility | `.plotwise` zip project archive (`project.R`), standalone style JSON import/export, SAMPL reproducible R script (`record.R`), `sensitivity.R` comparator & multiplicity log | |
+| Project & Reproducibility | `.plotwise` zip project archive (`project.R`), standalone style JSON import/export, SAMPL reproducible R script (`record.R`; Methods and Results text kept apart; combined session methods), `sensitivity.R` comparator & multiplicity log, transformation integrity checks and decision topics (`integrity.R`) | |
+| Model organisms | Mouse/rat (body weight, tumour growth, GTT/ITT, rotarod, water maze, EPM/open field), zebrafish (FET LC50, rates per replicate, light-dark locomotion, per-larva measures), *Drosophila* workspace, ARRIVE 2.0 checklist (`animal.R`, same registry and page code as Advanced analyses) | Exported R scripts |
+| Advanced analyses | 26 registered methods (`adv_*.R`) behind one generic page (`app_advanced.R`): prediction-model building and bootstrap validation, Firth, DCA, NRI/IDI, Riley sample size; time-dependent Cox, landmark, competing risks, AUC(t), extended Cox, joint models; LMM over time, ANCOVA, GEE, GLMM, multiple imputation; PLS-DA/OPLS-DA, limma, RNA-seq, random forests; IPTW, TOST, meta-analysis, mediation. Each checked against a reference package in `test-advanced.R` | Workflows linking steps (see `WORKFLOW_DESIGN.md`); exported R scripts for these methods |
 
 ## Desktop packaging (implemented via Tauri 2)
 

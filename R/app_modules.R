@@ -181,7 +181,7 @@ bt_ref_values <- function(d, cn, batch) {
 
 # ---- UI --------------------------------------------------------------------------------------
 ui_qpcr <- function() {
-  bslib::nav_panel_hidden("qpcr",
+  bslib::nav_panel("qPCR (MIQE 2.0)", value = "qpcr", icon = shiny::icon("dna"),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "qPCR gene expression",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
@@ -287,7 +287,7 @@ qpcr_learn_ui <- function() {
 }
 
 ui_batch <- function() {
-  bslib::nav_panel_hidden("batch",
+  bslib::nav_panel("Batch correction", value = "batch", icon = shiny::icon("layer-group"),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "Batch correction",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
@@ -369,12 +369,12 @@ batch_learn_ui <- function() {
 
 
 ui_psm <- function() {
-  bslib::nav_panel_hidden("psm",
+  bslib::nav_panel("Propensity score matching", value = "psm", icon = shiny::icon("people-arrows"),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 340, title = "Propensity score matching",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
-                           onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
-                           shiny::icon("arrow-left"), " Back to Start"),
+                           onclick = "Shiny.setInputValue('start_advanced', Date.now(), {priority: 'event'})",
+                           shiny::icon("arrow-left"), " Back to Advanced analyses"),
         shiny::p(class = "small text-muted", "Compare treated and untreated subjects in observational data, after matching them on their baseline characteristics."),
         shiny::div(class = "d-flex flex-wrap gap-1 mb-2",
           shiny::actionButton("ps_example", "Try the example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask"))),

@@ -10,7 +10,8 @@ chk <- function(a, q, got, ref, src, tol = 1e-6, rel = TRUE) {
     if (rel) abs(got - ref) <= tol * max(1, abs(ref)) else abs(got - ref) <= tol
   RES[nrow(RES) + 1, ] <<- list(a, q, got, ref, src, ok)
 }
-col <- function(df, pat) df[[grep(pat, names(df), fixed = TRUE)[1]]]
+# exact column name first (e.g. "F" must not match "DFn"; "z" must not match "SE under H0 (for z)"), then a partial match
+col <- function(df, pat) { i <- match(pat, names(df)); if (is.na(i)) i <- grep(pat, names(df), fixed = TRUE)[1]; df[[i]] }
 safe <- function(expr) tryCatch(expr, error = function(e) { message("ERR: ", conditionMessage(e)); NULL })
 
 ctrl <- pg$data$Control; t1 <- pg$data$`Treatment 1`; t2 <- pg$data$`Treatment 2`

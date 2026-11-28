@@ -35,7 +35,7 @@ distribution_check <- function(x) {
   if (ints && length(unique(x)) < 0.8 * n && stats::median(x) <= 20) {      # small whole numbers with ties: probably counts
     shape <- if (!is.na(vm) && vm > 2) "Whole numbers, probably counts; more spread than a Poisson count (overdispersed)" else "Whole numbers, probably counts"
     means <- if (normal && mean(x) >= 10) "Counts with a large mean can look roughly normal, so t tests / ANOVA are usually acceptable."
-             else "Counts are often skewed with many low values: rank-based tests (Mann-Whitney, Kruskal-Wallis) are safer. A Poisson or negative binomial model would fit counts directly (not in Plotwise)."
+             else "Counts are often skewed with many low values: rank-based tests (Mann-Whitney, Kruskal-Wallis) are safer. A Poisson or negative-binomial regression fits counts directly (Data assistant, with a count outcome)."
   } else if (all(x >= 0 & x <= 1) && !ints) {
     shape <- "Proportions (between 0 and 1)"
     means <- if (normal) "Proportions away from 0 and 1 often look normal; t tests / ANOVA are acceptable." else "Proportions near 0 or 1 are squeezed and skewed: rank-based tests are safer. If each proportion is x out of n, analyse the counts (Contingency table) instead."

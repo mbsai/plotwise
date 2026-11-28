@@ -175,6 +175,30 @@ dendro_segments <- function(hc) {
   do.call(rbind, segs)
 }
 
+#' Order of the samples (columns) of a heatmap. mode: "cluster" (all samples together), "group_cluster"
+#' (samples grouped by their group, clustered within each group), "group" (grouped, table order
+#' within each group) or "none" (table order). Returns list(order, hc = dendrogram for "cluster",
+#' breaks = positions between groups for separator lines).
+#' Sample-order mode from the spec (hm_col_order), falling back to the older hm_cols_cluster switch
+heatmap_col_mode <- function(spec, has_group = TRUE) {
+  m <- spec$hm_col_order %||% if (isTRUE(spec$hm_cols_cluster %||% TRUE)) "cluster" else "none"
+  if (!has_group && m %in% c("group", "group_cluster")) m <- if (m == "group_cluster") "cluster" else "none"
+  m
+}
+heatmap_col_order <- function(M, group = NULL, mode = "cluster", distance = "euclidean", linkage = "average") {
+  n <- ncol(M)
+  if (mode %in% c("group_cluster", "group") && !is.null(group)) {
+    g <- factor(group); ord <- integer()
+    for (lv in levels(g)) { idx <- which(g == lv)
+      if (mode == "group_cluster" && length(idx) > 2) idx <- idx[heatmap_cluster(M[, idx, drop = FALSE], "cols", distance, linkage)$order]
+      ord <- c(ord, idx) }
+    sizes <- as.integer(table(g)); br <- cumsum(sizes)[-length(sizes)] + 0.5
+    return(list(order = ord, hc = NULL, breaks = br[sizes[-length(sizes)] > 0]))
+  }
+  if (mode %in% c("cluster", "group_cluster") && n > 2) { hc <- heatmap_cluster(M, "cols", distance, linkage); return(list(order = hc$order, hc = hc, breaks = numeric())) }
+  list(order = seq_len(n), hc = NULL, breaks = numeric())
+}
+
 heatmap_cluster <- function(M, by, distance = "euclidean", linkage = "average") {
   Z <- if (by == "rows") M else t(M)
   dd <- if (distance == "correlation") stats::as.dist(1 - stats::cor(t(Z))) else stats::dist(Z)
@@ -212,11 +236,13 @@ plot_heatmap <- function(tbl, spec) {
   z <- !identical(spec$hm_scale, "none")
   if (z) M <- t(scale(t(M)))                                          # z-score per variable
   dist <- spec$hm_dist %||% "euclidean"; link <- spec$hm_link %||% "average"
-  cr <- isTRUE(spec$hm_rows_cluster %||% TRUE); cc <- isTRUE(spec$hm_cols_cluster %||% TRUE)
+  cr <- isTRUE(spec$hm_rows_cluster %||% TRUE)
+  col_mode <- heatmap_col_mode(spec, has_group = !is.null(s$group)); cc <- col_mode %in% c("cluster", "group_cluster")
   hr <- if (cr && nrow(M) > 2) heatmap_cluster(M, "rows", dist, link) else NULL
-  hc <- if (cc && ncol(M) > 2) heatmap_cluster(M, "cols", dist, link) else NULL
+  cord <- heatmap_col_order(M, s$group, col_mode, dist, link)
+  hc <- cord$hc
   ro <- if (is.null(hr)) rev(seq_len(nrow(M))) else hr$order
-  co <- if (is.null(hc)) seq_len(ncol(M)) else hc$order
+  co <- cord$order
   df <- data.frame(var = factor(rep(rownames(M), ncol(M)), levels = rownames(M)[ro]), sample = rep(seq_len(ncol(M)), each = nrow(M)),
                    z = as.vector(M))
   df$x <- match(df$sample, co)
@@ -227,6 +253,7 @@ plot_heatmap <- function(tbl, spec) {
   lw <- spec$line_width %||% 0.7
   main <- ggplot2::ggplot(df, ggplot2::aes(x = x, y = var, fill = z)) +
     (if (isTRUE(spec$hm_borders)) ggplot2::geom_tile(colour = "white", linewidth = 0.3) else ggplot2::geom_tile()) +
+    (if (length(cord$breaks)) ggplot2::geom_vline(xintercept = cord$breaks, colour = "white", linewidth = 1.6) else NULL) +
     heatmap_fill(spec, if (z) "z-score" else "Value", lim, diverging = z) +
     ggplot2::scale_x_continuous(expand = c(0, 0), breaks = if (isTRUE(spec$hm_col_labels %||% TRUE) && ncol(M) <= 60) seq_along(co) else NULL,
                                 labels = if (isTRUE(spec$hm_col_labels %||% TRUE) && ncol(M) <= 60) colnames(M)[co] else NULL) +
@@ -274,7 +301,8 @@ plot_heatmap <- function(tbl, spec) {
                                                   legend_box = if ((spec$legend_box %||% "auto") == "auto" && spec$legend_pos %in% c("top", "bottom")) "vertical" else spec$legend_box %||% "auto"))) +
     (if ((spec$legend_pos %||% "") %in% c("top", "bottom")) ggplot2::theme(legend.title.position = "top") else NULL)
   sel_txt <- if (ncol(X) < n_all) sprintf("The %d most variable of %d variables%s. ", ncol(X), n_all, if (all(as.matrix(s$numeric) > 0)) " (SD of log2 values)" else "") else ""
-  cl_txt <- if (cr || cc) sprintf("Clustering (%s): %s distance, %s linkage.", paste(c(if (cr) "variables", if (cc) "samples"), collapse = " and "), dist, link) else "Not clustered."
+  cl_txt <- paste(if (col_mode %in% c("group", "group_cluster")) sprintf("Samples grouped by %s%s. ", s$group_name %||% "group", if (col_mode == "group_cluster") ", clustered within each group" else "") else "",
+                  if (cr || cc) sprintf("Clustering (%s): %s distance, %s linkage.", paste(c(if (cr) "variables", if (cc) (if (col_mode == "group_cluster") "samples within groups" else "samples")), collapse = " and "), dist, link) else "Not clustered.")
   patchwork::wrap_plots(plots, design = paste(design, collapse = "\n"), widths = c(if (is.null(left)) 0.01 else 0.15, 1), heights = heights, guides = "collect") +
     patchwork::plot_annotation(title = ttl, caption = paste(strwrap(sprintf("Rows: variables; columns: samples. %s%s%s%s", sel_txt,
       if (z) "Colours: z-scores per variable (mean 0, SD 1). " else "Original values. ",

@@ -1,5 +1,9 @@
 # Drosophila Experimental Assays UI + Server ---------------------------------
 
+DROSO_TABS <- c("Lifespan & stress survival" = "lifespan", "Sleep & circadian (DAM)" = "dam", "Locomotion, feeding & behaviour" = "behavior",
+                "Metabolism & body weight" = "metab", "Neurological assays" = "neuro", "Development, fecundity & Smurf" = "dev", "Fly crosses & templates" = "cross")
+DROSO_TAB_ICONS <- c("skull-crossbones", "moon", "person-running", "weight-scale", "brain", "seedling", "dna")
+
 ui_drosophila <- function() {
   dr_tpl_card <- function(id, icon_name, title, desc) {
     shiny::tags$button(
@@ -12,25 +16,27 @@ ui_drosophila <- function() {
     )
   }
 
-  bslib::nav_panel_hidden("drosophila",
+  bslib::nav_panel("Drosophila assays", value = "drosophila", icon = fly_icon(),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 310, title = "Drosophila experimental assays",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
-                           onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
-                           shiny::icon("arrow-left"), " Back to Start"),
-        shiny::p(class = "small text-muted",
-          "Lifespan & Gompertz mortality, TriKinetics DAM sleep & circadian periodograms, RING climbing, CAFE feeding, behaviour, body weight & metabolites, neurological assays (Y-maze, open field, bang sensitivity, eye score), development, Smurf and fly crosses — each with primary method citations."),
+                           onclick = "Shiny.setInputValue('goto_animal', Date.now(), {priority: 'event'})",
+                           shiny::icon("arrow-left"), " Back to Model organisms"),
+        org_switch_ui(active = "drosophila", class = "mb-2 pw-org-switch-side"),
+        shiny::div(class = "pw-mod-nav", role = "tablist", `aria-label` = "Drosophila assays",
+          shiny::div(class = "pw-mod-nav-head", "Assays"),
+          lapply(seq_along(DROSO_TABS), function(i) shiny::tags$button(type = "button", class = paste("pw-mod-nav-item", if (i == 1) "active"),
+            `data-value` = DROSO_TABS[[i]], onclick = sprintf("pwModNav('dr_tabs', '%s', this)", DROSO_TABS[[i]]),
+            shiny::icon(DROSO_TAB_ICONS[[i]]), shiny::span(names(DROSO_TABS)[i])))),
         shiny::selectInput("dr_example", "Example dataset", DROSO_EXAMPLES, selected = "lifespan"),
         shiny::div(class = "d-flex gap-1 mb-2",
-          shiny::actionButton("dr_load_ex", "Load example", class = "btn-sm btn-outline-primary", icon = shiny::icon("bug")),
+          shiny::actionButton("dr_load_ex", shiny::span(fly_icon(), " Load example"), class = "btn-sm btn-outline-primary"),
           shiny::actionButton("dr_blank_tbl", "Blank template", class = "btn-sm btn-outline-secondary")),
         shiny::fileInput("dr_import", "Import CSV / Excel / DAM .txt", accept = c(".csv", ".xlsx", ".xls", ".txt")),
-        shiny::hr(class = "my-2"),
-        shiny::p(class = "small text-muted mb-0",
-          "Each plot card has its own ", shiny::strong("Adjust the graph"), " panel (colours, shapes, axes and legend) plus a ",
-          shiny::strong("Methods & what to cite"), " panel listing original primary papers.")
+        shiny::p(class = "small text-muted mb-0 mt-1", shiny::icon("circle-info"), " Each graph has its own ", shiny::strong("Adjust the graph"), " panel and a ",
+          shiny::strong("Methods & what to cite"), " panel.")
       ),
-      bslib::navset_card_tab(id = "dr_tabs",
+      bslib::navset_hidden(id = "dr_tabs",
 
         # 1. Lifespan & Stress Survival ---------------------------------------
         bslib::nav_panel("Lifespan & Stress Survival", value = "lifespan",
@@ -309,6 +315,7 @@ ui_drosophila <- function() {
 
 drosophila_server <- function(input, output, session, ctx) {
   shiny::observeEvent(input$start_drosophila, bslib::nav_select("nav", "drosophila"))
+  shiny::observeEvent(input$dr_tabs_pick, bslib::nav_select("dr_tabs", input$dr_tabs_pick))
 
   rv_dr <- shiny::reactiveValues(
     lifespan    = drosophila_example("lifespan"),

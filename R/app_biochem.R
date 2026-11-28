@@ -11,7 +11,7 @@ ui_biochem <- function() {
       )
     )
   }
-  bslib::nav_panel_hidden("biochem",
+  bslib::nav_panel("Enzyme kinetics & protein assays", value = "biochem", icon = shiny::icon("flask-vial"),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 305, title = "Enzyme kinetics & protein assays",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",

@@ -5,7 +5,7 @@ person). It is the single source of truth for where the project stands. When you
 **update the snapshot (section 1) and append to the progress log (section 10)** so the next
 session can pick up without re-reading the history.
 
-Last updated: 25 Nov 2026 (numerical audit: `docs/AUDIT_2026-11-25.md`); earlier: 24 Nov 2026 — prepared for third-party evaluation (`docs/EVALUATION_GUIDE.md`) following addition of the 4-card Start Hub, Visual Plot Gallery (58 graph types), Origin-style Graph Editor controls, Multi-panel Figure Composer, `.plotwise` project archives, Quick Jump (`⌘K`), Enzyme kinetics & protein assays module, and *Drosophila* experimental assays module.
+Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-integrity improvements); earlier: 25 Nov 2026 (numerical audit: `docs/AUDIT_2026-11-25.md`); earlier: 24 Nov 2026 — prepared for third-party evaluation (`docs/EVALUATION_GUIDE.md`) following addition of the 4-card Start Hub, Visual Plot Gallery (58 graph types), Origin-style Graph Editor controls, Multi-panel Figure Composer, `.plotwise` project archives, Quick Jump (`⌘K`), Enzyme kinetics & protein assays module, and *Drosophila* experimental assays module.
 
 ---
 
@@ -14,16 +14,16 @@ Last updated: 25 Nov 2026 (numerical audit: `docs/AUDIT_2026-11-25.md`); earlier
 | Item | State |
 |---|---|
 | Project | Plotwise: free, open-source guided statistics and publication graphs (R/Shiny in a Tauri 2 desktop shell). No AI in the product |
-| Version | `0.2.0` (`DESCRIPTION`, `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`) |
+| Version | `0.3.0` (`DESCRIPTION`, `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`) |
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
 | Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
-| Branch | `main`, pushed to `origin/main` at `2791748` (25 Nov 2026: all work up to the Learn lessons committed; `docs/IMPLEMENTATION_BRIEF.md` stays untracked) |
-| Codebase & test baseline | `45` R files (`26,839` lines), `49` registered analyses, `58` unique graph types (`69` table-type slots), `6` specialised modules (`power`, `psm`, `qpcr`, `batch`, `biochem`, `drosophila`), `27` main + `10` biochem + `13` *Drosophila* examples, `215` references in `REFS`, `9` `MODULE_REFS` groups, `47` `RULES_OF_THUMB`. Full `testthat::test_dir("tests/testthat")` passed on R 4.5.2 with `181` `test_that` blocks, `4,576` assertions passed, `0` failures/warnings/skips |
-| Latest release | **v0.2.0** (published 25 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.2.0, tag on `2791748`. Installers built locally (see progress log), with `latest.json` for the in-app updater. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.2.0/` |
-| CI | GitHub Actions jobs **did not start** on the last run: "recent account payments have failed or your spending limit needs to be increased" (owner to fix billing, or make the repo public for free minutes) |
-| Uncommitted files | **Modified:** `DESCRIPTION`, `README.md`, `R/` (`advisor.R`, `analyses.R`, `app_assistant.R`, `app_modules.R`, `app_server.R`, `app_ui.R`, `bootstrap.R`, `dataset.R`, `decision.R`, `doseresponse.R`, `examples.R`, `format.R`, `guidance.R`, `nested.R`, `omics.R`, `plots.R`, `power.R`, `record.R`, `references.R`, `regression.R`, `roc.R`, `survival.R`, `tables.R`, `twoway.R`), `desktop/` (`package.json`, `package-lock.json`, `r/setup.R`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/tauri.conf.json`), `docs/` (`DESIGN.md`, `REFERENCES.md`), `inst/www/` (`app.js`, `styles.css`), `tests/testthat/` (`test-dataset.R`, `test-engine.R`, `test-nested.R`, `test-record.R`, `test-regression.R`), `tools/build_references.R`. **Untracked:** `AGENTS.md`, `CLAUDE.md`, `R/` (`agreement.R`, `app_biochem.R`, `app_drosophila.R`, `biochem.R`, `categorical_ext.R`, `composer.R`, `drosophila.R`, `plot_code.R`, `plots_gallery.R`, `project.R`, `quick_jump.R`, `sensitivity.R`), `docs/` (`DRAFT_REVIEW.md`, `EVALUATION_GUIDE.md`, `HANDOFF.md`, `JSS_OUTLINE.md`, `PRIOR_ART_IDEA.md`, `PUBLICATION_PLAN.md`; `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked**), `tests/testthat/` (`test-biochem-plots.R`, `test-drosophila.R`, `test-new-analyses.R`, `test-phase2.R`, `test-phase3.R`, `test-plots-gallery.R`, `test-start-hub.R`, `test-ui-phase1.R`) |
-| Current focus | Handover for independent **third-party evaluation** (`docs/EVALUATION_GUIDE.md`) and preparation for **Journal of Statistical Software** (JSS) submission. Next engineering step: turn the engine into an installable R package (`NAMESPACE`, `man/`, `R CMD check --as-cran`) when the owner gives the go-ahead |
+| Branch | `main`, pushed to `origin/main` at `78d4a13` (v0.2.1); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
+| Codebase & test baseline | `60` R files (`32,871` lines), `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `61` gallery graphs. Full test results: see the 28 Nov progress-log entry |
+| Latest release | **v0.2.1** (published 25 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.2.1, tag on `78d4a13`. Built locally like 0.2.0 (see progress log), with `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.2.1/` and `dist/` |
+| CI | GitHub Actions storage was full (40 old build artifacts, 1.34 GB, over the 500 MB of GitHub Free for private repositories). Deleted all 40 on 28 Nov; the workflow now keeps artifacts 1-3 days (`retention-days`). Billing for minutes is still the owner's to check |
+| Uncommitted files | Everything up to v0.2.1 is committed (`78d4a13`). Since then many files are new or modified (Advanced analyses, integrity, UX phase 1, graph extras, stratify, and on 28 Nov: `R/learn_graphs.R`, `R/ss_guide.R`, `R/app_ss_guide.R`, `R/animal.R`, three new test files); see `git status`. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
+| Current focus | Owner review in the app of the 28 Nov additions: Learn "Graphs explained", the guided sample size planner, and the Model organisms module (mouse, zebrafish, with Drosophila merged in) |
 
 ---
 
@@ -386,3 +386,113 @@ Template:
 - Tests: `tests/testthat/test-drosophila-extra.R` (new) and qPCR layout tests in `test-qpcr.R`; full suite passed (195 blocks, 4,860 checks) before the final display-only edits; affected files re-run and passed after them. Checked in the browser: both new tabs, all assay modes render, R idle.
 - Committed: no.
 
+### 2026-11-25 — Claude Code (desktop app) — Release 0.2.1
+- Did: version 0.2.1 (DESCRIPTION, package.json/lock, Cargo.toml, tauri.conf.json); full suite passed (195 blocks, 4,860 checks); committed `78d4a13` and pushed; built macOS, Linux and Windows installers locally exactly as for 0.2.0 (Windows NSIS packaged with NSIS 3.09 in `ubuntu:24.04`); all bundles contain the 48 R files incl. `drosophila_extra.R`; published v0.2.1 (10 files incl. `latest.json`, marked latest); copies in `dist/`.
+- Committed: `78d4a13` (this entry and the snapshot lines are uncommitted).
+
+### 2026-11-27 — Claude Code (desktop app) — AI evaluation; AI-free reporting and data-integrity improvements
+- Evaluated two outside proposals to add a small local LLM (data wrangling code, Methods drafting). Verdict: not now. It conflicts with "no AI in the product" and the JSS positioning, and most of the value can be delivered with rules. If ever added: optional download, llama.cpp sidecar, JSON-schema output mapped to existing deterministic operations, never model-written R code. Candidates checked on Hugging Face (all Apache-2.0): Qwen3.5-0.8B (Q4_K_M 533 MB), Qwen3-0.6B (397 MB), IBM Granite 4.0-H-350M (223 MB).
+- Built the four AI-free improvements:
+  1. `R/integrity.R` `transform_check()`: before/after checks for cleaning steps, fixes and long/wide reshaping (rows, units, measured values kept, missing cells, duplicate unit × condition keys, rows removed per group, repeated-observation note, averaging flagged). Shown in the data assistant and in the reshape preview before applying.
+  2. Combined methods: `record_methods_parts()` + `combined_methods()` + `data_key()`; every run is logged in `rv$methods_log` (saved in `.plotwise` projects); a "Combined methods for this session" panel lets the user untick analyses; shared sentences once; flags several analyses on the same data.
+  3. Methods vs Results: `record_methods()` no longer contains observed numbers; new `record_results()` (report sentence, n, estimates with CI, assumption-check outcomes) shown and copied separately, in the record text and Excel export. `tolower_first()` keeps eponyms (Kruskal-Wallis, Welch's) capitalised.
+  4. `DECISION_TOPICS` (outliers, averaging replicates, missing data, transforming, normalising, selecting variables by p, changing data to reach significance): explanation + where to go + existing verified references; shown on the cleaning step, when averaging in long→wide, and in Quick Jump (`dec:` entries).
+  Also: distribution check no longer says count models are "not in Plotwise".
+- Discussed with the owner: advisor normality logic (it checks normality/spread/skew of residuals and the CLT rule; the Distribution panel classifies shapes but does not drive test choice) and a possible analysis-workflow (pipeline) feature for multi-step studies (e.g. Cox model building). Not started.
+- Tests: full suite passed (201 blocks, 4,930 checks, 0 failures/warnings). Checked in the browser: Quick Jump decision card, combined methods after ANOVA + Kruskal-Wallis, reshape preview checks, cleaning decision list; no server errors.
+- Committed: no.
+- Next: owner review in the app; decide on the workflow feature.
+
+
+### 2026-11-27 — Claude Code (desktop app) — Study-workflow design and missing-analysis gap analysis
+- Did: wrote `docs/WORKFLOW_DESIGN.md`. Part 1: gap analysis of analyses used in multi-step studies (prediction-model validation and calibration, stepwise AIC/BIC, lasso/elastic net, splines, interactions, Firth, time-dependent Cox via `tmerge`, landmark, AUC(t), competing risks, LMM with time, GEE/GLMM, multiple imputation, PLS-DA/OPLS-DA, IPTW, TOST...), with R packages, licences, guard rails and priorities. Part 2: workflow feature design (step types, `pw_workflow` data model, whole-procedure bootstrap validation, chain-level rules, UI, templates, testing, phases). 26 references checked on Crossref/PubMed; package versions and licences checked on CRAN/Bioconductor.
+- Changed files: `docs/WORKFLOW_DESIGN.md` (new), `docs/HANDOFF.md`. No code changed.
+- Committed: no.
+- Next: owner decisions listed in section 5 of the design (JSS scope, dependencies, GPL-2-only packages, first templates, canvas).
+
+### 2026-11-27 — Claude Code (desktop app) — Advanced analyses module (priorities 1-3 of WORKFLOW_DESIGN.md)
+- Did: new module "Advanced analyses" with 26 methods in a registry (`R/adv_core.R`) and one generic page (`R/app_advanced.R`; start-page card, Quick Jump `mod:advanced`). Prediction (`adv_prediction.R`): model builder with splines, interactions, stepwise AIC/BIC, lasso/ridge/elastic net, bootstrap optimism correction of the whole procedure, calibration, IPCW Brier, nomogram, selection stability; unadjusted table; Firth (own penalised likelihood with profile CIs); DCA; NRI/IDI/ΔAUC; Riley sample size. Survival (`adv_survival.R`): time-dependent Cox (tmerge), landmark, competing risks (Aalen-Johansen, Gray, Fine-Gray, cause-specific), AUC(t) (IPCW, cases T <= t), strata/cluster/frailty/time-varying Cox, joint model (JMbayes2, optional). Other (`adv_other.R`): LMM over time, ANCOVA, GEE, GLMM, multiple imputation (mice + Rubin), IPTW (own HC0 sandwich), TOST, meta-analysis (FE/DL/REML, exact Hedges g), mediation (linear, bootstrap). Omics (`adv_omics.R`): PLS-DA (own NIPALS) / sPLS-DA (mixOmics, optional), OPLS-DA (own), limma, edgeR/DESeq2, random forest (ranger). 41 new references verified on Crossref/PubMed/CRAN (`R/references.R`; `ADV_REFS_ALL`).
+- Checked against: rms::validate, MASS::stepAIC, glmnet, riskRegression (risk, Brier), logistf (in a callr subprocess: logistf loads formula.tools, which breaks formula handling for later tests), dcurves, nricens, pmsampsize, survival::tmerge, cmprsk (CIF, Gray, crr), timeROC, lme4, geepack, mice, sandwich, TOSTER, metafor/metadat, mediation, pls, ropls. Documented differences: AUC(t) follows Heagerty (cases T <= t) where timeROC uses T < t; reverse-KM tie rule differs slightly from prodlim (tolerance 2e-3); Fine-Gray vs crr within 5e-3.
+- Dependencies: `glmnet`, `mice`, `geepack`, `cmprsk`, `ranger`, `lme4` added to Imports and `desktop/r/setup.R`; optional/test packages in Suggests. Owner's R library lacks `geepack` (setup.R check reports it); GEE shows an install note until installed. Licence note: glmnet is GPL-2 (see WORKFLOW_DESIGN.md 3.7).
+- Tests: full suite with the reference library: 222 blocks, 5,159 checks, 0 failures/warnings/skips. Browser: module opens, examples load per method, prediction model and competing risks run and render; no server errors.
+- Committed: no.
+- Not done: exported R scripts for advanced analyses (Excel + methods only, like other modules); the workflow feature itself.
+
+### 2026-11-27 — Claude Code (desktop app) — UX review and Phase 1 UI changes
+- Did: UX/UI review in the browser (`docs/UX_REVIEW.md`), then Phase 1:
+  - pinned Run bar on Analyze;
+  - Graph settings navigator (search, Essentials, one-section rail; all input ids unchanged, so no server changes);
+  - graph-type picker above the graph;
+  - click the title, an axis or the legend to open its settings (client side, Shiny coordmap);
+  - distinct Interactive / Print preview views (switch, coloured banner with the export size, paper look);
+  - Modules menu in the top bar (module pages are now `nav_panel`s inside `nav_menu`, not hidden panels);
+  - *Drosophila* assays listed in the sidebar (`navset_hidden` + `pwModNav`);
+  - minimum text size 12 px.
+- Changed files: `R/app_ui.R`, `R/app_server.R`, `R/app_drosophila.R`, `R/app_modules.R`, `R/app_biochem.R`, `R/app_advanced.R`, `inst/www/app.js`, `inst/www/styles.css`, `tests/testthat/test-ux-phase1.R` (new), `docs/UX_REVIEW.md` (new).
+- Tests: full suite passed (see the line below); browser checks at 1440 × 900 covered each item above, with no server errors.
+- Committed: no.
+- Next: owner review; then Phase 2 (command palette, results tabs, one module shell) and Phase 3 (design tokens, dark mode, lazy rendering).
+- Also (same day, owner request):
+  - Start-page module cards shortened to one line, with the full text in a tooltip.
+  - Modules grouped (Plan / Lab workflows / Statistics) on the Start page and in the menu.
+  - **Propensity score matching merged into Advanced analyses** ("Observational studies (causal)" with IPTW and mediation, `workspace = "psm"` in the registry). Its workspace page is unchanged, with "Back to Advanced analyses"; there is no separate Start card, and its menu item is hidden by CSS.
+  - Batch correction kept separate (a data-preparation workflow).
+  - Tests updated: `test-start-hub.R` now expects the Modules menu (this reverses the earlier "no Modules navbar item" rule) and `test-phase2.R` no longer expects `start_psm`.
+
+- Fixes after owner testing (27 Nov):
+  - Graph settings sections and the data drawer now tell Shiny when they become visible (`pwVis()`, which triggers "shown" on an element inside the page; Shiny ignores it on `body`). Before this, colour pickers, group order and the data grid stayed blank or greyed until revisited.
+  - Callouts were never drawn: `utils::modifyList()` drops the unnamed `annotations` list. Fixed with a new `merge_spec()` used by `build_plot()`, `point_map()`, `plot_script()` and project loading (pre-existing bug).
+  - Annotate redesigned: numbered how-to, "Pick on graph" / "Pick arrow tip" (the next click on the graph fills X/Y), and the label sits above the arrow's start.
+  - Canvas header wraps when the data drawer is open.
+  - Full suite: 225 blocks, 5,207 checks, 0 failures.
+- Annotate, second pass (owner feedback "nothing happens"): the label was only drawn after "Add callout", which sat below the fold. Now the callout being edited is drawn as soon as it has text and a position (debounced draft in `spec()`). "Keep it & add another" stores it and clears the fields; "Clear all" clears both.
+
+### 2026-11-28 — Claude Code (desktop app) — Owner feedback round (graph, navigation, Sankey, groups)
+- Did:
+  - "Gridlines, frame & aspect ratio" moved from Text & style into Axes, renamed "Plot area: gridlines, frame, background & aspect ratio".
+  - Back link on Data and Graph ("← Back to the plot gallery / all tests / the data layouts") after a Start sub-page pick; `keep_start_view` stops the Start tab resetting to home; the link clears when a table is loaded another way.
+  - Colour-scheme error fixed (`palette_colors()` with an empty scheme while inputs load).
+  - Clicking the graph now always opens the data drawer (whole table for graphs where a click cannot be traced to one value; previously 16 graph types and survival/multivariable/dataset clicks did nothing).
+  - New graphs: Sankey flow (contingency) and alluvial (dataset, chosen categorical columns as stages, colour by first/last stage or the category left; flows split by path so colours stay traceable); own implementation, no new package (`R/plots_gallery.R`).
+  - Make groups (`R/stratify.R`, Data toolbar and Graph link for multivariable graphs): median, thirds, quarters, own cut-offs, fold change; preview histogram, group sizes and cautions (royston2006, new verified altman1994); on multivariable tables the new column can become the grouping.
+- Tests: new `tests/testthat/test-graph-extras.R`; full suite (see below).
+- Committed: no.
+
+- Full suite (28 Nov): 229 blocks, 5,221 checks, 0 failures/warnings; 8 skips = advanced-analysis comparisons whose reference packages were not installed (the scratch reference library had been cleared; reinstall per `tools/audit/README.md` to run them). Browser checks: Sankey and alluvial examples, Back to the plot gallery, Make groups on the metabolomics example (heatmap grouped High/Low), heatmap click opens the data drawer; no server errors.
+- Same day, follow-up: heatmap "Order of samples" (cluster all / group by the grouping column and cluster within each group / group, table order / no clustering; `heatmap_col_order()`, `heatmap_col_mode()`; white lines between groups; also used by the R-script export). New "Group samples by" selector at the top of the Type options for heatmap, volcano, PCA, parallel and radar: moves the chosen text column first, so every multivariable graph and test uses it (with undo).
+
+### 2026-11-28 — Claude Code (desktop app) — Learn graphs, guided sample size planner, Model organisms
+- Learn → **Graphs explained** (`R/learn_graphs.R`, UI in `R/app_learn.R`): a card for each of the 61 gallery graphs (shows / how to read / use when / watch out / analysis / sources / open with example) and ten "ideas behind good graphs" with simulations. Graph page: (i) button "About this graph".
+- **Guided sample size planner** (`R/ss_guide.R`, `R/app_ss_guide.R`; first tab of Sample size & power): study system, what counts as n (biological vs technical replicates; cage/litter/clutch with design effect), question, effect source (smallest effect, pilot with SD upper 80% CL, literature, Cohen's d with warning), error rates. The output covers why this n, a sensitivity table, a power table and a technical-replicate table. It also writes a justification paragraph and reviewer Q&A, offers a .txt download, and can send the values to the calculator.
+- **Model organisms** module (`R/animal.R`; same registry and page code as Advanced analyses via the new `adv_module_ui()` / `adv_module_server()`):
+  - Mouse/rat: body weight, tumour growth, GTT/ITT, rotarod, Morris water maze, EPM/open field.
+  - Zebrafish: FET LC50/EC50, rates per replicate, light-dark locomotion, per-larva measures.
+  - ARRIVE 2.0 Essential 10 checklist.
+  - At the owner's request, the Drosophila assays are listed here too: each opens the existing workspace at that assay, with "Back to Model organisms". The separate Drosophila card is gone and its menu item hidden; Drosophila now has a fly icon (inline SVG).
+- 30 references checked on Crossref/PubMed. One was added and then removed as unused (Kraeuter 2019).
+- Fixed:
+  - `pwAnnPicked` JS handler had no argument; Shiny rejected it and the error stopped the rest of `app.js` (from 27 Nov).
+  - Page HTML is now cached (`cached_page_ui()` in `R/run_app.R`, used by `app.R` and `desktop/r/launch.R`). Rendering took ~2 s per request, so the preview's readiness polling kept R at 100% CPU and the app appeared frozen.
+  - Summaries now say "p < 0.0001" rather than "p = < 0.0001".
+- Tests: new `test-learn-graphs.R`, `test-ss-guide.R`, `test-animal.R`, checked against `t.test`, `oneway.test`, `kruskal.test`, `lmerTest`/`lme4`, `survival`, `MASS::dose.p`, `power.t.test` and simulation; updated `test-advanced.R`, `test-learn.R`, `test-start-hub.R`. Full-suite result below.
+- Browser check (1440 × 900): graph guide and idea demos, planner steps and plan, Model organisms (tumour growth run), Drosophila entry → workspace → back.
+- Committed: no.
+- Tests: full suite 256 blocks, 6,173 checks, 0 failures/warnings; 8 skips (Advanced comparisons whose reference packages are not installed; see `tools/audit/README.md`).
+- Same day, owner follow-up:
+  - Model organisms now opens on organism cards (Mouse & rat, Zebrafish, Drosophila, Report: ARRIVE 2.0), styled like the Start page cards.
+  - Each organism has its own workspace with its assays listed in the sidebar (no drop-down) and an organism switcher at the top. Drosophila keeps its existing workspace, which now has the same switcher.
+  - Built with `adv_workspace_ui(picker = "list")` and the `orgs` argument of `adv_module_server()`; `ANIMAL_ORGS` is in `R/adv_core.R`.
+  - Inline SVG icons for mouse and fly (Font Awesome has neither); the fly icon is also used in the sample size planner.
+  - Full suite: 257 blocks, 6,191 checks, 0 failures/warnings, 8 skips (reference packages not installed).
+- Owner feedback, second round (28 Nov):
+  - The organism workspaces now share the Drosophila layout: the sidebar holds the title ("Mouse & rat experimental assays"), "Back to Model organisms", the organism switcher and an icon list of assays. Each assay opens with its worked example already analysed, with data and tables on the left and graph and methods on the right (`adv_workspace_ui(picker = "list")`).
+  - Planner examples per study system (`SS_EXAMPLES`, `ss_example()`): question hints, outcome hint and starting values. Survival examples were changed to realistic effects, and fly lifespan and zebrafish survival count individuals.
+  - `ss_reality_check()` compares the planned n with the resource-equation range for the same design. The result is ok, near (up to 30% above) or high/low, with advice. It is not applied to human studies or to designs that count individuals.
+  - Still different from Drosophila: the generic workspaces have no "Adjust the graph" style panel (graphs export as drawn).
+  - Tests: full suite 259 blocks, 6,267 checks, 0 failures/warnings after fixing two outdated expectations in test-animal.R (re-run of that file passed); 8 skips (reference packages not installed).
+
+### 2026-11-28 — Claude Code (desktop app) — Verification and release 0.3.0
+- Numerical audit re-run (see `docs/AUDIT_2026-11-25.md`, "Re-run before release 0.3.0"). All results agree with the reference packages, apart from the documented differences. Two audit-script bugs and one unsuitable comparator (`coin` for weighted log-rank with ties) were fixed in `tools/audit/`.
+- Full suite with all reference packages: 260 blocks, 6,301 checks, 0 failures/warnings/skips.
+- GitHub Actions storage: deleted 40 artifacts (1.34 GB); `retention-days` 1/3 in `build.yml`.
+- Version 0.3.0; installers built locally as for 0.2.1, release uploaded as a **draft** (owner publishes).

@@ -9,17 +9,18 @@ GOAL_FOR_TABLE <- c(column = "compare", nested = "compare", grouped = "twoway", 
 
 assistant_server <- function(input, output, session, rv, ctx) {
   as <- shiny::reactiveValues(active = FALSE, raw = NULL, data = NULL, prof = NULL, log = NULL, name = NULL, types = list(), ver = 0,
-                              code = character(), from = NULL)
+                              code = character(), from = NULL, check = NULL)
   close_notif <- function() NULL
 
   start <- function(d, name, why = NULL) {
     d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
     names(d) <- make.unique(ifelse(is.na(names(d)) | names(d) == "", "Column", names(d)), sep = " ")
-    as$raw <- d; as$data <- d; as$name <- name; as$types <- list(); as$active <- TRUE; as$code <- character(); as$from <- why %||% "file"
+    as$raw <- d; as$data <- d; as$name <- name; as$types <- list(); as$active <- TRUE; as$code <- character(); as$from <- why %||% "file"; as$check <- NULL
     as$log <- data.frame(Column = character(), Change = character(), Cells = integer(), stringsAsFactors = FALSE)
     reprofile(); bslib::nav_select("nav", "data")
     pw_log("INFO", "assistant_open", rows = nrow(d), cols = ncol(d), from = why %||% "file")
   }
+  id_cols_of <- function() { p <- shiny::isolate(as$prof); if (is.null(p)) character() else names(p)[vapply(p, function(c) identical(c$type, "id"), TRUE)] }
   reprofile <- function() {
     p <- profile_dataset(as$data)
     for (c in intersect(names(as$types), names(p))) p <- set_column_type(p, as$data, c, as$types[[c]])
@@ -143,7 +144,9 @@ assistant_server <- function(input, output, session, rv, ctx) {
       shiny::div(class = "mt-3", shiny::strong(class = "small", "Count the values in a column (janitor::tabyl): spot typos and rare categories"),
         shiny::div(class = "d-flex gap-2 align-items-start mt-1", shiny::selectInput("cl_tabyl_col", NULL, nm, selected = c(tc, nm)[1], width = "260px"),
                    shiny::uiOutput("cl_tabyl"))),
-      if (!is.null(as$log) && nrow(as$log)) shiny::div(class = "mt-3", shiny::strong(class = "small", "Changes made (kept in the analysis record):"), shiny::HTML(knitr_table(as$log))))
+      if (!is.null(as$log) && nrow(as$log)) shiny::div(class = "mt-3", shiny::strong(class = "small", "Changes made (kept in the analysis record):"), shiny::HTML(knitr_table(as$log))),
+      transform_check_ui(as$check, "Checks on the last change"),
+      decision_topics_ui())
   })
   output$cl_tabyl <- shiny::renderUI({
     d <- as$data; c <- input$cl_tabyl_col; shiny::req(d, c %in% names(d))
@@ -160,7 +163,7 @@ assistant_server <- function(input, output, session, rv, ctx) {
                                                                           shiny::div(class = "table-responsive", shiny::HTML(knitr_table(utils::head(dd, 60)))))))
   })
   shiny::observeEvent(input$cl_apply, {
-    d <- as$data; shiny::req(d)
+    d <- as$data; shiny::req(d); d0 <- d
     opts <- list(empty = list(step = "empty"), names = list(step = "names", style = input$cl_names_style %||% "tidy"), squish = list(step = "squish"),
                  na_codes = list(step = "na_codes", codes = input$cl_na_values %||% "", columns = input$cl_na_cols), categories = list(step = "categories", columns = input$cl_cat_cols, target = input$cl_cat_target %||% "common"),
                  fill_down = list(step = "fill_down", columns = input$cl_fill_cols), excel_dates = list(step = "excel_dates", columns = input$cl_date_cols),
@@ -173,13 +176,14 @@ assistant_server <- function(input, output, session, rv, ctx) {
       list(d = d, log = log, code = code) }, error = function(e) { pw_log_error(e, "clean_failed", steps = paste(todo, collapse = "+"))
         shiny::showNotification(paste("Cleaning failed:", conditionMessage(e), paste(deparse(conditionCall(e)), collapse = " ")), type = "error"); NULL })
     shiny::req(res)
+    as$check <- tryCatch(transform_check(d0, res$d, "clean", id_cols = id_cols_of()), error = function(e) NULL)
     as$data <- res$d; as$log <- rbind(as$log, res$log); as$code <- c(as$code, res$code); as$types <- as$types[intersect(names(as$types), names(res$d))]
     reprofile(); pw_log("INFO", "clean_apply", steps = paste(todo, collapse = "+"))
     shiny::showNotification(sprintf("Cleaning applied: %d step%s, %d row%s \u00D7 %d column%s now.", length(todo), if (length(todo) == 1) "" else "s",
                                     nrow(res$d), if (nrow(res$d) == 1) "" else "s", ncol(res$d), if (ncol(res$d) == 1) "" else "s"), duration = 5)
   })
   shiny::observeEvent(input$cl_reset, {
-    shiny::req(as$raw); as$data <- as$raw; as$types <- list(); as$code <- character()
+    shiny::req(as$raw); as$data <- as$raw; as$types <- list(); as$code <- character(); as$check <- NULL
     as$log <- data.frame(Column = character(), Change = character(), Cells = integer(), stringsAsFactors = FALSE); reprofile()
     shiny::showNotification("Back to the original data; all changes undone.", duration = 4)
   })
@@ -227,7 +231,8 @@ assistant_server <- function(input, output, session, rv, ctx) {
         shiny::actionButton("as_reshape", "Change layout (long ↔ wide)…", class = "btn-outline-secondary", icon = shiny::icon("right-left")),
         shiny::actionButton("as_next1", "Next: choose roles →", class = "btn-outline-primary ms-auto")),
       if (!is.null(as$log) && nrow(as$log)) shiny::div(class = "mt-3", shiny::strong(class = "small", "Changes made (kept in the analysis record):"),
-                                                       shiny::HTML(knitr_table(as$log))))
+                                                       shiny::HTML(knitr_table(as$log))),
+      transform_check_ui(as$check, "Checks on the last change"))
   })
   shiny::observeEvent(input$as_apply, {
     p <- as$prof; d <- as$data; shiny::req(p)
@@ -245,7 +250,8 @@ assistant_server <- function(input, output, session, rv, ctx) {
       }
     }
     n0 <- nrow(as$log)
-    if (length(fx)) { af <- apply_fixes(d, p, do.call(rbind, fx)); as$data <- af$data; as$log <- rbind(as$log, af$log) }
+    if (length(fx)) { af <- apply_fixes(d, p, do.call(rbind, fx)); as$data <- af$data; as$log <- rbind(as$log, af$log)
+                      as$check <- tryCatch(transform_check(d, af$data, "clean", id_cols = id_cols_of()), error = function(e) NULL) }
     if (nrow(as$log) > n0) as$code <- c(as$code, paste0("# Done in Plotwise (Columns step), not scripted: ", as$log$Column[(n0 + 1):nrow(as$log)], ": ", as$log$Change[(n0 + 1):nrow(as$log)]))
     reprofile()
     shiny::showNotification(if (length(fx) || length(as$types)) "Changes applied. Check the columns again, then choose roles." else "Nothing to change.", duration = 3)
@@ -279,10 +285,19 @@ assistant_server <- function(input, output, session, rv, ctx) {
              else reshape_to_wide(d, if (nzchar(input$rs_id %||% "")) input$rs_id else NULL, input$rs_names_from, input$rs_values_from, input$rs_summarise %||% "none"),
              error = function(e) structure(list(msg = conditionMessage(e)), class = "rs_err"))
   })
+  rs_check <- shiny::reactive({
+    r <- rs_result(); if (inherits(r, "rs_err")) return(NULL)
+    ids <- id_cols_of()
+    tryCatch(if (input$rs_dir == "long") transform_check(as$data, r, "long", id_cols = intersect(ids, input$rs_id_cols %||% character()),
+                                                         value_cols = input$rs_value_cols, values_to = input$rs_values_to %||% "Value", names_to = input$rs_names_to %||% "Condition")
+             else transform_check(as$data, r, "wide", id_cols = if (nzchar(input$rs_id %||% "")) input$rs_id else character(),
+                                  values_from = input$rs_values_from, names_from = input$rs_names_from), error = function(e) NULL)
+  })
   output$rs_preview <- shiny::renderUI({
     r <- rs_result(); if (inherits(r, "rs_err")) return(shiny::div(class = "alert alert-warning small", r$msg))
     shiny::tagList(shiny::p(class = "small text-muted", sprintf("%d rows × %d columns (now %d × %d).", nrow(r), ncol(r), nrow(as$data), ncol(as$data))),
-                   shiny::HTML(knitr_table(utils::head(r, 8))))
+                   shiny::HTML(knitr_table(utils::head(r, 8))), transform_check_ui(rs_check(), "Checks before you apply"),
+                   if (identical(input$rs_dir, "wide") && !identical(input$rs_summarise %||% "none", "none")) decision_topic_ui("replicates"))
   })
   shiny::observeEvent(input$as_reshape, reshape_modal("long"))
   shiny::observeEvent(input$as_reshape_suggest, reshape_modal("long", suggest_long(as$data, as$prof)))
@@ -292,6 +307,7 @@ assistant_server <- function(input, output, session, rv, ctx) {
            else sprintf("Reshaped long → wide: one column per '%s'%s", input$rs_names_from, if (isTRUE(attr(r, "averaged") > 0)) sprintf(" (%d duplicate cells averaged)", attr(r, "averaged")) else "")
     as$log <- rbind(as$log, data.frame(Column = "(table)", Change = msg, Cells = nrow(r)))
     as$code <- c(as$code, paste("# Done in Plotwise, not scripted:", msg))
+    as$check <- rs_check()
     as$data <- as.data.frame(r, check.names = FALSE); as$types <- list(); reprofile(); shiny::removeModal()
     pw_log("INFO", "assistant_reshape", dir = input$rs_dir)
   })
@@ -380,4 +396,41 @@ assistant_server <- function(input, output, session, rv, ctx) {
     shiny::showNotification(id = "as_offer", duration = 12, shiny::span("This file has ", ncol(d), " columns. ",
       shiny::actionLink("as_from_import", "Open it in the data assistant"), " to check its columns and get a recommended analysis."))
   })
+}
+
+# ---- integrity checks and decision topics (UI helpers) ----------------------------------------
+#' Table of transform_check() results with status icons and notes
+transform_check_ui <- function(chk, title = "What changed") {
+  if (is.null(chk)) return(NULL)
+  ic <- function(s) switch(s, ok = shiny::icon("circle-check", class = "text-success"), warn = shiny::icon("triangle-exclamation", class = "text-warning"),
+                           shiny::icon("circle-info", class = "text-muted"))
+  t <- chk$table
+  shiny::div(class = paste("pw-integrity mt-2", if (chk$status == "warn") "pw-integrity-warn"),
+    shiny::strong(class = "small", shiny::icon("scale-balanced"), " ", title),
+    shiny::tags$table(class = "table table-sm small mb-1 mt-1",
+      shiny::tags$thead(shiny::tags$tr(lapply(c("", "Check", "Before", "After", ""), shiny::tags$th))),
+      shiny::tags$tbody(lapply(seq_len(nrow(t)), function(i) shiny::tags$tr(
+        shiny::tags$td(ic(t$Status[i])), shiny::tags$td(t$Check[i]), shiny::tags$td(t$Before[i]), shiny::tags$td(t$After[i]),
+        shiny::tags$td(class = "text-muted", t$Note[i]))))),
+    lapply(chk$notes, function(n) shiny::p(class = "small mb-1", shiny::icon("circle-exclamation", class = "text-warning"), " ", n)),
+    shiny::p(class = "small text-muted mb-0", transform_check_summary(chk)))
+}
+
+#' Explanation card for one decision topic (why it is not a cleaning step, what to do instead)
+decision_topic_ui <- function(key) {
+  t <- DECISION_TOPICS[[key]]; if (is.null(t)) return(NULL)
+  shiny::div(class = "pw-decision alert alert-warning small mt-2 mb-0",
+    shiny::strong(shiny::icon("scale-balanced"), paste0(" ", t$title, ": this is an analysis decision, not a cleaning step")),
+    shiny::p(class = "mb-1 mt-1", t$why),
+    shiny::p(class = "mb-1", shiny::strong("Instead: "), t$instead),
+    if (nzchar(decision_where_label(t$where))) shiny::p(class = "mb-1", shiny::icon("arrow-right"), " ", decision_where_label(t$where),
+                                                         if (t$where != "sensitivity") " (press 'Open blank table' to go there)."),
+    shiny::p(class = "pw-src mb-0", shiny::strong("Sources: "), paste(cite(t$refs), collapse = " • ")))
+}
+
+#' Collapsible list of every decision topic (shown on the cleaning step)
+decision_topics_ui <- function() {
+  shiny::tags$details(class = "pw-method mt-3", shiny::tags$summary(shiny::icon("scale-balanced"), " Not on this list: steps that are analysis decisions"),
+    shiny::p(class = "small text-muted mt-2", "Removing outliers, averaging replicates, filling in missing values, transforming to pass a normality test, normalising expression data and choosing variables by p value all change the result. Plotwise does not do them as cleaning steps. Here is why, and where each is handled:"),
+    lapply(names(DECISION_TOPICS), decision_topic_ui))
 }
