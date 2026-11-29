@@ -2387,7 +2387,7 @@ app_server <- function(input, output, session) {
 
   # ---- experimental design: declaration, analysis level, override -------------------------
   dz <- design_server(input, output, session, rv, list(load_table = load_table, remember = remember, rerun_last = rerun_last))
-  study_server(input, output, session, rv, list(remember = remember))     # describe your study (R/app_study.R)
+  study_server(input, output, session, rv, list(remember = remember, pin_plot = pin_panel, load_table = load_table))   # describe your study (R/app_study.R)
 
   # ---- data assistant (mixed column types, reshaping, recommendation) -----------------------
   assistant <- assistant_server(input, output, session, rv, list(load_table = load_table,

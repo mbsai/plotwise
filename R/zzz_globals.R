@@ -24,4 +24,4 @@ utils::globalVariables(c("Loading p(corr)",
   "val", "Val", "value", "Value", "var", "variable", "Variable", "VIP", "vjust", "w", "When", "x",
   "x_pos", "x0", "x1", "xend", "xmax", "xmin", "xs", "y", "Y", "y_end", "y_lbl", "y_top", "y_val",
   "y0", "y1", "yend", "ymax", "ymid", "ymin", "ZT_dbl", "ZT_h"
-))
+, ".lo", ".hi"))

@@ -1,8 +1,9 @@
 # Study design engine: flexible tables, declared designs, rule-based analysis and graphs
 
-Status: phases 1 and 2 built on 29 Nov 2026 (section 7 and section 4, "Built"); phases 3-5 are
-proposals. Owner
-decisions are listed in section 9.
+Status: all five phases built (phases 1-2 on 29 Nov 2026, released in 0.4.0; phases 3-5 on 30 Nov
+2026). Decisions taken with the owner's go-ahead ("do all the phases"): `lme4` moved to Imports;
+`glmmTMB` not used; blocks with 5 or more levels are random effects (labelled Plotwise convention);
+the study path runs beside the module analyses.
 
 ## 1. The problem
 
@@ -169,6 +170,27 @@ Model fitting:
 - Checks per model: residuals (Gaussian), overdispersion (counts, binomial), singular fits,
   convergence warnings shown in plain words, never hidden.
 
+**Built 30 Nov 2026 (phase 3).** `R/study_analysis.R`: `study_model_spec()` (rules -> family,
+engine, terms, reasons, references), `study_fit()` (lm, nlme::lme, lme4::lmer/glmer/glmer.nb,
+glm, MASS::glm.nb, quasi-binomial, MASS::polr, survival::coxph), `study_tests()` (Type III,
+sum-to-zero contrasts), `study_contrasts()` (emmeans, Tukey), `study_checks_model()`,
+`study_analyse()` (all outcomes, Holm across outcomes), `study_methods()`, `study_script()`
+(standalone R script), `study_record()`. Conventions (labelled in the output): repeated variable
+with up to 6 values as categories, otherwise a linear trend; blocks with 5+ levels random;
+overdispersion above 1.5 switches Poisson to negative binomial and binomial to quasi-binomial;
+interactions among the first 3 design factors; when a factor combination is empty the model keeps
+main effects only. An ordinal outcome with several rows per unit is refused with an explanation.
+Interface: "Analyse this design" (sidebar summary) and "Save and analyse" (dialog) open the
+results: model and formula, reasons, tests, estimated means and Tukey comparisons, checks, graph,
+methods, R script, Excel. Tested against direct fits (`oneway.test`, `nlme::lme`, `lme4::glmer` +
+`car::Anova`, `MASS::glm.nb`, `survival::coxph`, `emmeans`) and by re-running the exported script
+(`tests/testthat/test-study-analysis.R`).
+
+**Built 30 Nov 2026 (phase 4).** `R/study_plot.R`: `study_plot()` applies the graph rules below
+(units as points, sub-samples averaged, lines per unit over time, model means with 95% CI,
+proportions for x-out-of-n, panels for extra factors); `study_plot_km()` for time to event.
+Export, pin to figure.
+
 ## 6. Choosing the graph (rules)
 
 From the same description:
@@ -236,6 +258,14 @@ Modules then split into two kinds of step:
 - **Presets** replace fixed templates: starting columns, pre-set roles, outcome kind, suggested
   graph and the assay's references. A preset is a starting point; the user can add any factor or
   column and the general rules take over.
+
+**Built 30 Nov 2026 (phase 5).** Each Drosophila "Match your columns" panel and each organism
+workspace has "Analyse with your study design": the table (after the user's column matching)
+opens on the Data page as a Dataset table with its study description pre-filled by
+`guess_study()` (`session$userData$pw_open_study()` in `R/app_study.R`). The assay pages keep
+their own analyses; the study path is for designs they do not cover (extra factors, batches,
+repeated ages). Assay-specific derived measures (DAM sleep, periodograms, A50, kinetics) stay in
+the modules.
 
 ## 8. Phases, tests and size
 

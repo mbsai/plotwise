@@ -216,10 +216,15 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
     d <- shiny::isolate(av$data); if (is.null(d)) return(NULL)
     bslib::accordion(open = open, class = "mb-3",
       bslib::accordion_panel(sprintf("Data: %s (%s rows \u00d7 %d columns)", av$name %||% "", format(nrow(d), big.mark = ","), ncol(d)), icon = shiny::icon("table"),
+        if (!is.null(orgs)) shiny::div(class = "d-flex align-items-center gap-2 mb-2",
+          shiny::actionButton(ns("study_go"), "Analyse with your study design", icon = shiny::icon("sitemap"), class = "btn-sm btn-outline-primary"),
+          shiny::span(class = "small text-muted", "Opens this table on the Data page with its design filled in, for designs this assay page does not cover.")),
         if (nrow(d) * ncol(d) <= 60000) rhandsontable::rHandsontableOutput(ns("hot"))
         else shiny::p(class = "small text-muted", "Large table: not shown for editing. Edit the file and import it again.")))
   }
   output[[ns("data_card")]] <- shiny::renderUI({ av$ver; data_panel(open = FALSE) })
+  shiny::observeEvent(input[[ns("study_go")]], { open <- session$userData$pw_open_study
+    if (is.function(open) && is.data.frame(av$data)) open(av$data, ADV_METHODS[[method()]]$label) })
   output[[ns("hot")]] <- rhandsontable::renderRHandsontable({ av$ver; d <- shiny::isolate(av$data); shiny::req(d); mod_grid(d, height = 320) })
   mod_grid_edit(input, output, session, ns("hot"), function() av$data, function(d, info = NULL) {
     x <- collect()

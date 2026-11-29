@@ -14,16 +14,16 @@ Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-
 | Item | State |
 |---|---|
 | Project | Plotwise: free, open-source guided statistics and publication graphs (R/Shiny in a Tauri 2 desktop shell). No AI in the product |
-| Version | `0.3.0` (`DESCRIPTION`, `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`) |
+| Version | `0.4.0` (`DESCRIPTION`, `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`) |
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
 | Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
-| Branch | `main`, pushed to `origin/main` at `1bc6d34` (v0.3.0); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
+| Branch | `main`, pushed to `origin/main` at `9b46ac1` (v0.4.0); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
 | Codebase & test baseline | `60` R files (`32,871` lines), `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `61` gallery graphs. Full test results: see the 28 Nov progress-log entry |
-| Latest release | **v0.3.0** (published 28 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.3.0, tag on `1bc6d34`. Built locally like 0.2.1; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.3.0/` and `dist/0.3.0/` |
+| Latest release | **v0.4.0** (published 29 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.4.0, tag on `9b46ac1`. Built locally like 0.3.0; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.4.0/` and `dist/0.4.0/` |
 | CI | GitHub Actions storage was full (40 old build artifacts, 1.34 GB, over the 500 MB of GitHub Free for private repositories). Deleted all 40 on 28 Nov; the workflow now keeps artifacts 1-3 days (`retention-days`). Billing for minutes is still the owner's to check |
-| Uncommitted files | Everything up to v0.3.0 is committed (`1bc6d34`) except this handoff update. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
-| Current focus | R package for CRAN/JSS: steps 1-2 done (valid package; public R API with S3 classes, help pages, vignette), uncommitted. Next: replication script, then CRAN once the repo is public |
+| Uncommitted files | Everything up to v0.4.0 is committed (`9b46ac1`) except this handoff update. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
+| Current focus | Study design engine (`docs/STUDY_DESIGN_ENGINE.md`): phases 1-2 built and released in 0.4.0; next phase 3 (analysis chosen from the study description). Package/JSS work: replication script next |
 
 ---
 
@@ -578,4 +578,22 @@ Template:
 - Tests: new `tests/testthat/test-study.R`. Browser (background tab): oxide example -> Lot recognised as the unit (8 lots, 4 per group), changing a role updates the read-back, Save shows the sidebar summary; no server errors.
 - Not done: phase 3 (analysis chosen from the description), the panel in the modules (phase 5).
 - Committed: no.
+
+### 2026-11-29 — Claude Code (desktop app) — Release 0.4.0
+- Did: before release, full suite 290 blocks, 6,532 checks, 0 failures/warnings, 9 skips; `R CMD check --as-cran` 0 errors, 0 warnings, same 2 environmental notes. Version 0.4.0 in DESCRIPTION, package.json/lock, Cargo.toml/Cargo.lock, tauri.conf.json. Committed `9b46ac1` and pushed (owner asked to commit, push and publish). Installers built locally as for 0.3.0 (macOS universal; Linux in Docker `plotwise-linux-builder:u22`; Windows via cargo-xwin, Homebrew makensis crashed again, compiled with NSIS 3.09 in `ubuntu:24.04`, then `tauri signer sign`). All bundles contain the 66 R files (Windows 68 incl. the two launcher scripts). `latest.json` written; published v0.4.0 as latest with 10 files; copies in `/Volumes/ExtremeSSD/plotwise_builds/0.4.0/` and `dist/0.4.0/`.
+- Not done: installers not run on Windows/Linux machines; not code-signed/notarised; the in-app update check needs the repository to be public.
+- Committed: `9b46ac1` (this entry and the snapshot lines are uncommitted).
+
+- After release (same day): `guess_study_tbl()` marks a time-like factor that changes within each unit as Repeated (Age in the chick example) and Dataset predictors as factors/covariates; read-back no longer describes repeated measures when no unit is chosen (new check "Repeated without a unit"). Tests added to `test-study.R`. Not committed.
+
+### 2026-11-30 — Claude Code (desktop app) — Study design engine, phases 3-5; release 0.5.0
+- Owner: "Do all the phases and commit and release". Defaults used (proposed earlier, not objected to): `lme4` moved from Suggests to Imports; `glmmTMB` not used; blocks with 5+ levels random (labelled convention); the study path runs beside the module analyses.
+- Phase 3, `R/study_analysis.R`: rules from the study description to the model (lm; nlme::lme or lme4::lmer with a unit random intercept; binomial/Poisson/negative-binomial/quasi-binomial GLM or GLMM; polr; coxph with clustering), formula built from the roles and shown, Type III tests with sum-to-zero contrasts, emmeans + Tukey, checks (residuals, spread, dispersion, PH, singular fit), Holm across outcomes, methods text, standalone R script, Excel. Empty factor combinations: main effects only. Ordinal outcome with repeated rows: refused with an explanation.
+- Phase 4, `R/study_plot.R`: units as points (sub-samples averaged), lines per unit over time, model means with 95% CI, proportions for x out of n, panels for extra factors, Kaplan-Meier for time to event.
+- Phase 5: "Analyse with your study design" in every Drosophila match panel and in the organism workspaces opens the (column-matched) table on the Data page with the study pre-filled (`session$userData$pw_open_study`).
+- Interface: "Analyse this design" (sidebar) and "Save and analyse" (dialog) in `R/app_study.R`.
+- References: `matthews1990`, `bolker2009` added (verified on Crossref on 29 Nov); `docs/REFERENCES.md` regenerated.
+- Tests: new `tests/testthat/test-study-analysis.R` (vs `oneway.test`, direct `nlme::lme` marginal F, `lme4::glmer` + `car::Anova`, `glm`, `MASS::glm.nb`, `survival::coxph`, `emmeans`; exported scripts re-run and give the same coefficients). Full suite: 301 blocks, 6,570 checks, 0 failures/warnings, 9 skips. `R CMD check --as-cran`: 0 errors/warnings, 2 environmental notes (after declaring `.lo`/`.hi` globals).
+- Browser (background tab): chick example -> Save and analyse -> linear mixed model results, graph and methods; Drosophila climbing -> Analyse with your study design -> Data page with the design read correctly -> binomial mixed model.
+- Version 0.5.0; committed, pushed and released (see the next entry for the hash and files).
 

@@ -152,6 +152,8 @@ REFS <- list(
   festing2002    = "Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.",
   lazic2018      = "Lazic SE, Clarke-Williams CJ, Munaf\u00F2 MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.",
   warton2011     = "Warton DI, Hui FKC. The arcsine is asinine: the analysis of proportions in ecology. Ecology. 2011;92(1):3-10. doi:10.1890/10-0340.1",
+  matthews1990   = "Matthews JN, Altman DG, Campbell MJ, Royston P. Analysis of serial measurements in medical research. BMJ. 1990;300(6719):230-235. doi:10.1136/bmj.300.6719.230",
+  bolker2009     = "Bolker BM, Brooks ME, Clark CJ, Geange SW, Poulsen JR, Stevens MHH, White JSS. Generalized linear mixed models: a practical guide for ecology and evolution. Trends Ecol Evol. 2009;24(3):127-135. doi:10.1016/j.tree.2008.10.008",
   aarts2014      = "Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S. A solution to dependency: using multilevel analysis to accommodate nested data. Nat Neurosci. 2014;17:491-496.",
   murtaugh2007   = "Murtaugh PA. Simplicity and complexity in ecological data analysis. Ecology. 2007;88(1):56-62. doi:10.1890/0012-9658(2007)88[56:SACIED]2.0.CO;2",
   barr2013       = "Barr DJ, Levy R, Scheepers C, Tily HJ. Random effects structure for confirmatory hypothesis testing: keep it maximal. J Mem Lang. 2013;68(3):255-278. doi:10.1016/j.jml.2012.11.001",

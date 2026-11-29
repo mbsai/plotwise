@@ -17,7 +17,7 @@ copy of this repository and start the app with `run_app()`:
 ```r
 install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales", "car",
                    "rstatix", "emmeans", "survival", "boot", "patchwork", "pROC", "readxl",
-                   "writexl", "jsonlite", "nlme", "MASS", "zip"))
+                   "writexl", "jsonlite", "nlme", "MASS", "zip", "lme4"))
 install.packages("path/to/plotwise", repos = NULL, type = "source")
 plotwise::run_app()
 ```
@@ -25,7 +25,7 @@ plotwise::run_app()
 Optional packages (listed under `Suggests` in `DESCRIPTION`; Plotwise says when one is needed):
 `svglite` (SVG export), `ggrepel` (labels that avoid each other), `janitor` (snake/Title/Sentence
 column-name styles), `lubridate` (reading text as dates), and for advanced analyses `glmnet`, `mice`,
-`geepack`, `cmprsk`, `ranger`, `lme4`, `JMbayes2`, `MatchIt`, `optmatch`, and the Bioconductor packages
+`geepack`, `cmprsk`, `ranger`, `JMbayes2`, `MatchIt`, `optmatch`, and the Bioconductor packages
 `limma`, `sva`, `edgeR`, `DESeq2` and `mixOmics` (install with `BiocManager::install()`). The desktop
 app installs the common ones automatically.
 
@@ -60,6 +60,22 @@ Rscript -e "testthat::test_dir('tests/testthat')"
 ```bash
 R CMD build . && R CMD check --as-cran plotwise_*.tar.gz
 ```
+
+## Describe your study, and let the design choose the analysis
+
+On the Data page, **Describe your study** asks what each column is: the outcome (a measurement, a
+count, yes / no, x out of n, a score, or time to event), the factors, the experimental unit and any
+sub-units, what is repeated over time, batches and covariates. Plotwise guesses, you confirm; it
+reads the design back in plain words, draws it and checks it (too few units per group, a batch
+confounded with a group, counts above their total, missing combinations, labels that change within
+a unit). **Analyse this design** then picks the model by explicit rules: a linear model, a linear
+mixed model with the unit as a random effect, a binomial model for x out of n, Poisson or negative
+binomial for counts, logistic for yes / no, proportional odds for scores, or Cox for time to event.
+The formula is shown, terms get Type III tests, groups are compared with Tukey-adjusted estimated
+means (emmeans), the graph shows one point per unit with the model estimates, and the methods text
+and a standalone R script are written for you. Assay pages (Drosophila, mouse, zebrafish) can send
+their table here with **Analyse with your study design** when a lab adds factors, batches or time
+points that the assay page does not cover.
 
 ## Converting time units
 

@@ -196,7 +196,7 @@ mod_grid_edit <- function(input, output, session, grid_id, get, set) {
 # "Match your columns" for an assay whose analysis looks columns up by name (assay_schema()).
 # Shows one drop-down per column the analysis uses, pre-filled with guess_col_map(); roles that
 # define groups accept several columns, which are combined (e.g. Genotype and Sex).
-col_match_ui <- function(id_prefix, schema, d, map) {
+col_match_ui <- function(id_prefix, schema, d, map, prefix = NULL, key = NULL) {
   if (!nrow(schema) || !is.data.frame(d)) return(NULL)
   ch <- c("(not in my table)" = "", names(d))
   n_ok <- sum(vapply(schema$role, function(r) length(map[[r]]) && any(nzchar(map[[r]])), TRUE))
@@ -205,6 +205,11 @@ col_match_ui <- function(id_prefix, schema, d, map) {
       shiny::p(class = "small text-muted mb-2", "Use your own column names: tell Plotwise which column holds what.",
                if (any(schema$groupable)) "To compare groups made of two factors (for example Genotype and Sex), choose both under Group.",
                "Add, rename or remove columns by right-clicking the table."),
+      if (any(schema$groupable) && !is.null(prefix)) shiny::div(class = "d-flex align-items-center gap-2 mb-2",
+        shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary",
+          onclick = sprintf("Shiny.setInputValue('%sstudy_go', '%s', {priority: 'event'})", prefix %||% "", key %||% ""),
+          shiny::icon("sitemap"), " Analyse with your study design"),
+        shiny::span(class = "small text-muted", "Opens this table on the Data page with its design filled in: add factors, batches or time points and Plotwise chooses the model and the graph.")),
       shiny::div(class = "row g-2", lapply(seq_len(nrow(schema)), function(i) {
         r <- schema$role[i]; id <- paste0(id_prefix, "_", i)
         shiny::div(class = "col-6",
@@ -221,8 +226,15 @@ col_match_server <- function(input, output, grid_id, key, get, schema_of, prefix
   shiny::observe(shape(c(key(), names(get(key())))))
   output[[paste0(grid_id, "_match")]] <- shiny::renderUI({
     sh <- shape(); shiny::req(sh); k <- sh[1]; sc <- schema_of(k); d <- shiny::isolate(get(k))
-    col_match_ui(paste0(prefix, k), sc, d, shiny::isolate(col_match_value(input, paste0(prefix, k), sc, d)))
+    col_match_ui(paste0(prefix, k), sc, d, shiny::isolate(col_match_value(input, paste0(prefix, k), sc, d)), prefix = prefix, key = k)
   })
+  # "Analyse with your study design": this table, with the user's column matching, on the study path
+  shiny::observeEvent(input[[paste0(prefix, "study_go")]], {
+    k <- input[[paste0(prefix, "study_go")]]; if (!identical(k, key())) return()
+    d <- col_match_data(input, prefix, k, get(k), schema_of(k))$data
+    open <- shiny::getDefaultReactiveDomain()$userData$pw_open_study
+    if (is.function(open) && is.data.frame(d)) open(d, gsub("_", " ", k))
+  }, ignoreInit = TRUE)
   invisible(NULL)
 }
 

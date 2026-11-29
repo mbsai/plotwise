@@ -82,3 +82,11 @@ test_that("Plotwise table layouts give their known roles", {
   lu <- example_table("lung"); g2 <- guess_study_tbl(lu); expect_identical(g2$kind[1], "time_event"); expect_identical(g2$partner[1], names(lu$data)[2])
   bw <- example_table("birthwt_reg"); g3 <- guess_study_tbl(bw); expect_identical(g3$role[g3$column == bw$roles$outcome], "outcome")
 })
+
+test_that("repeated measures without a unit are flagged, not described", {
+  d <- data.frame(Diet = rep(c("A", "B"), each = 6), Age = rep(c(0, 10, 21), 4), Y = 1:12)
+  st <- new_study(study_roles_df(names(d), c("factor", "repeated", "outcome"), c(NA, NA, "number")))
+  expect_identical(check_status(study_checks(d, st), "Repeated without a unit"), "bad")
+  expect_true(any(grepl("no unit is chosen", describe_study(d, st))))
+  expect_false("Within each unit" %in% vapply(study_levels(d, st), `[[`, "", "label"))
+})

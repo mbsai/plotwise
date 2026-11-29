@@ -106,8 +106,16 @@ guess_study_tbl <- function(tb) {
       if (length(r$time) && length(r$event) && nzchar(r$time %||% "")) { set(r$time, "outcome", "time_event", r$event); set(r$event, "event") }
       else if (length(r$outcome) && nzchar(r$outcome %||% "")) { k <- (tb$types %||% list())[[r$outcome]] %||% "number"
         set(r$outcome, "outcome", if (k %in% c("count", "binary", "ordinal")) k else "number") }
-      if (length(r$id) && nzchar(r$id %||% "")) set(r$id, "unit") },
+      if (length(r$id) && nzchar(r$id %||% "")) set(r$id, "unit")
+      for (x in intersect(r$predictors %||% character(), nm)) {      # chosen predictors: categories are factors, numbers covariates
+        k <- (tb$types %||% list())[[x]] %||% (if (is.numeric(d[[x]])) "number" else "category")
+        set(x, if (k %in% c("number", "count")) "covariate" else "factor") } },
     NULL)
+  # a factor that is time-like and changes within each unit is the repeated variable (e.g. Age in a growth study)
+  u <- g$column[g$role == "unit"][1]
+  if (!is.na(u) && !any(g$role == "repeated")) for (f in g$column[g$role == "factor"]) {
+    if (has_word(f, STUDY_WORDS$repeated) && all(tapply(trimws(as.character(d[[f]])), trimws(as.character(d[[u]])), function(x) length(unique(x))) > 1)) { set(f, "repeated"); break }
+  }
   attr(g, "unit_restart") <- if (identical(tb$type, "nested")) FALSE else guess_unit_restart(d, g) || isTRUE(restart)
   g
 }
@@ -164,7 +172,7 @@ study_structure <- function(d, st) {
   per_cell <- table(factor(unit_cell, levels = unique(cell)))
   all_cells <- if (length(between)) prod(vapply(between, function(f) length(unique(ch(f))), 0L)) else 1L
   rows_per_unit <- as.integer(table(unit_id))
-  list(n_rows = nrow(d), unit = u, n_units = length(unique(unit_id)), between = between, within = fac[within], partly_within = fac[partly],
+  list(n_rows = nrow(d), unit = u, unit_id = unit_id, n_units = length(unique(unit_id)), between = between, within = fac[within], partly_within = fac[partly],
        per_cell = per_cell, n_cells = length(per_cell), all_cells = all_cells, rows_per_unit = rows_per_unit,
        repeated = rep_c, n_repeated = if (!is.na(rep_c)) length(unique(ch(rep_c))) else 0L,
        repeated_per_unit = if (!is.na(rep_c)) as.integer(tapply(ch(rep_c), unit_id, function(x) length(unique(x)))) else integer(),
@@ -191,7 +199,9 @@ describe_study <- function(d, st, s = study_structure(d, st)) {
   if (length(s$within)) out <- c(out, sprintf("Measured within each %s: %s (every %s gets more than one level).", un, paste(s$within, collapse = ", "), un))
   out <- c(out, if (is.na(s$unit)) sprintf("No experimental unit chosen: each of the %d rows is treated as an independent unit.", s$n_rows)
                 else sprintf("Experimental unit: %s (%d %s; %s per group).", s$unit, s$n_units, uns, range_txt(as.integer(s$per_cell))))
-  if (!is.na(s$repeated)) out <- c(out, sprintf("Each %s was measured at %s values of %s (repeated measures).", un, range_txt(s$repeated_per_unit), s$repeated))
+  if (!is.na(s$repeated)) out <- c(out, if (is.na(s$unit)) sprintf("%s is marked as repeated, but no unit is chosen: choose the column that says which %s each row belongs to.", s$repeated, un)
+                                        else sprintf("Each %s was measured at %s %s of %s (repeated measures).", un, range_txt(s$repeated_per_unit),
+                                                     if (max(s$repeated_per_unit) == 1) "value" else "values", s$repeated))
   if (!is.na(s$sub)) out <- c(out, sprintf("Within each %s: %s %s (sub-units, not independent).", un, range_txt(s$sub_per_unit), plural_word(2, st$sub_name %||% "sub-unit")))
   else if (is.na(s$repeated) && !is.na(s$unit) && max(s$rows_per_unit) > 1 && !length(s$within))
     out <- c(out, sprintf("Several rows per %s (%s) and no time column: measurements of the same %s, not independent (averaged per %s, or a mixed model).", un, range_txt(s$rows_per_unit), un, un))
@@ -219,6 +229,7 @@ study_checks <- function(d, st, s = study_structure(d, st)) {
     }
   }
   if (nrow(oc) > 1) add("Several outcomes", "warn", sprintf("%d outcomes: p values will be adjusted for multiple testing (Holm), or name one primary outcome.", nrow(oc)))
+  if (is.na(s$unit) && !is.na(s$repeated)) add("Repeated without a unit", "bad", sprintf("%s is repeated, but without a unit column Plotwise cannot tell which rows belong to the same %s. Choose the unit (or set %s to Factor).", s$repeated, un, s$repeated))
   if (is.na(s$unit)) add("Experimental unit", "warn", "No unit chosen: each row is assumed to be a different, independently treated animal, vial, culture or patient. If rows repeat the same unit, choose its column (Lazic et al. 2018).")
   else {
     m <- if (length(s$per_cell)) min(s$per_cell) else 0
@@ -257,7 +268,7 @@ study_levels <- function(d, st, s = study_structure(d, st)) {
   if (length(s$between)) lv[[length(lv) + 1]] <- list(label = "Groups", text = sprintf("%s: %d", paste(s$between, collapse = " \u00d7 "), s$n_cells))
   if (length(s$blocks)) lv[[length(lv) + 1]] <- list(label = "Batches", text = paste(sprintf("%s: %d", s$blocks, s$n_blocks), collapse = "; "))
   lv[[length(lv) + 1]] <- list(label = "Unit", text = if (is.na(s$unit)) sprintf("each row (%d)", s$n_rows) else sprintf("%s: %d (%s per group)", un, s$n_units, range_txt(as.integer(s$per_cell))))
-  if (length(s$within) || !is.na(s$repeated)) lv[[length(lv) + 1]] <- list(label = "Within each unit",
+  if (!is.na(s$unit) && (length(s$within) || !is.na(s$repeated))) lv[[length(lv) + 1]] <- list(label = "Within each unit",
     text = paste(c(if (!is.na(s$repeated)) sprintf("%s: %s values", s$repeated, range_txt(s$repeated_per_unit)), if (length(s$within)) sprintf("%s (every level)", paste(s$within, collapse = ", "))), collapse = "; "))
   if (!is.na(s$sub)) lv[[length(lv) + 1]] <- list(label = "Sub-units", text = sprintf("%s: %s per %s", st$sub_name %||% s$sub, range_txt(s$sub_per_unit), un))
   lv[[length(lv) + 1]] <- list(label = "Measured", text = if (nrow(oc)) paste(ifelse(oc$kind == "x_of_n", sprintf("%s / %s", oc$column, oc$partner), oc$column), collapse = "; ") else "(choose the outcome)")

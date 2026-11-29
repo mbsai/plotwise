@@ -1,6 +1,6 @@
 [package]
 name = "plotwise"
-version = "0.4.0"
+version = "0.5.0"
 description = "Plotwise: guided statistics and graphs"
 edition = "2021"
 
