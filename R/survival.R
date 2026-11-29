@@ -7,7 +7,7 @@ surv_fit <- function(l, reverse = FALSE) {
   else survival::survfit(survival::Surv(time, ev) ~ 1, data = d)
 }
 
-#' Median (95% CI) table from a survfit, one row per group
+# Median (95% CI) table from a survfit, one row per group
 surv_medians <- function(fit, l, label = "Median survival") {
   tab <- summary(fit)$table
   if (is.null(dim(tab))) tab <- t(as.matrix(tab))
@@ -78,7 +78,7 @@ run_survival <- function(tbl, test, alpha, opts = list()) {
   s <- sprintf("%s: median survival %s; %d of %d had the event.", med$Group,
                mapply(fmt_median, med$`Median survival`, med$`CI lower`, med$`CI upper`, unit), med$Events, med$n)
   rep_med <- paste(sprintf("%s %s", med$Group, ifelse(is.na(med$`Median survival`), "not reached",
-                                                      sprintf("%s %s (95%% CI %s–%s)", fmt_num(med$`Median survival`), unit,
+                                                      sprintf("%s %s (95%% CI %s\u2013%s)", fmt_num(med$`Median survival`), unit,
                                                               fmt_num(med$`CI lower`), ifelse(is.na(med$`CI upper`), "NR", fmt_num(med$`CI upper`))))),
                    collapse = ", ")
   if (k < 2) {
@@ -120,16 +120,16 @@ run_survival <- function(tbl, test, alpha, opts = list()) {
     post$Significant <- ifelse(post$p_adj < alpha, "Yes", "No"); post$Summary <- p_stars(post$p_adj)
   }
   chk <- survival_checks(tbl)
-  s <- c(s, sprintf("%s test: χ²(%d) = %.2f, %s. %s", tname, df, sd$chisq, p_phrase(p),
+  s <- c(s, sprintf("%s test: \u03c7\u00b2(%d) = %.2f, %s. %s", tname, df, sd$chisq, p_phrase(p),
                     if (p < alpha) "The survival curves differ significantly." else "No significant difference between the survival curves."),
          hr_txt,
          if (!inc_cox) "Cox hazard ratio estimation was turned off." else NULL,
          if (rho == 1) "The Peto-Peto weighted log-rank test (Harrington-Fleming rho = 1) weights early events more heavily by the estimated survival curve; it suits curves expected to separate early." else NULL,
          if (inc_cox && !chk$ph_ok) "Caution: hazards were not proportional, so the hazard ratio is an average over time and the curves may separate non-uniformly or cross." else NULL,
          if (p >= alpha) ns_caution else NULL)
-  rep <- sprintf("Median survival was %s. Survival differed %s between groups (%s test, χ²(%d) = %.2f, %s)%s.",
+  rep <- sprintf("Median survival was %s. Survival differed %s between groups (%s test, \u03c7\u00b2(%d) = %.2f, %s)%s.",
                  rep_med, if (p < alpha) "significantly" else "not significantly", if (rho == 1) "Peto-Peto weighted log-rank" else "log-rank", df, sd$chisq,
-                 p_phrase(p), if (inc_cox && k == 2) sprintf("; hazard ratio %.2f (95%% CI %.2f–%.2f)", hr$`Hazard ratio`[1], hr$`CI lower`[1], hr$`CI upper`[1]) else "")
+                 p_phrase(p), if (inc_cox && k == 2) sprintf("; hazard ratio %.2f (95%% CI %.2f\u2013%.2f)", hr$`Hazard ratio`[1], hr$`CI lower`[1], hr$`CI upper`[1]) else "")
   extra_list <- list(include_cox = inc_cox,
                      posthoc_name = if (!is.null(post)) paste("Pairwise", tname, "tests (Holm-adjusted)") else NULL)
   if (!is.null(hr)) extra_list$tables <- list(`Hazard ratios (Cox)` = hr)
@@ -173,7 +173,7 @@ rmst_compute <- function(l, tau = NULL, alpha = 0.05) {
   rm <- unname(st[, "rmean"]); se <- unname(st[, "se(rmean)"])
   qz <- stats::qnorm(1 - alpha / 2)
   tab <- data.frame(Group = lv, n = unname(st[, "records"]), Events = unname(st[, "events"]),
-                    `Horizon (τ)` = tau, RMST = rm, SE = se,
+                    "Horizon (\u03c4)" = tau, RMST = rm, SE = se,
                     `CI lower` = pmax(0, rm - qz * se), `CI upper` = pmin(tau, rm + qz * se),
                     check.names = FALSE, row.names = NULL)
   list(tau = tau, auto_tau = auto_tau, rmean = rm, se = se, table = tab, fit = fit)
@@ -186,10 +186,10 @@ run_rmst <- function(tbl, opts = list(), alpha = 0.05) {
   tau <- rc$tau; rm <- rc$rmean; se <- rc$se; desc <- rc$table; lv <- levels(l$group)
   qz <- stats::qnorm(1 - alpha / 2)
   if (k < 2) {
-    s <- c(sprintf("Single-group restricted mean survival time (RMST) up to τ = %s %s: %s %s (95%% CI %s to %s).",
+    s <- c(sprintf("Single-group restricted mean survival time (RMST) up to \u03c4 = %s %s: %s %s (95%% CI %s to %s).",
                    fmt_num(tau), unit, fmt_num(rm[1]), unit, fmt_num(desc$`CI lower`[1]), fmt_num(desc$`CI upper`[1])),
            "Add a Group column to compare RMST between groups.")
-    rep <- sprintf("Up to τ = %s %s, the restricted mean survival time was %s %s (95%% CI [%s, %s]).",
+    rep <- sprintf("Up to \u03c4 = %s %s, the restricted mean survival time was %s %s (95%% CI [%s, %s]).",
                    fmt_num(tau), unit, fmt_num(rm[1]), unit, fmt_num(desc$`CI lower`[1]), fmt_num(desc$`CI upper`[1]))
     return(new_result("rmst", main = desc, descriptives = desc, p = NA_real_, summary = s, report = rep,
                       effect = list(name = "RMST", value = rm[1], size = ""),
@@ -203,18 +203,18 @@ run_rmst <- function(tbl, opts = list(), alpha = 0.05) {
     rat <- if (rm[1] > 0) rm[2] / rm[1] else NA_real_
     se_lr <- if (rm[1] > 0 && rm[2] > 0) sqrt((se[1] / rm[1])^2 + (se[2] / rm[2])^2) else NA_real_
     rci <- if (is.finite(rat) && is.finite(se_lr)) exp(log(rat) + c(-1, 1) * qz * se_lr) else c(NA_real_, NA_real_)
-    main <- data.frame(Comparison = sprintf("%s \u2212 %s", lv[2], lv[1]), `Horizon (τ)` = tau,
+    main <- data.frame(Comparison = sprintf("%s \u2212 %s", lv[2], lv[1]), "Horizon (\u03c4)" = tau,
                        `RMST difference` = diff, `CI lower` = dci[1], `CI upper` = dci[2],
                        `RMST ratio` = rat, `Ratio CI lower` = rci[1], `Ratio CI upper` = rci[2],
                        z = z, `p value` = p, check.names = FALSE)
     s <- c(
-      sprintf("Time horizon τ = %s %s: mean event-free time was %s %s in %s vs %s %s in %s.",
+      sprintf("Time horizon \u03c4 = %s %s: mean event-free time was %s %s in %s vs %s %s in %s.",
               fmt_num(tau), unit, fmt_num(rm[1]), unit, lv[1], fmt_num(rm[2]), unit, lv[2]),
       sprintf("RMST difference (%s \u2212 %s) = %s %s (95%% CI %s to %s, %s); RMST ratio = %.2f (95%% CI %.2f to %.2f).",
               lv[2], lv[1], fmt_num(diff), unit, fmt_num(dci[1]), fmt_num(dci[2]), p_phrase(p), rat, rci[1], rci[2]),
-      "RMST does not assume proportional hazards: it equals the area under each Kaplan-Meier curve from 0 to τ and stays directly interpretable even when survival curves cross (Royston & Parmar 2013; Uno et al. 2014)."
+      "RMST does not assume proportional hazards: it equals the area under each Kaplan-Meier curve from 0 to \u03c4 and stays directly interpretable even when survival curves cross (Royston & Parmar 2013; Uno et al. 2014)."
     )
-    rep <- sprintf("Up to a truncation time of τ = %s %s, the restricted mean survival time was %s %s (95%% CI [%s, %s]) for %s and %s %s (95%% CI [%s, %s]) for %s, a difference of %s %s (95%% CI [%s, %s], %s; RMST ratio = %.2f).",
+    rep <- sprintf("Up to a truncation time of \u03c4 = %s %s, the restricted mean survival time was %s %s (95%% CI [%s, %s]) for %s and %s %s (95%% CI [%s, %s]) for %s, a difference of %s %s (95%% CI [%s, %s], %s; RMST ratio = %.2f).",
                    fmt_num(tau), unit, fmt_num(rm[1]), unit, fmt_num(desc$`CI lower`[1]), fmt_num(desc$`CI upper`[1]), lv[1],
                    fmt_num(rm[2]), unit, fmt_num(desc$`CI lower`[2]), fmt_num(desc$`CI upper`[2]), lv[2],
                    fmt_num(diff), unit, fmt_num(dci[1]), fmt_num(dci[2]), p_phrase(p), rat)
@@ -240,15 +240,15 @@ run_rmst <- function(tbl, opts = list(), alpha = 0.05) {
   post <- do.call(rbind, rows)
   post$p_adj <- stats::p.adjust(post$`p (unadjusted)`, method = "holm")
   post$Significant <- ifelse(post$p_adj < alpha, "Yes", "No"); post$Summary <- p_stars(post$p_adj)
-  main <- data.frame(Test = sprintf("Global RMST comparison (τ = %s)", fmt_num(tau)),
+  main <- data.frame(Test = sprintf("Global RMST comparison (\u03c4 = %s)", fmt_num(tau)),
                      `Chi-square` = Q, df = df, `p value` = p, check.names = FALSE)
-  s <- c(sprintf("Time horizon τ = %s %s across %d groups: overall χ²(%d) = %.2f, %s.", fmt_num(tau), unit, k, df, Q, p_phrase(p)),
+  s <- c(sprintf("Time horizon \u03c4 = %s %s across %d groups: overall \u03c7\u00b2(%d) = %.2f, %s.", fmt_num(tau), unit, k, df, Q, p_phrase(p)),
          sprintf("%s: RMST = %s %s (95%% CI %s to %s).", lv, fmt_num(rm), unit, fmt_num(desc$`CI lower`), fmt_num(desc$`CI upper`)),
          "Pairwise RMST differences are adjusted with Holm's step-down procedure.")
-  rep <- sprintf("Up to τ = %s %s, restricted mean survival times differed %s across the %d groups (χ²(%d) = %.2f, %s).",
+  rep <- sprintf("Up to \u03c4 = %s %s, restricted mean survival times differed %s across the %d groups (\u03c7\u00b2(%d) = %.2f, %s).",
                  fmt_num(tau), unit, if (p < alpha) "significantly" else "non-significantly", k, df, Q, p_phrase(p))
   new_result("rmst", main = main, posthoc = post, descriptives = desc, p = p, summary = s, report = rep,
-             effect = list(name = "Overall χ²", value = Q, size = ""),
+             effect = list(name = "Overall \u03c7\u00b2", value = Q, size = ""),
              extra = list(tau = tau, fit = rc$fit, unit = unit, posthoc_name = "Pairwise RMST differences (Holm-adjusted)"))
 }
 
@@ -275,12 +275,12 @@ plot_rmst <- function(tbl, spec, result = NULL) {
     ggplot2::geom_ribbon(data = step_area, ggplot2::aes(ymin = 0, ymax = surv * sc), alpha = 0.12, colour = NA) +
     ggplot2::geom_step(linewidth = spec$line_width * 1.3) +
     ggplot2::geom_vline(xintercept = tau, linetype = "dashed", colour = "grey35", linewidth = spec$line_width * 0.8) +
-    ggplot2::annotate("text", x = tau, y = 0.96 * sc, hjust = 1.08, label = sprintf("τ = %s", fmt_num(tau)),
+    ggplot2::annotate("text", x = tau, y = 0.96 * sc, hjust = 1.08, label = sprintf("\u03c4 = %s", fmt_num(tau)),
                       size = spec$base_size / 3.6, family = spec$font_family, colour = "grey25") +
     ggplot2::scale_colour_manual(values = cols, aesthetics = c("colour", "fill")) +
     ggplot2::scale_y_continuous(limits = c(0, sc), expand = ggplot2::expansion(mult = c(0.01, 0.03))) +
     ggplot2::labs(x = spec$x_title %||% attr(l, "time_name"), y = spec$y_title %||% if (isTRUE(spec$km_percent)) "Survival (%)" else "Survival",
-                  colour = NULL, fill = NULL, caption = sprintf("Shaded area = restricted mean survival time (RMST) up to τ = %s.", fmt_num(tau)))
+                  colour = NULL, fill = NULL, caption = sprintf("Shaded area = restricted mean survival time (RMST) up to \u03c4 = %s.", fmt_num(tau)))
   if (isTRUE(spec$sig_show) && !is.null(result) && identical(result$test, "rmst") && !is.na(result$p)) {
     p <- p + ggplot2::annotate("text", x = 0.02 * tau, y = 0.08 * sc, hjust = 0,
                                label = sprintf("RMST test p %s", p_eq(result$p)),

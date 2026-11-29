@@ -15,7 +15,7 @@
 PSM_DEFAULTS <- list(treat = NULL, treated = NULL, covs = NULL, outcome = NULL, method = "nearest", distance = "ps", exact = NULL,
                      ratio = 1, caliper = 0.2, replace = FALSE, order = "largest", seed = 42, alpha = 0.05)
 
-#' Does this column look like a category (text, factor, logical, or numbers with <= 2 values)?
+# Does this column look like a category (text, factor, logical, or numbers with <= 2 values)?
 psm_is_cat <- function(v) !is.numeric(v) || length(unique(stats::na.omit(v))) <= 2
 
 psm_prepare <- function(d, o) {
@@ -46,7 +46,7 @@ psm_guess_treated <- function(lv) {
   if (length(hit)) hit[1] else lv[2]
 }
 
-#' Expanded covariate matrix for balance: numeric as is, categories as one 0/1 column per level
+# Expanded covariate matrix for balance: numeric as is, categories as one 0/1 column per level
 psm_balance_matrix <- function(x, covs) {
   out <- list()
   for (cv in covs) {
@@ -62,8 +62,8 @@ psm_balance_matrix <- function(x, covs) {
 wmean <- function(x, w) sum(w * x) / sum(w)
 wvar <- function(x, w) { m <- wmean(x, w); sw <- sum(w); sum(w * (x - m)^2) / (sw - sum(w^2) / sw) }
 
-#' Standardised mean differences (fixed denominator: pooled SD before matching) and variance
-#' ratios, before and after matching.
+# Standardised mean differences (fixed denominator: pooled SD before matching) and variance
+# ratios, before and after matching.
 psm_balance <- function(B, t, w) {
   rows <- lapply(names(B), function(nm) {
     x <- B[[nm]]; bin <- all(x %in% c(0, 1))
@@ -82,10 +82,10 @@ psm_balance <- function(B, t, w) {
   do.call(rbind, rows)
 }
 
-#' Distance matrix (treated rows x control columns). Propensity score: |difference in the
-#' logit of the score|. Mahalanobis: on the covariates, scaled by the pooled within-group
-#' covariance. A caliper (on the logit of the score) and exact matching variables make
-#' forbidden pairs infinite.
+# Distance matrix (treated rows x control columns). Propensity score: |difference in the
+# logit of the score|. Mahalanobis: on the covariates, scaled by the pooled within-group
+# covariance. A caliper (on the logit of the score) and exact matching variables make
+# forbidden pairs infinite.
 psm_distance <- function(lp, t, X = NULL, distance = "ps", caliper = NULL, exact = NULL) {
   ti <- which(t == 1); ci <- which(t == 0)
   D <- if (distance == "mahalanobis") {
@@ -102,8 +102,8 @@ psm_distance <- function(lp, t, X = NULL, distance = "ps", caliper = NULL, exact
   D
 }
 
-#' Hungarian algorithm (minimum-cost assignment, rows <= columns). Returns, for each row, the
-#' column assigned to it. Vectorised over columns (O(n^2 m)); fine for a few thousand subjects.
+# Hungarian algorithm (minimum-cost assignment, rows <= columns). Returns, for each row, the
+# column assigned to it. Vectorised over columns (O(n^2 m)); fine for a few thousand subjects.
 lsap_min <- function(a) {
   n <- nrow(a); m <- ncol(a)
   u <- numeric(n + 1); v <- numeric(m + 1); p <- integer(m + 1); way <- integer(m + 1)   # position 1 = column/row 0
@@ -126,9 +126,9 @@ lsap_min <- function(a) {
   ans
 }
 
-#' Optimal matching: each treated subject gets `ratio` controls (fewer if not enough),
-#' minimising the total distance over all pairs (as optmatch::pairmatch, used by MatchIt's
-#' method = "optimal"). Forbidden (infinite) pairs are never used.
+# Optimal matching: each treated subject gets `ratio` controls (fewer if not enough),
+# minimising the total distance over all pairs (as optmatch::pairmatch, used by MatchIt's
+# method = "optimal"). Forbidden (infinite) pairs are never used.
 psm_optimal_mm <- function(D, ratio = 1) {
   nt <- nrow(D); nc <- ncol(D)
   fin <- D[is.finite(D)]; big <- if (length(fin)) (max(fin) + 1) * (nt * ratio + nc + 1) else 1
@@ -143,9 +143,9 @@ psm_optimal_mm <- function(D, ratio = 1) {
   t(apply(mm, 1, function(x) c(sort(x[!is.na(x)]), rep(NA_integer_, sum(is.na(x)))))) |> matrix(nrow = nt, dimnames = list(rownames(D), NULL))
 }
 
-#' Greedy nearest-neighbour matching (MatchIt's method = "nearest"): matching in rounds
-#' (every treated unit's 1st control, then the 2nd, ...), treated units in the chosen order of
-#' the propensity score, closest available control each time.
+# Greedy nearest-neighbour matching (MatchIt's method = "nearest"): matching in rounds
+# (every treated unit's 1st control, then the 2nd, ...), treated units in the chosen order of
+# the propensity score, closest available control each time.
 psm_greedy_mm <- function(D, ps_order, ratio = 1, replace = FALSE) {
   nt <- nrow(D); ci <- as.integer(colnames(D)); rn <- rownames(D)
   avail <- rep(TRUE, ncol(D)); mm <- matrix(NA_integer_, nt, ratio, dimnames = list(rn, NULL)); active <- rep(TRUE, nt)
@@ -160,7 +160,7 @@ psm_greedy_mm <- function(D, ps_order, ratio = 1, replace = FALSE) {
   mm
 }
 
-#' Weights (ATT) and matched-set ids from a match matrix (treated rows named by their index)
+# Weights (ATT) and matched-set ids from a match matrix (treated rows named by their index)
 psm_weights <- function(mm, t, replace = FALSE) {
   ti <- as.integer(rownames(mm))
   w <- numeric(length(t)); sub <- rep(NA_integer_, length(t))
@@ -180,14 +180,14 @@ psm_order <- function(score, order = "largest", seed = 42) {
          seq_len(n))
 }
 
-#' Nearest-neighbour matching on a single score (kept for simple use and tests)
+# Nearest-neighbour matching on a single score (kept for simple use and tests)
 psm_nearest <- function(dist, t, ratio = 1, caliper = NULL, replace = FALSE, order = "largest", seed = 42) {
   D <- psm_distance(dist, t, caliper = caliper)
   psm_weights(psm_greedy_mm(D, psm_order(dist[t == 1], order, seed), ratio, replace), t, replace)
 }
 
-#' Weighted least squares of y on treatment with cluster-robust (matched set) or
-#' heteroscedasticity-robust (matching with replacement) standard errors.
+# Weighted least squares of y on treatment with cluster-robust (matched set) or
+# heteroscedasticity-robust (matching with replacement) standard errors.
 psm_effect <- function(y, t, w, cluster = NULL, conf = 0.95) {
   keep <- w > 0; y <- y[keep]; t <- t[keep]; w <- w[keep]; cl <- if (is.null(cluster)) seq_along(y) else cluster[keep]
   X <- cbind(1, t); XtW <- t(X * w)
@@ -243,7 +243,7 @@ run_psm <- function(d, opts = list()) {
   if (verdict == "moderate") add("warning", sprintf("Some covariates remain imbalanced (largest |SMD| = %.2f; target < 0.1). Adjust for them in the outcome analysis, change the caliper or ratio, or add interactions/terms to the propensity model.", worst))
   if (verdict == "poor") add("danger", sprintf("Matching left large imbalance (largest |SMD| = %.2f). Do not estimate the treatment effect from this match; change the propensity model, caliper or matching ratio.", worst))
   vr_bad <- bal$Covariate[!is.na(bal$`Variance ratio after`) & (bal$`Variance ratio after` < 0.5 | bal$`Variance ratio after` > 2)]
-  if (length(vr_bad)) add("info", sprintf("Variance ratio outside 0.5–2 after matching: %s (Rubin 2001).", paste(vr_bad, collapse = ", ")))
+  if (length(vr_bad)) add("info", sprintf("Variance ratio outside 0.5\u20132 after matching: %s (Rubin 2001).", paste(vr_bad, collapse = ", ")))
   if (sum(t) < 20) add("info", "Fewer than 20 treated subjects: estimates will be imprecise and balance checks noisy.")
   if (length(pr$covs) > max(1, sum(t) / 10)) add("info", sprintf("%d covariate(s) for %d treated subjects: a propensity model with many covariates per treated subject can overfit (about 10 subjects in the smaller group per covariate is a common guide).", length(pr$covs), sum(t)))
 
@@ -310,7 +310,7 @@ psm_methods_text <- function(r) {
 # Plots -------------------------------------------------------------------------------------
 psm_spec <- function(spec) utils::modifyList(utils::modifyList(default_spec("column"), list(base_size = 12, legend_pos = "top", palette = "Colour-blind safe (Okabe-Ito)")), spec)
 
-#' Love plot: |SMD| per covariate before and after matching, with the 0.1 threshold
+# Love plot: |SMD| per covariate before and after matching, with the 0.1 threshold
 psm_plot_love <- function(r, spec = list()) {
   spec <- psm_spec(spec)
   b <- r$balance
@@ -328,7 +328,7 @@ psm_plot_love <- function(r, spec = list()) {
   apply_theme(p, spec)
 }
 
-#' Distribution of the propensity score by group, before and after matching (mirrored histograms)
+# Distribution of the propensity score by group, before and after matching (mirrored histograms)
 psm_plot_ps <- function(r, spec = list(), bins = 25) {
   spec <- psm_spec(spec)
   t <- r$prep$t; lab <- ifelse(t == 1, sprintf("Treated (%s)", r$prep$treated), sprintf("Control (%s)", r$prep$control))
@@ -356,7 +356,7 @@ psm_plot_ps <- function(r, spec = list(), bins = 25) {
 }
 
 # Example ------------------------------------------------------------------------------------
-#' Real data: maternal smoking and birth weight (MASS::birthwt, Hosmer & Lemeshow).
+# Real data: maternal smoking and birth weight (MASS::birthwt, Hosmer & Lemeshow).
 psm_example <- function() {
   b <- MASS::birthwt
   data.frame(ID = seq_len(nrow(b)), Smoker = ifelse(b$smoke == 1, "Yes", "No"), Age = b$age, `Weight (lb)` = b$lwt,

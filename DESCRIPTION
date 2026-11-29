@@ -1,7 +1,7 @@
 Package: plotwise
 Title: Guided Statistics and Publication Graphs for Students and Researchers
-Version: 0.3.0
-Authors@R: person("Plotwise", "contributors", role = c("aut", "cre"), email = "maintainer@example.org")
+Version: 0.4.0
+Authors@R: person("B. S.", "Mukkirla", role = c("aut", "cre"), email = "mbsai.research@gmail.com", comment = c(ORCID = "0009-0006-0531-1838"))
 Description: A point-and-click, rule-guided statistics and graphing tool for
     health-care and biology students. Pick your data layout, get a recommended
     test with plain-language explanations, and fine-tune publication-quality
@@ -10,11 +10,15 @@ License: GPL (>= 3)
 Encoding: UTF-8
 Depends: R (>= 4.5)
 Imports: shiny (>= 1.8), bslib (>= 0.8), shinyjs, rhandsontable, ggplot2 (>= 3.5),
-    scales, car, rstatix, emmeans, survival, boot, patchwork (>= 1.2), pROC, readxl, writexl, svglite, htmltools,
-    jsonlite, htmlwidgets, lubridate, nlme, MASS, ggrepel, janitor, tidyr, dplyr, stringr, rlang, zip,
-    glmnet (>= 4.1), mice (>= 3.16), geepack (>= 1.3), cmprsk (>= 2.2), ranger (>= 0.15), lme4 (>= 1.1-35)
-Suggests: testthat (>= 3.0.0), MatchIt, optmatch, clue, sandwich, pbkrtest, limma, sva,
+    scales, car, rstatix, emmeans, survival, boot, patchwork (>= 1.2), pROC,
+    readxl, writexl, jsonlite, nlme, MASS, zip
+Suggests: testthat (>= 3.0.0), janitor, lubridate, ggrepel, svglite,
+    glmnet (>= 4.1), mice (>= 3.16), geepack (>= 1.3), cmprsk (>= 2.2), ranger (>= 0.15), lme4 (>= 1.1-35),
+    MatchIt, optmatch, clue, sandwich, pbkrtest, limma, sva,
     png, jpeg, tiff, magick, JMbayes2, edgeR, DESeq2, mixOmics,
     rms, riskRegression, timeROC, logistf, dcurves, nricens, pmsampsize, TOSTER, metafor, metadat,
-    mediation, pls, ropls, prodlim, pec
+    mediation, pls, ropls, prodlim, pec, htmlwidgets, htmltools, pwr, nph, lmerTest, callr, stringr, knitr, rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3

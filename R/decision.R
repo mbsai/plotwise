@@ -17,7 +17,7 @@ DTREE <- list(
     opt("How well does a measurement or 2\u00D72 test identify a condition?", "roc_what", "ROC curve / AUC, paired ROC comparison, sensitivity & specificity"),
     opt("How big is a difference or correlation, with a bootstrap CI?", "boot_what", "estimation with the bootstrap (no normality assumption)"),
     opt("How do several predictors together relate to one outcome?", "multi", "numeric, yes/no, ordered, count, or survival outcomes"),
-    opt("What patterns or differences are there among many variables?", "many_vars", "e.g. 10–40 metabolites in control vs treated samples"),
+    opt("What patterns or differences are there among many variables?", "many_vars", "e.g. 10\u201340 metabolites in control vs treated samples"),
     opt("Just describe my data", "L_describe", "mean, SD, median, normality"),
     opt("How many samples do I need?", "L_ss", "plan before you start"))),
 
@@ -84,7 +84,7 @@ DTREE <- list(
     opt("Three or more groups", "many_paired"))),
 
   one_norm = list(q = "Do the values look roughly normal (bell-shaped, no big outliers)?",
-    help = "Not sure? Choose 'Let Plotwise check': it tests normality (and allows mean-based tests at n ≥ 50 unless severely skewed).", opts = list(
+    help = "Not sure? Choose 'Let Plotwise check': it tests normality (and allows mean-based tests at n \u2265 50 unless severely skewed).", opts = list(
     opt("Yes", "L_one_t"), opt("No (skewed or outliers)", "L_one_w"), opt("Let Plotwise check", "L_one_t"))),
 
   two_paired = list(q = "Were the same samples measured in both groups?",
@@ -93,10 +93,10 @@ DTREE <- list(
     opt("Yes, the same samples (paired)", "two_pair_norm"))),
 
   two_ind_norm = list(q = "Do the values in each group look roughly normal?",
-    help = "Not sure? Choose 'Let Plotwise check'. Welch's t test stays valid even if group SDs differ, and at n ≥ 50 without extreme skew.", opts = list(
+    help = "Not sure? Choose 'Let Plotwise check'. Welch's t test stays valid even if group SDs differ, and at n \u2265 50 without extreme skew.", opts = list(
     opt("Yes", "L_welch"), opt("No (skewed or outliers)", "L_mw"), opt("Let Plotwise check", "L_welch"))),
 
-  two_pair_norm = list(q = "Do the differences (after − before) look roughly normal?", opts = list(
+  two_pair_norm = list(q = "Do the differences (after \u2212 before) look roughly normal?", opts = list(
     opt("Yes", "L_paired_t"), opt("No (skewed or outliers)", "L_wilcox_p"), opt("Let Plotwise check", "L_paired_t"))),
 
   many_paired = list(q = "Were the same samples measured in every group?", opts = list(
@@ -104,7 +104,7 @@ DTREE <- list(
     opt("Yes, repeated measures on the same samples", "many_rm_norm"))),
 
   many_ind_norm = list(q = "Do the pooled residuals look roughly normal?",
-    help = "Welch's ANOVA + Games-Howell is recommended by default for normal data (or n ≥ 50 without extreme skew) because it avoids unreliable variance pre-tests. If the pooled residuals fail only because the groups have different spreads (each group looks normal on its own), the data count as normal: unequal spreads call for Welch's ANOVA, not a rank test.", opts = list(
+    help = "Welch's ANOVA + Games-Howell is recommended by default for normal data (or n \u2265 50 without extreme skew) because it avoids unreliable variance pre-tests. If the pooled residuals fail only because the groups have different spreads (each group looks normal on its own), the data count as normal: unequal spreads call for Welch's ANOVA, not a rank test.", opts = list(
     opt("Normal (or large sample)", "L_welch_anova"),
     opt("Normal, equal spreads (classical ANOVA, all pairs)", "L_anova"),
     opt("Normal, equal spreads, compare treatments only vs one control", "L_dunnett"),
@@ -139,19 +139,19 @@ DTREE <- list(
       opt("Yes, overdispersed (most biological / social counts)", "L_negbin", "negative-binomial regression estimates IRRs without narrowing CIs"),
       opt("No, variance \u2248 mean (equidispersed counts)", "L_poisson", "Poisson log-linear regression estimates IRRs"))),
   L_one_t = leaf("one_sample_t", "column", "one_sample", "Compares the mean of one group with a fixed value.",
-                 "Values roughly normal (or n ≥ 50 without extreme skew); independent samples.", "Is the mean pH of a buffer batch different from 7.4?", "one_sample_wilcox"),
+                 "Values roughly normal (or n \u2265 50 without extreme skew); independent samples.", "Is the mean pH of a buffer batch different from 7.4?", "one_sample_wilcox"),
   L_one_w = leaf("one_sample_wilcox", "column", "one_sample", "Compares the median/centre of one group with a fixed value, using signed ranks.",
                  "Independent samples; values roughly symmetric around the centre.", "Is the median germination time different from 5 days?", "one_sample_t"),
   L_welch = leaf("welch_t", "column", "compare", "Compares the means of two independent groups. Welch's version stays accurate whether or not the SDs match.",
-                 "Values roughly normal in each group (or n ≥ 50 without extreme skew); independent samples.", "Root length of wild-type vs mutant seedlings.", "mann_whitney"),
+                 "Values roughly normal in each group (or n \u2265 50 without extreme skew); independent samples.", "Root length of wild-type vs mutant seedlings.", "mann_whitney"),
   L_mw = leaf("mann_whitney", "column", "compare", "Compares two independent groups using ranks (tests stochastic superiority, and medians when shapes match).",
               "Independent samples; similar shape if interpreting as medians.", "Bacterial counts (very skewed) with two disinfectants.", "welch_t"),
   L_paired_t = leaf("paired_t", "column", "compare", "Compares two measurements made on the same samples, using the mean of the differences.",
-                    "Differences roughly normal (or n ≥ 50 without extreme skew); pairs independent of each other.", "Enzyme activity in the same cell lines before and after heat shock.", "wilcoxon_paired"),
+                    "Differences roughly normal (or n \u2265 50 without extreme skew); pairs independent of each other.", "Enzyme activity in the same cell lines before and after heat shock.", "wilcoxon_paired"),
   L_wilcox_p = leaf("wilcoxon_paired", "column", "compare", "Paired comparison using the signed ranks of the differences.",
                     "Pairs independent; differences roughly symmetric around the centre.", "Pain score of the same volunteers before and after treatment.", "paired_t"),
   L_welch_anova = leaf("welch_anova", "column", "compare", "Compares 3+ independent group means without assuming equal SDs; Games-Howell compares the pairs.",
-                       "Pooled residuals roughly normal (or n ≥ 50 without extreme skew); independent samples.", "Purity with three purification methods that differ in variability.", "anova"),
+                       "Pooled residuals roughly normal (or n \u2265 50 without extreme skew); independent samples.", "Purity with three purification methods that differ in variability.", "anova"),
   L_anova = leaf("anova", "column", "compare", "Classical one-way ANOVA assuming equal SDs; Tukey's test then compares every pair.",
                  "Pooled residuals roughly normal; similar SDs; independent samples.", "Yield with four fertilisers.", "welch_anova"),
   L_dunnett = leaf("anova_dunnett", "column", "compare_control", "Tests overall difference across groups then compares every treatment solely against the designated control (Dunnett's test).",
@@ -159,7 +159,7 @@ DTREE <- list(
   L_kruskal = leaf("kruskal", "column", "compare", "Rank-based version of one-way ANOVA; Dunn's test compares the pairs.",
                    "Independent samples; no normality needed.", "Colony counts (skewed) on three media.", "welch_anova"),
   L_rm = leaf("rm_anova", "column", "compare", "Compares 3+ measurements made on the same samples (e.g. over time), with Greenhouse-Geisser sphericity correction applied unconditionally.",
-              "Within-subject residuals roughly normal (or n ≥ 50 without extreme skew); Greenhouse-Geisser correction applied automatically.", "Body weight of the same mice at days 0, 10 and 21.", "friedman"),
+              "Within-subject residuals roughly normal (or n \u2265 50 without extreme skew); Greenhouse-Geisser correction applied automatically.", "Body weight of the same mice at days 0, 10 and 21.", "friedman"),
   L_friedman = leaf("friedman", "column", "compare", "Rank-based version of repeated-measures ANOVA.",
                     "Repeated measures on the same samples; no normality needed.", "Taste scores of three formulations by the same panel.", "rm_anova"),
   L_ba = leaf("bland_altman", "column", "agreement", "Quantifies systematic bias and 95% limits of agreement (\u00B11.96 SD) between two methods measured on the same samples.",
@@ -176,9 +176,9 @@ DTREE <- list(
                  list(label = "Compare unit means (n = number of units)")),
   L_mixed = leaf("mixed_model", "nested", "compare", "Fits a linear mixed model using every sub-sample with a random intercept per experimental unit (REML; nlme), handling unequal sub-samples and incomplete crossed units.",
                  "At least 3 units per group; Unit column identifies experimental units.", "Oxide thickness across readings within production lots.", "welch_t"),
-  L_chisq = leaf("chisq", "contingency", "association", "Pearson chi-square test of association between categories (with odds ratio, relative risk and risk difference for 2×2 tables).",
-                 "Independent units (each sample counted once); expected counts satisfy Cochran's rule (all ≥ 5 for 2×2, or all ≥ 1 and ≤ 20% < 5 for larger tables).", "Low birth weight by maternal smoking.", "fisher"),
-  L_counts = leaf("fisher", "contingency", "association", "Fisher's exact test for small expected counts (with odds ratio, relative risk and risk difference for 2×2 tables).",
+  L_chisq = leaf("chisq", "contingency", "association", "Pearson chi-square test of association between categories (with odds ratio, relative risk and risk difference for 2\u00d72 tables).",
+                 "Independent units (each sample counted once); expected counts satisfy Cochran's rule (all \u2265 5 for 2\u00d72, or all \u2265 1 and \u2264 20% < 5 for larger tables).", "Low birth weight by maternal smoking.", "fisher"),
+  L_counts = leaf("fisher", "contingency", "association", "Fisher's exact test for small expected counts (with odds ratio, relative risk and risk difference for 2\u00d72 tables).",
                   "Independent units (each sample counted once); enter counts, not percentages.", "Seeds that germinated / did not, treated vs untreated.", "chisq"),
   L_mcnemar = leaf("mcnemar", "contingency", "paired_cat", "Tests whether paired binary responses change from before to after (or between two methods) using McNemar's mid-p test and matched odds ratio.",
                    "Paired 2\u00D72 contingency counts on matched subjects or samples.", "Symptom presence before vs after therapy in the same patients.", "cohens_kappa"),
@@ -199,12 +199,12 @@ DTREE <- list(
   L_rev_km = leaf("reverse_km", "survival", "followup", "Estimates median follow-up duration by reversing event and censoring indicators in Kaplan-Meier.",
                   "Independent subjects; standard time and event (0/1) columns.", "Median follow-up time in a clinical survival study.", "km_logrank"),
   L_pearson = leaf("pearson", "xy", "correlation", "Measures how strongly two measurements change together in a straight line (r).",
-                   "Linear relationship; both roughly normal (or n ≥ 50 without extreme skew); no big outliers.", "Leaf area vs yield across plants.", "spearman"),
+                   "Linear relationship; both roughly normal (or n \u2265 50 without extreme skew); no big outliers.", "Leaf area vs yield across plants.", "spearman"),
   L_spearman = leaf("spearman", "xy", "correlation", "Rank correlation: any steadily increasing or decreasing (monotonic) relationship, resistant to outliers.",
                     "Independent pairs; monotonic relationship.", "Pollution index vs species richness across sites.", "pearson"),
   L_kendall = leaf("kendall", "xy", "correlation", "Kendall's rank concordance (\u03C4_b) adjusted for ties; safer than Spearman on small samples (n < 15) or many tied values.",
                    "Independent pairs; ordinal or monotonic numeric measurements.", "Pathology severity score (ties) vs biomarker concentration.", "spearman"),
-  L_linreg = leaf("linreg", "xy", "regression", "Fits the best straight line, giving the slope and R²; also used for calibration curves.",
+  L_linreg = leaf("linreg", "xy", "regression", "Fits the best straight line, giving the slope and R\u00b2; also used for calibration curves.",
                   "Straight-line trend; residuals roughly normal with constant spread (X does not need to be normal).", "Absorbance vs concentration (calibration).", "pearson"),
   L_dose = leaf("dose_response", "xy", "dose_response", "Fits a 4-parameter S-shaped curve and estimates the EC50 or IC50.",
                 "At least 6 concentrations covering both plateaus and the transition; X as concentration or log concentration.", "Cell viability vs inhibitor concentration.", NULL, sample = "dose"),
@@ -233,7 +233,7 @@ DTREE <- list(
   L_pca = leaf("pca", "multivariable", "pca", "Summarises many correlated variables into a few uncorrelated components, showing sample clusters and variable loadings.",
                "Independent samples; several numeric variables per sample (standardised to SD = 1).", "Four measurements across three iris species.", "volcano"),
   L_volcano = leaf("volcano", "multivariable", "volcano", "Compares every variable between two groups (Welch's t test or Mann-Whitney, log2 fold change) with Benjamini-Hochberg FDR adjustment.",
-                   "Independent samples; two groups (n ≥ 3 each); positive values for log2 fold change.", "40 metabolites in control vs treated samples.", "pca"),
+                   "Independent samples; two groups (n \u2265 3 each); positive values for log2 fold change.", "40 metabolites in control vs treated samples.", "pca"),
   L_alpha = leaf("cronbach_alpha", "multivariable", "cronbach_alpha", "Computes raw & standardised Cronbach's alpha with Feldt's exact 95% CI and per-item diagnostics (corrected item-total correlation & alpha if dropped).",
                  "2+ varying numeric scale items across 3+ complete respondents.", "Evaluating internal consistency of a 4-item questionnaire or morphometric set.", "pca"),
   L_describe = leaf("describe", "column", "describe", "Mean, SD, SEM, 95% CI, median and a normality check for each group.",
@@ -248,7 +248,7 @@ dt_label <- function(id) {
   if (isTRUE(n$leaf)) n$label %||% TESTS[[n$test]]$label else n$q
 }
 
-#' Full map as nested lists (each question with its answers and where they lead)
+# Full map as nested lists (each question with its answers and where they lead)
 dt_outline <- function(id = "start", depth = 0) {
   n <- DTREE[[id]]
   if (isTRUE(n$leaf)) {
@@ -258,13 +258,13 @@ dt_outline <- function(id = "start", depth = 0) {
   shiny::tags$ul(class = if (depth == 0) "pw-dt-tree" else NULL,
     lapply(n$opts, function(o) shiny::tags$li(
       shiny::span(class = "pw-dt-answer", o$label),
-      if (isTRUE(DTREE[[o$to]]$leaf)) shiny::span(" → ", dt_outline(o$to, depth + 1))
+      if (isTRUE(DTREE[[o$to]]$leaf)) shiny::span(" \u2192 ", dt_outline(o$to, depth + 1))
       else shiny::tagList(shiny::div(class = "pw-dt-q", DTREE[[o$to]]$q), dt_outline(o$to, depth + 1)))))
 }
 
 # Flowchart (Learn page) ------------------------------------------------------------------------
-#' Expand the decision map into a drawable tree: options leading to the same node are merged into
-#' one branch ("Yes / Let Plotwise check"); a node reached from two places is drawn twice.
+# Expand the decision map into a drawable tree: options leading to the same node are merged into
+# one branch ("Yes / Let Plotwise check"); a node reached from two places is drawn twice.
 dt_flow_tree <- function(id = "start", answer = NULL, path = character(), depth = 0) {
   n <- DTREE[[id]]; path <- c(path, id)
   node <- list(id = id, answer = answer, depth = depth, path = path, leaf = isTRUE(n$leaf), children = list())
@@ -278,8 +278,8 @@ dt_flow_tree <- function(id = "start", answer = NULL, path = character(), depth 
   node
 }
 
-#' Layout (left to right): leaves stacked in rows, each question centred beside its branches,
-#' one column per level of the tree. `row` is the vertical position, `depth` the horizontal one.
+# Layout (left to right): leaves stacked in rows, each question centred beside its branches,
+# one column per level of the tree. `row` is the vertical position, `depth` the horizontal one.
 dt_flow_layout <- function(tree) {
   nxt <- 0
   walk <- function(nd) {
@@ -290,7 +290,7 @@ dt_flow_layout <- function(tree) {
   walk(tree)
 }
 
-#' Branches the flowchart can be narrowed to: the answers to the first question.
+# Branches the flowchart can be narrowed to: the answers to the first question.
 dt_flow_branches <- function() {
   o <- DTREE$start$opts
   stats::setNames(c("start", vapply(o, `[[`, "", "to")), c("All questions", vapply(o, `[[`, "", "label")))
@@ -298,10 +298,10 @@ dt_flow_branches <- function() {
 
 svg_esc <- function(x) { x <- gsub("&", "&amp;", x, fixed = TRUE); x <- gsub("<", "&lt;", x, fixed = TRUE); gsub(">", "&gt;", x, fixed = TRUE) }
 
-#' Inline SVG flowchart of the decision map, drawn left to right: the first question on the left,
-#' each answer branching to the right, analyses at the right-hand ends. `root` narrows the chart
-#' to one answer of the first question. Analyses (leaves) are clickable when clickable = TRUE:
-#' they open the step-by-step guide at that analysis.
+# Inline SVG flowchart of the decision map, drawn left to right: the first question on the left,
+# each answer branching to the right, analyses at the right-hand ends. `root` narrows the chart
+# to one answer of the first question. Analyses (leaves) are clickable when clickable = TRUE:
+# they open the step-by-step guide at that analysis.
 dt_flow_svg <- function(clickable = TRUE, scale = 1, root = "start") {
   if (!root %in% names(DTREE)) root <- "start"
   ans <- if (root == "start") NULL else vapply(Filter(function(o) o$to == root, DTREE$start$opts), `[[`, "", "label")[1]

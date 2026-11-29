@@ -5,7 +5,7 @@ twoway_names <- function(l) {
   list(a = nm[1], b = nm[2], y = nm[3], subj = attr(l, "subj_name") %||% "Subject")
 }
 
-#' Classify repeated-measures structure from a Grouped table with optional 4th Subject column.
+# Classify repeated-measures structure from a Grouped table with optional 4th Subject column.
 grouped_rm_structure <- function(l) {
   if (is.null(l$subject)) {
     return(list(kind = "independent", between = c("A", "B"), within = character(),
@@ -95,7 +95,7 @@ run_twoway_rm <- function(tbl, alpha = 0.05, opts = list()) {
     tab <- rstatix::get_anova_table(at, correction = "GG")
     idx <- c(match("A", tab$Effect), match("B", tab$Effect), which(tab$Effect %in% c("A:B", "B:A"))[1])
     main <- data.frame(Effect = src, DFn = tab$DFn[idx], DFd = tab$DFd[idx],
-                       F = tab$F[idx], `p value` = tab$p[idx], `Generalised η²` = tab$ges[idx], check.names = FALSE)
+                       F = tab$F[idx], `p value` = tab$p[idx], "Generalised \u03b7\u00b2" = tab$ges[idx], check.names = FALSE)
     b_paired <- "B" %in% st$within
     if (do_ph) {
       prs <- utils::combn(levels(l$B), 2)
@@ -124,7 +124,7 @@ run_twoway_rm <- function(tbl, alpha = 0.05, opts = list()) {
       post_name <- sprintf("%s compared within each %s (Holm-adjusted %s t tests)", nm$b, nm$a, if (b_paired) "paired" else "Welch")
     }
     engine <- "gg_anova"
-    eff <- list(name = "Generalised η² (interaction)", value = main$`Generalised η²`[3], size = effect_label(main$`Generalised η²`[3], "eta"))
+    eff <- list(name = "Generalised \u03b7\u00b2 (interaction)", value = main$"Generalised \u03b7\u00b2"[3], size = effect_label(main$"Generalised \u03b7\u00b2"[3], "eta"))
     rnd_str <- "~ 1 | subject"
   } else {
     mf <- twoway_rm_fit_lme(l, st); fit <- mf$fit
@@ -221,7 +221,7 @@ twoway_checks <- function(tbl) {
       (!is.na(lp) && lp <= 0.05 && mean_sd_pos && var_improved && (is.na(rp_log) || rp_log > 0.05 || (!is.na(rp) && rp_log >= rp)))
   }
   checks <- rbind(
-    check_row("Design", sprintf("%d × %d groups; n per group %d–%d", nlevels(l$A), nlevels(l$B), min(cells), max(cells)),
+    check_row("Design", sprintf("%d \u00d7 %d groups; n per group %d\u2013%d", nlevels(l$A), nlevels(l$B), min(cells), max(cells)),
               if (min(cells) == max(cells)) "ok" else "warn",
               if (min(cells) == max(cells)) "Balanced design (same n in every group): ANOVA is robust."
               else "Unbalanced design: Type III sums of squares (sum-to-zero contrasts) test unweighted cell-mean effects; if the interaction is significant, interpret simple effects within each level rather than main effects (Maxwell et al. 2018; Langsrud 2003)."),
@@ -248,12 +248,12 @@ run_twoway <- function(tbl, test, alpha, opts = list()) {
   av <- car::Anova(fit, type = 3)
   ss_res <- av["Residuals", "Sum Sq"]; df_res <- av["Residuals", "Df"]
   rows <- c("A", "B", "A:B")
-  src <- c(nm$a, nm$b, paste(nm$a, "×", nm$b, "(interaction)"))
+  src <- c(nm$a, nm$b, paste(nm$a, "\u00d7", nm$b, "(interaction)"))
   main <- data.frame(Source = c(src, "Residual"), SS = av[c(rows, "Residuals"), "Sum Sq"],
                      df = av[c(rows, "Residuals"), "Df"],
                      MS = av[c(rows, "Residuals"), "Sum Sq"] / av[c(rows, "Residuals"), "Df"],
                      F = c(av[rows, "F value"], NA), `p value` = c(av[rows, "Pr(>F)"], NA),
-                     `Partial η²` = c(av[rows, "Sum Sq"] / (av[rows, "Sum Sq"] + ss_res), NA),
+                     "Partial \u03b7\u00b2" = c(av[rows, "Sum Sq"] / (av[rows, "Sum Sq"] + ss_res), NA),
                      check.names = FALSE, row.names = NULL)
   p_int <- main$`p value`[3]
 
@@ -277,12 +277,12 @@ run_twoway <- function(tbl, test, alpha, opts = list()) {
   }))
   names(cells)[1:2] <- c(nm$a, nm$b); rownames(cells) <- NULL
 
-  eff_line <- function(i, what) sprintf("%s: F(%d, %d) = %.2f, %s, partial η² = %.2f (%s).",
+  eff_line <- function(i, what) sprintf("%s: F(%d, %d) = %.2f, %s, partial \u03b7\u00b2 = %.2f (%s).",
                                         what, as.integer(main$df[i]), as.integer(df_res), main$F[i],
-                                        p_phrase(main$`p value`[i]), main$`Partial η²`[i],
+                                        p_phrase(main$`p value`[i]), main$"Partial \u03b7\u00b2"[i],
                                         if (main$`p value`[i] < alpha) "significant" else "not significant")
   sig_pairs <- if (!is.null(post)) post[post$p_adj < alpha, ] else data.frame()
-  s <- c(eff_line(3, sprintf("Interaction (%s × %s)", nm$a, nm$b)),
+  s <- c(eff_line(3, sprintf("Interaction (%s \u00d7 %s)", nm$a, nm$b)),
          if (p_int < alpha) sprintf("The interaction is significant: the effect of %s depends on %s. Focus on the comparisons within each %s rather than on the main effects.", nm$b, nm$a, nm$a)
          else sprintf("No significant interaction: the effect of %s is similar at every level of %s, so each main effect can be read on its own.", nm$b, nm$a),
          eff_line(1, sprintf("Main effect of %s", nm$a)),
@@ -293,10 +293,10 @@ run_twoway <- function(tbl, test, alpha, opts = list()) {
                                                     sig_pairs$Summary), collapse = "; "))
          else sprintf("Comparisons of %s within each %s found no significant differences.", nm$b, nm$a),
          if (test == "twoway_log") "Analysis used log10-transformed values, so differences correspond to ratios (fold changes) on the original scale." else NULL)
-  rep <- sprintf("A two-way ANOVA%s with %s and %s as factors showed %s interaction, F(%d, %d) = %.2f, %s, partial η² = %.2f; main effect of %s: F(%d, %d) = %.2f, %s; main effect of %s: F(%d, %d) = %.2f, %s.",
+  rep <- sprintf("A two-way ANOVA%s with %s and %s as factors showed %s interaction, F(%d, %d) = %.2f, %s, partial \u03b7\u00b2 = %.2f; main effect of %s: F(%d, %d) = %.2f, %s; main effect of %s: F(%d, %d) = %.2f, %s.",
                  if (test == "twoway_log") " on log-transformed data" else "", nm$a, nm$b,
                  if (p_int < alpha) "a significant" else "no significant",
-                 as.integer(main$df[3]), as.integer(df_res), main$F[3], p_phrase(p_int), main$`Partial η²`[3],
+                 as.integer(main$df[3]), as.integer(df_res), main$F[3], p_phrase(p_int), main$"Partial \u03b7\u00b2"[3],
                  nm$a, as.integer(main$df[1]), as.integer(df_res), main$F[1], p_phrase(main$`p value`[1]),
                  nm$b, as.integer(main$df[2]), as.integer(df_res), main$F[2], p_phrase(main$`p value`[2]))
   new_result(test, main = main, posthoc = post, descriptives = cells, p = min(main$`p value`, na.rm = TRUE),
@@ -306,7 +306,7 @@ run_twoway <- function(tbl, test, alpha, opts = list()) {
 
 # Plot -----------------------------------------------------------------------------
 
-#' Extract unique finite numbers from factor labels (e.g. "Day 0", "Day 10", "Day 21" -> c(0, 10, 21))
+# Extract unique finite numbers from factor labels (e.g. "Day 0", "Day 10", "Day 21" -> c(0, 10, 21))
 parse_numeric_levels <- function(lv) {
   if (length(lv) < 2L) return(NULL)
   nums <- vapply(as.character(lv), function(s) {

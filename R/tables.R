@@ -5,14 +5,14 @@
 TABLE_TYPES <- list(
   column = list(
     label = "Column",
-    icon = "❙❙❙",
+    icon = "\u2759\u2759\u2759",
     what = "Each column is a group; each row is one measurement.",
     example = "Plant height with three fertilisers; enzyme activity in control vs inhibitor",
     goals = "Compare groups (incl. Dunnett vs control), agreement (Bland-Altman, ICC), ROC, describe data"
   ),
   xy = list(
     label = "XY",
-    icon = "↗",
+    icon = "\u2197",
     what = "First column is X (e.g. concentration, time, temperature); other columns are Y values.",
     example = "Absorbance vs concentration (calibration curve); growth over time",
     goals = "Correlation (Pearson, Spearman, Kendall), linear regression, dose-response curves (EC50)"
@@ -26,7 +26,7 @@ TABLE_TYPES <- list(
   ),
   contingency = list(
     label = "Contingency",
-    icon = "▦",
+    icon = "\u25a6",
     what = "Counts. Rows = groups (e.g. treated / untreated), columns = outcomes (e.g. yes / no).",
     example = "Seeds that germinated / did not, for treated vs untreated seed",
     goals = "Chi-square, Fisher's exact, McNemar, goodness-of-fit, trend, diagnostic 2\u00D72, Cohen's kappa"
@@ -54,21 +54,21 @@ TABLE_TYPES <- list(
   ),
   multivariable = list(
     label = "Multivariable",
-    icon = "☷",
+    icon = "\u2637",
     what = "Each row is one sample or subject, each column a variable. An optional text column can hold group labels. Gene or protein lists with features in rows can be flipped on import.",
     example = "10 metabolites measured in 30 samples; items of a questionnaire",
     goals = "PCA, volcano & heatmaps, scale reliability (Cronbach's alpha)"
   )
 )
 
-#' Sample datasets so a first-time user can explore immediately.
+# Sample datasets so a first-time user can explore immediately.
 sample_table <- function(type) {
   set.seed(42)
   switch(type,
     column = list(type = "column", paired = FALSE, data = data.frame(
-      Control = round(c(rnorm(8, 100, 12), NA, NA), 1),
-      `Drug A` = round(rnorm(10, 124, 14), 1),
-      `Drug B` = round(rnorm(10, 104, 13), 1),
+      Control = round(c(stats::rnorm(8, 100, 12), NA, NA), 1),
+      `Drug A` = round(stats::rnorm(10, 124, 14), 1),
+      `Drug B` = round(stats::rnorm(10, 104, 13), 1),
       check.names = FALSE
     )),
     grouped = list(type = "grouped", paired = FALSE, data = {
@@ -76,7 +76,7 @@ sample_table <- function(type) {
                        stringsAsFactors = FALSE)
       mu <- 25 + 6 * (g$Diet == "High-fat") + 1 * (g$Genotype == "Knockout") -
         5 * (g$Diet == "High-fat" & g$Genotype == "Knockout")
-      data.frame(Genotype = g$Genotype, Diet = g$Diet, `Weight (g)` = round(rnorm(nrow(g), mu, 2.2), 1),
+      data.frame(Genotype = g$Genotype, Diet = g$Diet, `Weight (g)` = round(stats::rnorm(nrow(g), mu, 2.2), 1),
                  check.names = FALSE)
     }),
     survival = list(type = "survival", paired = FALSE, data = {
@@ -90,17 +90,17 @@ sample_table <- function(type) {
     dose = list(type = "xy", paired = FALSE, replicates = TRUE, data = {
       conc <- c(0.001, 0.01, 0.1, 0.3, 1, 3, 10, 100)
       f <- function(x) 5 + 95 / (1 + 10^((log10(0.5) - log10(x)) * 1.2))
-      data.frame(`Concentration (uM)` = conc, `Rep 1` = round(f(conc) + rnorm(8, 0, 4), 1),
-                 `Rep 2` = round(f(conc) + rnorm(8, 0, 4), 1), `Rep 3` = round(f(conc) + rnorm(8, 0, 4), 1),
+      data.frame(`Concentration (uM)` = conc, `Rep 1` = round(f(conc) + stats::rnorm(8, 0, 4), 1),
+                 `Rep 2` = round(f(conc) + stats::rnorm(8, 0, 4), 1), `Rep 3` = round(f(conc) + stats::rnorm(8, 0, 4), 1),
                  check.names = FALSE)
     }),
     roc = list(type = "column", paired = FALSE, data = {
-      h <- round(rnorm(40, 2.1, 0.9), 2); dz <- round(rnorm(35, 3.6, 1.1), 2)
+      h <- round(stats::rnorm(40, 2.1, 0.9), 2); dz <- round(stats::rnorm(35, 3.6, 1.1), 2)
       data.frame(`Healthy controls` = c(h, rep(NA, 0)), `Patients` = c(dz, rep(NA, 5)), check.names = FALSE)
     }),
     xy = list(type = "xy", paired = FALSE, data = {
       x <- c(1, 2, 4, 6, 8, 10, 12, 14, 16, 20)
-      data.frame(`Age (weeks)` = x, `Weight (g)` = round(12 + 1.6 * x + rnorm(10, 0, 2.2), 1),
+      data.frame(`Age (weeks)` = x, `Weight (g)` = round(12 + 1.6 * x + stats::rnorm(10, 0, 2.2), 1),
                  check.names = FALSE)
     }),
     contingency = list(type = "contingency", paired = FALSE, data = data.frame(
@@ -113,8 +113,8 @@ sample_table <- function(type) {
       design = list(value = "subsample", unit_name = "mouse", sub_name = "cell", declared = TRUE), data = {
       geno <- rep(c("Wild-type", "Het", "Knockout"), each = 4)
       mice <- sprintf("%s mouse %d", c("WT", "Het", "KO")[match(geno, c("Wild-type", "Het", "Knockout"))], rep(1:4, 3))
-      do.call(rbind, lapply(seq_along(mice), function(i) { n <- sample(8:14, 1); m <- 50 - 6 * (geno[i] == "Knockout") - 2 * (geno[i] == "Het") + rnorm(1, 0, 4)
-        stats::setNames(data.frame(geno[i], mice[i], round(rnorm(n, m, 9), 1)), c("Genotype", "Mouse", "Neurite length (\u00B5m)")) }))
+      do.call(rbind, lapply(seq_along(mice), function(i) { n <- sample(8:14, 1); m <- 50 - 6 * (geno[i] == "Knockout") - 2 * (geno[i] == "Het") + stats::rnorm(1, 0, 4)
+        stats::setNames(data.frame(geno[i], mice[i], round(stats::rnorm(n, m, 9), 1)), c("Genotype", "Mouse", "Neurite length (\u00B5m)")) }))
     }),
     dataset = { tb <- EXAMPLES$birthwt_reg$build(); tb },
     multivariable = list(type = "multivariable", paired = FALSE, data = {
@@ -123,12 +123,12 @@ sample_table <- function(type) {
       shift <- rep(c(0, 1.4, 0.8), each = 10)
       data.frame(
         Group = grp,
-        Glucose = round(90 + 25 * shift + rnorm(n, 0, 8), 1),
-        HbA1c = round(5.2 + 1.1 * shift + rnorm(n, 0, 0.3), 2),
-        BMI = round(22 + 4 * shift + rnorm(n, 0, 2), 1),
-        Insulin = round(8 + 5 * shift + rnorm(n, 0, 2.5), 1),
-        Triglycerides = round(110 + 40 * shift + rnorm(n, 0, 20)),
-        HDL = round(58 - 8 * shift + rnorm(n, 0, 5)),
+        Glucose = round(90 + 25 * shift + stats::rnorm(n, 0, 8), 1),
+        HbA1c = round(5.2 + 1.1 * shift + stats::rnorm(n, 0, 0.3), 2),
+        BMI = round(22 + 4 * shift + stats::rnorm(n, 0, 2), 1),
+        Insulin = round(8 + 5 * shift + stats::rnorm(n, 0, 2.5), 1),
+        Triglycerides = round(110 + 40 * shift + stats::rnorm(n, 0, 20)),
+        HDL = round(58 - 8 * shift + stats::rnorm(n, 0, 5)),
         check.names = FALSE
       )
     })
@@ -158,8 +158,8 @@ empty_table <- function(type) {
 
 # Conversions -------------------------------------------------------------------
 
-#' Column table -> long data frame (group, value, subject). Blank cells dropped
-#' (for paired data, whole rows with any blank are dropped).
+# Column table -> long data frame (group, value, subject). Blank cells dropped
+# (for paired data, whole rows with any blank are dropped).
 column_long <- function(tbl) {
   d <- tbl$data
   num <- vapply(d, function(v) suppressWarnings(as.numeric(v)), numeric(nrow(d)))
@@ -180,7 +180,7 @@ column_long <- function(tbl) {
   long
 }
 
-#' XY table -> long (x, series, y)
+# XY table -> long (x, series, y)
 xy_long <- function(tbl) {
   d <- tbl$data
   x <- suppressWarnings(as.numeric(d[[1]]))
@@ -199,7 +199,7 @@ xy_long <- function(tbl) {
   out
 }
 
-#' Contingency table -> integer matrix with dimnames
+# Contingency table -> integer matrix with dimnames
 contingency_matrix <- function(tbl) {
   d <- tbl$data
   labs <- as.character(d[[1]])
@@ -213,7 +213,7 @@ contingency_matrix <- function(tbl) {
   m
 }
 
-#' Multivariable -> list(numeric = data.frame, group = factor or NULL)
+# Multivariable -> list(numeric = data.frame, group = factor or NULL)
 multivariable_split <- function(tbl) {
   d <- tbl$data
   is_num <- vapply(d, function(v) {
@@ -241,7 +241,7 @@ multivariable_split <- function(tbl) {
        group_name = if (length(txt)) txt[1] else NULL, dropped_vars = dropped_vars)
 }
 
-#' Grouped table (long) -> data.frame(A, B, value[, subject]) with factor names attached
+# Grouped table (long) -> data.frame(A, B, value[, subject]) with factor names attached
 grouped_long <- function(tbl) {
   d <- tbl$data
   a <- trimws(as.character(d[[1]])); b <- trimws(as.character(d[[2]]))
@@ -267,7 +267,7 @@ grouped_long <- function(tbl) {
   out
 }
 
-#' Survival table -> data.frame(time, event, group)
+# Survival table -> data.frame(time, event, group)
 survival_long <- function(tbl) {
   d <- tbl$data
   time <- suppressWarnings(as.numeric(d[[1]])); ev <- suppressWarnings(as.numeric(d[[2]]))
@@ -280,6 +280,17 @@ survival_long <- function(tbl) {
 }
 
 # Validation: returns a character vector of friendly problems (empty = OK) -------
+#' Check a table for problems
+#'
+#' Returns the problems Plotwise would show before an analysis can run: too few values, missing
+#' units, counts that are not whole numbers, survival events not coded 0/1, and so on.
+#'
+#' @param tbl A `pw_table` (see [pw_table()]).
+#' @return A character vector of problems in plain words; empty when the table is ready.
+#' @examples
+#' validate_table(example_table("plantgrowth"))
+#' validate_table(pw_table(data.frame(A = c(1, NA), B = c(2, 3)), "column"))
+#' @export
 validate_table <- function(tbl) {
   msgs <- character()
   switch(tbl$type,
@@ -350,10 +361,10 @@ validate_table <- function(tbl) {
 
 # Large tables -----------------------------------------------------------------------------------
 GRID_PREVIEW_ROWS <- 200; GRID_PREVIEW_COLS <- 40
-#' Too large to edit cell by cell in the browser grid (shown as a read-only preview)
+# Too large to edit cell by cell in the browser grid (shown as a read-only preview)
 is_large_table <- function(d) !is.null(d) && (ncol(d) > 60 || as.numeric(nrow(d)) * ncol(d) > 50000)
 
-#' Rename table columns cleanly, keeping Dataset roles and types in sync
+# Rename table columns cleanly, keeping Dataset roles and types in sync
 rename_table_cols <- function(tbl, new_names) {
   if (!is.list(tbl) || !is.data.frame(tbl$data) || length(new_names) != ncol(tbl$data)) return(tbl)
   old <- names(tbl$data)
@@ -382,7 +393,7 @@ rename_table_cols <- function(tbl, new_names) {
   tbl
 }
 
-#' Insert (left/right) or remove a column at 1-based index `col`, syncing Dataset metadata
+# Insert (left/right) or remove a column at 1-based index `col`, syncing Dataset metadata
 edit_table_cols <- function(tbl, op, col) {
   if (!is.list(tbl) || !is.data.frame(tbl$data) || length(col) != 1L || !is.finite(col)) {
     return(list(tbl = tbl, col = NA_integer_, changed = FALSE))

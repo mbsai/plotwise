@@ -64,7 +64,7 @@ SS_SYSTEMS <- list(
     note = "Say whether the claim is about the method's repeatability (technical replicates are enough) or about different samples (independent preparations are needed).")
 )
 
-#' Main questions, in plain words, mapped to a calculator design in SS_DESIGNS
+# Main questions, in plain words, mapped to a calculator design in SS_DESIGNS
 SS_GOALS <- list(
   compare2 = list(label = "Compare a measurement between two groups", hint = "e.g. tumour volume in treated vs control mice", design = "two_means"),
   compare_k = list(label = "Compare a measurement between three or more groups", hint = "e.g. three doses and a vehicle control", design = "anova"),
@@ -79,7 +79,7 @@ SS_GOALS <- list(
   explore = list(label = "Exploratory animal or lab experiment with no estimate of variability", hint = "resource equation; a last resort", design = "animal")
 )
 
-#' Where the expected effect comes from (only for designs with a difference and an SD)
+# Where the expected effect comes from (only for designs with a difference and an SD)
 SS_EFFECT_SOURCES <- c(
   "The smallest difference that would matter (recommended)" = "smallest",
   "A pilot experiment of my own" = "pilot",
@@ -89,11 +89,11 @@ SS_EFFECT_SOURCES <- c(
 ss_goal_choices <- function() stats::setNames(names(SS_GOALS), vapply(SS_GOALS, `[[`, "", "label"))
 ss_system_choices <- function() stats::setNames(names(SS_SYSTEMS), vapply(SS_SYSTEMS, `[[`, "", "label"))
 
-#' Mean, SD and n from pasted pilot values ("1.2, 3.4 5.6")
+# Mean, SD and n from pasted pilot values ("1.2, 3.4 5.6")
 ss_parse_values <- function(txt) { v <- suppressWarnings(as.numeric(strsplit(trimws(txt %||% ""), "[,;[:space:]]+")[[1]])); v[is.finite(v)] }
 
-#' Pilot data for two groups -> difference, pooled SD, Cohen's d and the 80% upper confidence
-#' limit of the SD (pilot SDs are imprecise; see the caution text)
+# Pilot data for two groups -> difference, pooled SD, Cohen's d and the 80% upper confidence
+# limit of the SD (pilot SDs are imprecise; see the caution text)
 ss_pilot <- function(a, b = NULL) {
   a <- ss_parse_values(a); b <- if (!is.null(b)) ss_parse_values(b) else numeric()
   if (length(a) < 2) stop("Enter at least two pilot values for the first group.", call. = FALSE)
@@ -106,14 +106,14 @@ ss_pilot <- function(a, b = NULL) {
   list(sd = sp, diff = diff, d = if (is.finite(diff)) diff / sp else NA_real_, n = c(length(a), length(b)), df = df, sd_ucl80 = ucl80)
 }
 
-#' SD of a unit's mean when each unit is measured m times (technical replicates):
-#' sqrt(between-unit variance + within-unit variance / m)
+# SD of a unit's mean when each unit is measured m times (technical replicates):
+# sqrt(between-unit variance + within-unit variance / m)
 ss_effective_sd <- function(sd_between, sd_within, m) sqrt(sd_between^2 + sd_within^2 / m)
 
-#' Design effect for clustered allocation (Killip et al. 2004): 1 + (k - 1) * ICC
+# Design effect for clustered allocation (Killip et al. 2004): 1 + (k - 1) * ICC
 ss_design_effect <- function(k, icc) 1 + (k - 1) * icc
 
-#' Vary the effect and the SD of a design's inputs (for the sensitivity table)
+# Vary the effect and the SD of a design's inputs (for the sensitivity table)
 ss_vary <- function(id, p, eff = 1, sdm = 1) {
   q <- p
   switch(id,
@@ -131,8 +131,8 @@ ss_vary <- function(id, p, eff = 1, sdm = 1) {
 
 ss_has_sd <- function(id) id %in% c("two_means", "anova", "one_mean")
 
-#' The guided plan. `inputs` are the design's own inputs (as for ss_calc); the other arguments
-#' come from the planner's steps. Returns the calculator result plus explanations.
+# The guided plan. `inputs` are the design's own inputs (as for ss_calc); the other arguments
+# come from the planner's steps. Returns the calculator result plus explanations.
 ss_guide_plan <- function(system = "rodents", goal = "compare2", inputs = list(), alpha = 0.05, power = 0.8, conf = 0.95,
                           dropout = NULL, tech_reps = 1, sd_between = NA, sd_within = NA,
                           cluster = c("none", "within", "whole"), cluster_size = NA, icc = NA,
@@ -215,7 +215,7 @@ ss_guide_plan <- function(system = "rodents", goal = "compare2", inputs = list()
   # why this number
   eff_txt <- ss_effect_sentence(id, p, effect_source, pilot_n)
   why <- c(sprintf("The %s is the experimental unit: %s.", S$unit, S$unit_def),
-           if (D$kind == "test") sprintf("The test has a %s%% chance of missing an effect of the size you expect (power %s%%), and a %s chance of a false positive if there is no effect (two-sided α = %s).",
+           if (D$kind == "test") sprintf("The test has a %s%% chance of missing an effect of the size you expect (power %s%%), and a %s chance of a false positive if there is no effect (two-sided \u03b1 = %s).",
                                          round(100 * (1 - power)), round(100 * power), sprintf("%.0f%%", 100 * alpha), alpha),
            if (nzchar(eff_txt)) eff_txt, why,
            sub(" Allowing for.*$", "", res$sentence))
@@ -250,11 +250,11 @@ ss_guide_plan <- function(system = "rodents", goal = "compare2", inputs = list()
   }
   if (id == "animal") cautions <- c(cautions, "The resource equation does not use the size of the effect or the variability. Use it only when no estimate is available, and say so in the protocol.")
   if (D$kind == "test" && n_unit < 3) cautions <- c(cautions, "Fewer than 3 units per group gives almost no information about variability; plan at least 3 and check the assumptions.")
-  if (goal == "compare_k") cautions <- c(cautions, "The ANOVA calculation is for the overall test. If the key result is one particular comparison (for example dose vs control), plan for that comparison with a two-group calculation at an adjusted α.")
+  if (goal == "compare_k") cautions <- c(cautions, "The ANOVA calculation is for the overall test. If the key result is one particular comparison (for example dose vs control), plan for that comparison with a two-group calculation at an adjusted \u03b1.")
   if (system %in% c("rodents", "fish")) refs <- c(refs, "arrive2020", "festing2002")
   if (system %in% c("cells", "flies", "plants", "chem") || tech_reps > 1) refs <- c(refs, "vaux2012", "blainey2014")
   if (system %in% c("rodents", "fish", "flies", "cells")) refs <- c(refs, "lazic2018")
-  cautions <- c(cautions, "Plan one primary outcome. If several outcomes are equally important, the sample size should be calculated for each (or with an adjusted α), and the largest n used.")
+  cautions <- c(cautions, "Plan one primary outcome. If several outcomes are equally important, the sample size should be calculated for each (or with an adjusted \u03b1), and the largest n used.")
 
   plan <- list(S = S, system = system, goal = goal, design = id, res = res, p = p, head = head, n_unit = n_unit, per_group_word = per_group_word,
                units_total = units_total, units_drop = units_drop, loss_txt = loss_txt, measurements = measurements, tech_reps = tech_reps,
@@ -269,7 +269,7 @@ ss_guide_plan <- function(system = "rodents", goal = "compare2", inputs = list()
 
 ss_cap <- function(x) paste0(toupper(substr(x, 1, 1)), substr(x, 2, nchar(x)))
 
-#' Design described in words, for the justification paragraph
+# Design described in words, for the justification paragraph
 ss_design_phrase <- function(id) switch(id,
   two_means = "a comparison of two independent means", anova = "a comparison of three or more means (one-way ANOVA)",
   paired = "a comparison of paired means", rm = "a comparison of two means with repeated measurements",
@@ -277,13 +277,13 @@ ss_design_phrase <- function(id) switch(id,
   survival = "a comparison of survival between two groups (log-rank test)", corr_test = "detecting a Pearson correlation",
   tolower(SS_DESIGNS[[id]]$label %||% id))
 
-#' "Machin et al. 2009" style short citation from REFS keys
+# "Machin et al. 2009" style short citation from REFS keys
 ss_short_cite <- function(keys) vapply(keys[keys %in% names(REFS)], function(k) { t <- REFS[[k]]
   au <- sub("^([^ ,]+).*$", "\\1", t); n_au <- length(strsplit(sub("\\..*$", "", t), ",")[[1]])
   yr <- regmatches(t, regexpr("(19|20)[0-9]{2}", t))
   sprintf("%s%s %s", au, if (n_au > 1) " et al." else "", if (length(yr)) yr else "") }, "")
 
-#' One sentence on where the effect came from
+# One sentence on where the effect came from
 ss_effect_sentence <- function(id, p, src, pilot_n = NA) {
   eff <- switch(id,
     two_means = sprintf("a difference of %s with an SD of %s (standardised effect d = %.2f)", signif(p$diff, 3), signif(p$sd, 3), abs(p$diff / p$sd)),
@@ -300,7 +300,7 @@ ss_effect_sentence <- function(id, p, src, pilot_n = NA) {
     cohen = sprintf("The target is %s, chosen as a conventional standardised effect size.", eff), "")
 }
 
-#' Paragraph for a protocol, ethics application or grant
+# Paragraph for a protocol, ethics application or grant
 ss_justification <- function(pl) {
   S <- pl$S %||% SS_SYSTEMS[[pl$system]]; D <- SS_DESIGNS[[pl$design]]; p <- pl$p
   out <- if (nzchar(pl$outcome %||% "")) sprintf("The primary outcome is %s.", pl$outcome) else "The primary outcome is [name the outcome]."
@@ -322,7 +322,7 @@ ss_justification <- function(pl) {
   paste(out[nzchar(out)], collapse = " ")
 }
 
-#' Questions reviewers or a committee usually ask, with answers from the plan
+# Questions reviewers or a committee usually ask, with answers from the plan
 ss_defend <- function(pl) {
   S <- pl$S %||% SS_SYSTEMS[[pl$system]]; D <- SS_DESIGNS[[pl$design]]; qa <- list()
   add <- function(q, a) qa[[length(qa) + 1]] <<- list(q = q, a = a)
@@ -351,7 +351,7 @@ ss_defend <- function(pl) {
   qa
 }
 
-#' Plain-text version of the plan (for copy / download)
+# Plain-text version of the plan (for copy / download)
 ss_guide_text <- function(pl) {
   S <- pl$S %||% SS_SYSTEMS[[pl$system]]
   c("Sample size plan", "================", "",
@@ -373,23 +373,23 @@ SS_EXAMPLES <- list(
   cells = list(
     outcome = "e.g. cell viability (%) at 48 h, mean of the technical wells of each experiment",
     compare2 = ssx("e.g. viability with drug vs vehicle: 100% vs 80%, SD 8% between independent experiments", diff = 20, sd = 8, m = 1),
-    compare_k = ssx("e.g. viability at 0, 1 and 10 µM: 100%, 85%, 65%, SD 10%", means = "100, 85, 65", sd = 10),
+    compare_k = ssx("e.g. viability at 0, 1 and 10 \u00b5M: 100%, 85%, 65%, SD 10%", means = "100, 85, 65", sd = 10),
     paired = ssx("e.g. each passage split into treated and untreated wells: a change of 15%, SD of the changes 10%", diff = 15, sd_d = 10),
     prop2 = ssx("e.g. % of organoids that bud: 30% in controls vs 60% with treatment", p0 = 0.3, p1 = 0.6, m = 1),
     survival = ssx("e.g. days until resistant colonies appear: median 10 vs 20 days", m1 = 10, m2 = 20, accrual = 0, followup = 40, unit = "days"),
     corr = ssx("e.g. marker expression vs proliferation across cell lines: r about 0.6", r = 0.6),
-    estimate = ssx("e.g. doubling time of a new line to within ±2 h (SD 4 h)", sd = 4, precision = 2),
-    estimate_prop = ssx("e.g. transfection efficiency of about 60% to within ±10 points", p = 0.6, precision = 0.1)),
+    estimate = ssx("e.g. doubling time of a new line to within \u00b12 h (SD 4 h)", sd = 4, precision = 2),
+    estimate_prop = ssx("e.g. transfection efficiency of about 60% to within \u00b110 points", p = 0.6, precision = 0.1)),
   rodents = list(
-    outcome = "e.g. tumour volume at day 21 (mm³), or fasting glucose after 8 weeks of diet",
-    compare2 = ssx("e.g. tumour volume at day 21: vehicle 800 mm³ vs treated 480 mm³ (40% smaller), SD 240 mm³", diff = 320, sd = 240, m = 1),
+    outcome = "e.g. tumour volume at day 21 (mm\u00b3), or fasting glucose after 8 weeks of diet",
+    compare2 = ssx("e.g. tumour volume at day 21: vehicle 800 mm\u00b3 vs treated 480 mm\u00b3 (40% smaller), SD 240 mm\u00b3", diff = 320, sd = 240, m = 1),
     compare_k = ssx("e.g. blood glucose with vehicle and two doses: 14, 11 and 9 mmol/L, SD 2.5", means = "14, 11, 9", sd = 2.5),
     paired = ssx("e.g. grip strength in the same mice before and after treatment: +15 g, SD of the changes 15 g", diff = 15, sd_d = 15),
     prop2 = ssx("e.g. % of mice developing tumours: 80% vs 30%", p0 = 0.8, p1 = 0.3, m = 1),
     survival = ssx("e.g. survival after tumour implantation: median 20 vs 40 days", m1 = 20, m2 = 40, accrual = 0, followup = 90, unit = "days"),
     corr = ssx("e.g. body weight vs fat mass: r about 0.7", r = 0.7),
-    estimate = ssx("e.g. normal fasting glucose of a strain to within ±0.5 mmol/L (SD 1.2)", sd = 1.2, precision = 0.5),
-    estimate_prop = ssx("e.g. tumour take rate of about 80% to within ±15 points", p = 0.8, precision = 0.15)),
+    estimate = ssx("e.g. normal fasting glucose of a strain to within \u00b10.5 mmol/L (SD 1.2)", sd = 1.2, precision = 0.5),
+    estimate_prop = ssx("e.g. tumour take rate of about 80% to within \u00b115 points", p = 0.8, precision = 0.15)),
   fish = list(
     outcome = "e.g. heart rate at 72 hpf (bpm), mean of the larvae of each clutch",
     compare2 = ssx("e.g. heart rate at 72 hpf: control 150 bpm, a drop of 15 bpm matters, SD 12 bpm", diff = 15, sd = 12, m = 1),
@@ -399,8 +399,8 @@ SS_EXAMPLES <- list(
     survival = ssx("e.g. larval survival after infection: median 3 vs 7 days (larvae counted individually, spread over several clutches)", m1 = 3, m2 = 7, accrual = 0, followup = 14, unit = "days",
                    .unit = "larva", .units = "larvae (from several clutches)", .loss = "larvae lost or excluded"),
     corr = ssx("e.g. concentration vs swimming distance: r about -0.5", r = -0.5),
-    estimate = ssx("e.g. normal heart rate at 72 hpf to within ±5 bpm (SD 12)", sd = 12, precision = 5),
-    estimate_prop = ssx("e.g. hatching rate of about 90% to within ±5 points", p = 0.9, precision = 0.05)),
+    estimate = ssx("e.g. normal heart rate at 72 hpf to within \u00b15 bpm (SD 12)", sd = 12, precision = 5),
+    estimate_prop = ssx("e.g. hatching rate of about 90% to within \u00b15 points", p = 0.9, precision = 0.05)),
   flies = list(
     outcome = "e.g. climbing index per vial, or median lifespan",
     compare2 = ssx("e.g. climbing index (vial means): control 0.70, a drop to 0.50 matters, SD 0.15", diff = 0.2, sd = 0.15, m = 1),
@@ -411,8 +411,8 @@ SS_EXAMPLES <- list(
                    m1 = 40, m2 = 55, accrual = 0, followup = 100, unit = "days",
                    .unit = "fly", .units = "flies (kept in several vials)", .loss = "flies lost (escaped or accidentally killed)"),
     corr = ssx("e.g. food intake vs body weight across lines: r about 0.5", r = 0.5),
-    estimate = ssx("e.g. wet weight per fly to within ±0.02 mg (SD 0.06)", sd = 0.06, precision = 0.02),
-    estimate_prop = ssx("e.g. eclosion rate of about 85% to within ±5 points", p = 0.85, precision = 0.05)),
+    estimate = ssx("e.g. wet weight per fly to within \u00b10.02 mg (SD 0.06)", sd = 0.06, precision = 0.02),
+    estimate_prop = ssx("e.g. eclosion rate of about 85% to within \u00b15 points", p = 0.85, precision = 0.05)),
   humans = list(
     outcome = "e.g. systolic blood pressure at 12 weeks (mmHg)",
     compare2 = ssx("e.g. systolic blood pressure with drug vs placebo: 8 mmHg lower, SD 14 mmHg", diff = 8, sd = 14, m = 1),
@@ -421,8 +421,8 @@ SS_EXAMPLES <- list(
     prop2 = ssx("e.g. response rate: 30% vs 50%", p0 = 0.3, p1 = 0.5, m = 1),
     survival = ssx("e.g. time to relapse: median 12 vs 20 months", m1 = 12, m2 = 20, accrual = 24, followup = 12, unit = "months"),
     corr = ssx("e.g. a biomarker vs a symptom score: r about 0.3", r = 0.3),
-    estimate = ssx("e.g. mean BMI of a population to within ±1 kg/m² (SD 4.5)", sd = 4.5, precision = 1),
-    estimate_prop = ssx("e.g. prevalence of about 20% to within ±5 points", p = 0.2, precision = 0.05)),
+    estimate = ssx("e.g. mean BMI of a population to within \u00b11 kg/m\u00b2 (SD 4.5)", sd = 4.5, precision = 1),
+    estimate_prop = ssx("e.g. prevalence of about 20% to within \u00b15 points", p = 0.2, precision = 0.05)),
   plants = list(
     outcome = "e.g. plant height at 6 weeks (cm)",
     compare2 = ssx("e.g. plant height at 6 weeks: 30 vs 36 cm, SD 5 cm", diff = 6, sd = 5, m = 1),
@@ -431,8 +431,8 @@ SS_EXAMPLES <- list(
     prop2 = ssx("e.g. germination: 60% vs 85%", p0 = 0.6, p1 = 0.85, m = 1),
     survival = ssx("e.g. days until wilting under drought: median 8 vs 14 days", m1 = 8, m2 = 14, accrual = 0, followup = 30, unit = "days"),
     corr = ssx("e.g. soil nitrogen vs leaf chlorophyll: r about 0.4", r = 0.4),
-    estimate = ssx("e.g. leaf chlorophyll to within ±0.5 SPAD units (SD 2.1)", sd = 2.1, precision = 0.5),
-    estimate_prop = ssx("e.g. infection rate of about 30% to within ±10 points", p = 0.3, precision = 0.1)),
+    estimate = ssx("e.g. leaf chlorophyll to within \u00b10.5 SPAD units (SD 2.1)", sd = 2.1, precision = 0.5),
+    estimate_prop = ssx("e.g. infection rate of about 30% to within \u00b110 points", p = 0.3, precision = 0.1)),
   chem = list(
     outcome = "e.g. reaction yield (%)",
     compare2 = ssx("e.g. yield with catalyst A vs B: 4 percentage points apart, SD 3", diff = 4, sd = 3, m = 1),
@@ -441,17 +441,17 @@ SS_EXAMPLES <- list(
     prop2 = ssx("e.g. batches meeting specification: 70% vs 95%", p0 = 0.7, p1 = 0.95, m = 1),
     survival = ssx("e.g. hours until coating failure: median 100 vs 200 h", m1 = 100, m2 = 200, accrual = 0, followup = 400, unit = "hours"),
     corr = ssx("e.g. concentration vs sensor signal: r about 0.8", r = 0.8),
-    estimate = ssx("e.g. concentration of a standard to within ±0.02 mg/L (SD 0.05)", sd = 0.05, precision = 0.02),
-    estimate_prop = ssx("e.g. pass rate of about 90% to within ±5 points", p = 0.9, precision = 0.05)))
+    estimate = ssx("e.g. concentration of a standard to within \u00b10.02 mg/L (SD 0.05)", sd = 0.05, precision = 0.02),
+    estimate_prop = ssx("e.g. pass rate of about 90% to within \u00b15 points", p = 0.9, precision = 0.05)))
 
-#' Example (hint + starting values) for a study system and question; falls back to the generic hint
+# Example (hint + starting values) for a study system and question; falls back to the generic hint
 ss_example <- function(system, goal) {
   e <- SS_EXAMPLES[[system]][[goal]]
   if (is.null(e)) list(hint = SS_GOALS[[goal]]$hint, inputs = list()) else e
 }
 
-#' Resource-equation range per group for the same design (Mead 1988; Arifin & Zahiruddin 2017):
-#' error degrees of freedom between 10 and 20. NULL for designs it does not apply to.
+# Resource-equation range per group for the same design (Mead 1988; Arifin & Zahiruddin 2017):
+# error degrees of freedom between 10 and 20. NULL for designs it does not apply to.
 ss_resource_range <- function(id, p) {
   k <- switch(id, two_means = 2, two_props = 2, survival = 2, anova = length(p$means), NA)
   r <- if (id == "paired") 2 else 1
@@ -462,8 +462,8 @@ ss_resource_range <- function(id, p) {
   list(k = k, min = nmin, max = nmax)
 }
 
-#' Is the planned n practical? Compares it with the resource-equation range for lab and animal
-#' studies and, when it is large, explains what usually brings it down.
+# Is the planned n practical? Compares it with the resource-equation range for lab and animal
+# studies and, when it is large, explains what usually brings it down.
 ss_reality_check <- function(pl) {
   if (!pl$system %in% c("cells", "rodents", "fish", "flies", "plants", "chem")) return(NULL)
   rr <- ss_resource_range(pl$design, pl$p); if (is.null(rr)) return(NULL)

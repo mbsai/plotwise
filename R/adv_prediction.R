@@ -11,7 +11,7 @@
 
 # ---- model fitting for one procedure -------------------------------------------------------
 
-#' Build the modelling frame: outcome + predictors, complete cases
+# Build the modelling frame: outcome + predictors, complete cases
 pred_frame <- function(d, roles, type, event_value = NULL) {
   preds <- roles$predictors
   X <- adv_predictors(d, preds)
@@ -32,7 +32,7 @@ pred_type <- function(d, roles, type) {
 
 pred_formula <- function(type, rhs) stats::as.formula(paste(if (type == "cox") "survival::Surv(.time, .event)" else ".y", "~", if (nzchar(rhs)) rhs else "1"))
 
-#' Fit one model-building procedure on data `dat`. Returns list(fit, kind, lp(newdata), terms_used)
+# Fit one model-building procedure on data `dat`. Returns list(fit, kind, lp(newdata), terms_used)
 pred_fit <- function(dat, spec) {
   type <- spec$type; .d <- dat; here <- environment()
   f <- pred_formula(type, spec$rhs); environment(f) <- here
@@ -82,11 +82,11 @@ pred_fit <- function(dat, spec) {
 
 # ---- performance measures ----------------------------------------------------------------
 
-#' Concordance (AUC) for a binary outcome, by ranks
+# Concordance (AUC) for a binary outcome, by ranks
 c_binary <- function(y, p) { r <- rank(p); n1 <- sum(y == 1); n0 <- sum(y == 0); (sum(r[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0) }
 
-#' Breslow cumulative baseline hazard from training data and linear predictor
-#' (Efron correction for tied event times, as survival::survfit.coxph uses with ties = "efron")
+# Breslow cumulative baseline hazard from training data and linear predictor
+# (Efron correction for tied event times, as survival::survfit.coxph uses with ties = "efron")
 breslow_H0 <- function(time, event, lp) {
   et <- sort(unique(time[event == 1])); r <- exp(lp)
   h <- vapply(et, function(s) { dd <- event == 1 & time == s; k <- sum(dd); S <- sum(r[time >= s]); D <- sum(r[dd])
@@ -95,11 +95,11 @@ breslow_H0 <- function(time, event, lp) {
 }
 H0_at <- function(b, t) { i <- findInterval(t, b$time); ifelse(i == 0, 0, b$H[pmax(i, 1)]) }
 
-#' Kaplan-Meier of the censoring distribution, G(t) (for IPCW)
+# Kaplan-Meier of the censoring distribution, G(t) (for IPCW)
 km_censor <- function(time, event) { f <- survival::survfit(survival::Surv(time, 1 - event) ~ 1); function(t, left = FALSE) {
   s <- c(1, f$surv); tt <- c(0, f$time); i <- findInterval(t, tt, left.open = left); s[pmax(i, 1)] } }
 
-#' IPCW Brier score at horizon t (Graf et al. 1999) for predicted event risk r_t
+# IPCW Brier score at horizon t (Graf et al. 1999) for predicted event risk r_t
 brier_ipcw <- function(time, event, risk_t, t) {
   G <- km_censor(time, event)
   w_ev <- ifelse(time <= t & event == 1, 1 / G(time, left = TRUE), 0)
@@ -107,7 +107,7 @@ brier_ipcw <- function(time, event, risk_t, t) {
   mean(w_ev * (1 - risk_t)^2 + w_alive * risk_t^2)
 }
 
-#' Performance of predictions lp on data dat (type-specific). base: Breslow baseline for Cox risk.
+# Performance of predictions lp on data dat (type-specific). base: Breslow baseline for Cox risk.
 pred_perf <- function(type, dat, lp, horizon = NA, base = NULL) {
   if (type == "logistic") {
     y <- dat$.y; p <- stats::plogis(lp)
@@ -131,7 +131,7 @@ pred_perf <- function(type, dat, lp, horizon = NA, base = NULL) {
   out
 }
 
-#' Bootstrap optimism correction of the whole procedure (Harrell et al. 1996; Steyerberg et al. 2001)
+# Bootstrap optimism correction of the whole procedure (Harrell et al. 1996; Steyerberg et al. 2001)
 pred_validate <- function(dat, spec, B = 200, seed = 2026, horizon = NA) {
   base_fit <- adv_with_seed(seed, pred_fit(dat, spec)); lp0 <- base_fit$lp(dat)   # seeded: lasso CV folds are random
   base0 <- if (spec$type == "cox") breslow_H0(dat$.time, dat$.event, lp0)
@@ -151,7 +151,7 @@ pred_validate <- function(dat, spec, B = 200, seed = 2026, horizon = NA) {
        selection = if (length(freq)) sort(100 * as.numeric(freq) / length(res), decreasing = TRUE) |> stats::setNames(names(sort(freq, decreasing = TRUE))))
 }
 
-#' Coefficient table for an unpenalised fit
+# Coefficient table for an unpenalised fit
 pred_coef_table <- function(fit, type, selected = FALSE) {
   if (inherits(fit, "coxph")) { s <- summary(fit)$coefficients; if (is.null(s) || !nrow(s)) return(NULL)
     ci <- suppressMessages(stats::confint(fit))
@@ -226,7 +226,7 @@ run_pred_model <- function(d, roles, o) {
                                                      format(spec$alpha %||% switch(o$selection, lasso = 1, ridge = 0)), if (identical(o$lambda, "min")) "lambda minimising the deviance" else "largest lambda within one standard error of the minimum"),
            sprintf("Predictors were selected by %s.", switch(o$selection, backward_aic = "backward elimination using the AIC", forward_aic = "forward selection using the AIC", both_aic = "bidirectional stepwise selection using the AIC", backward_bic = "backward elimination using the BIC"))),
     if (as.integer(o$B) > 0) sprintf("Internal validation used %d bootstrap samples; the entire model-building procedure%s was repeated in each sample and the optimism in discrimination, calibration slope%s was estimated and subtracted from the apparent performance (Harrell et al. 1996; Steyerberg et al. 2001).",
-                                     as.integer(o$B), if (o$selection != "none") ", including variable selection," else "", if (type == "linear") ", R² and RMSE" else ", and Brier score"),
+                                     as.integer(o$B), if (o$selection != "none") ", including variable selection," else "", if (type == "linear") ", R\u00b2 and RMSE" else ", and Brier score"),
     if (type == "cox") sprintf("The Brier score was computed at t = %s with inverse probability of censoring weights.", format(signif(horizon, 4))),
     if (length(cc$note)) "Complete cases were analysed.",
     adv_software(c(if (o$selection %in% c("lasso", "ridge", "elastic_net")) "glmnet", "survival", "MASS"))), collapse = " ")
@@ -273,7 +273,7 @@ pred_path_plot <- function(fit) {
     ggplot2::geom_vline(xintercept = log(fit$lambda), linetype = 2) + ggplot2::labs(x = "log(lambda)", y = "Coefficient", colour = NULL, title = "Coefficient paths (dashed: chosen lambda)") + adv_theme()
 }
 
-#' Nomogram for an unpenalised model with linear terms only (points scaled 0-100)
+# Nomogram for an unpenalised model with linear terms only (points scaled 0-100)
 pred_nomogram <- function(fit, type, dat, horizon = NA) {
   if (fit$kind != "glm") stop("Nomogram needs an unpenalised model.")
   f <- fit$fit; tl <- attr(stats::terms(f), "term.labels")
@@ -326,7 +326,7 @@ run_pred_univariable <- function(d, roles, o) {
 
 # ---- Firth logistic regression -------------------------------------------------------------
 
-#' Firth penalised log-likelihood and fit (Firth 1993); `fixed` = named values held fixed
+# Firth penalised log-likelihood and fit (Firth 1993); `fixed` = named values held fixed
 firth_fit <- function(X, y, fixed = NULL, maxit = 100, tol = 1e-9) {
   p <- ncol(X); beta <- rep(0, p); names(beta) <- colnames(X)
   free <- if (is.null(fixed)) rep(TRUE, p) else !(colnames(X) %in% names(fixed))
@@ -400,7 +400,7 @@ run_dca <- function(d, roles, o) {
   wide <- stats::reshape(tab, idvar = "Threshold", timevar = "Model", direction = "wide"); names(wide) <- sub("^Net benefit\\.", "", names(wide))
   adv_result("Decision curve analysis", sprintf("Net benefit across threshold probabilities %s to %s; outcome prevalence %.1f%%.", o$thr_from, o$thr_to, 100 * prev),
              list(`Net benefit` = wide), list(`Decision curve` = g),
-             paste("Clinical usefulness was assessed with decision curve analysis (Vickers & Elkin 2006): net benefit = true positives/n − false positives/n × pt/(1 − pt) across threshold probabilities pt, compared with treating all and treating none.", adv_software()),
+             paste("Clinical usefulness was assessed with decision curve analysis (Vickers & Elkin 2006): net benefit = true positives/n \u2212 false positives/n \u00d7 pt/(1 \u2212 pt) across threshold probabilities pt, compared with treating all and treating none.", adv_software()),
              refs = "vickers2006", notes = c(notes, "Net benefit computed on the same data used to build a model is optimistic; use validated or external predictions when possible. Choose the range of thresholds that are clinically sensible before looking at the curve."))
 }
 
@@ -440,10 +440,10 @@ run_nri_idi <- function(d, roles, o) {
                           `CI lower` = c(NA, NA, nri_c_e + nri_c_n - 1.96 * se_c, idi - 1.96 * se_idi), `CI upper` = c(NA, NA, nri_c_e + nri_c_n + 1.96 * se_c, idi + 1.96 * se_idi),
                           p = c(NA, NA, 2 * stats::pnorm(-abs((nri_c_e + nri_c_n) / se_c)), 2 * stats::pnorm(-abs(idi / se_idi))), check.names = FALSE))
   adv_result("Added value of new predictors", c(sprintf("Base model: %s. Added: %s. n = %d (%d events).", paste(roles$base, collapse = ", "), paste(roles$added, collapse = ", "), nrow(dat), sum(ev)),
-                                               sprintf("AUC %.3f → %.3f (DeLong p = %s); likelihood-ratio p = %s.", pROC::auc(r0), pROC::auc(r1), adv_p(dl$p.value), adv_p(lrt))),
+                                               sprintf("AUC %.3f \u2192 %.3f (DeLong p = %s); likelihood-ratio p = %s.", pROC::auc(r0), pROC::auc(r1), adv_p(dl$p.value), adv_p(lrt))),
              list(`Added value` = tab), list(`ROC curves` = ggplot2::ggplot(rbind(data.frame(Model = "Base", FPR = 1 - r0$specificities, TPR = r0$sensitivities), data.frame(Model = "Extended", FPR = 1 - r1$specificities, TPR = r1$sensitivities)),
                                                                      ggplot2::aes(FPR, TPR, colour = Model)) + ggplot2::geom_abline(linetype = 2, colour = "grey60") + ggplot2::geom_step(direction = "vh") +
-                                                  ggplot2::coord_equal() + ggplot2::labs(x = "1 − specificity", y = "Sensitivity", colour = NULL) + adv_theme()),
+                                                  ggplot2::coord_equal() + ggplot2::labs(x = "1 \u2212 specificity", y = "Sensitivity", colour = NULL) + adv_theme()),
              paste("The added value of", paste(roles$added, collapse = ", "), "was assessed by comparing logistic models with and without them: likelihood-ratio test, change in AUC (paired DeLong test), net reclassification improvement (categorical and continuous) and integrated discrimination improvement with asymptotic standard errors (Pencina et al. 2008).", adv_software("pROC")),
              refs = c("pencina2008", "delong"),
              notes = c(cc$note, "NRI and IDI are computed on the data used to fit both models, so they are optimistic, and the NRI can be positive even for useless predictors. Report them with the likelihood-ratio test, change in AUC and a decision curve; categorical NRI depends on the chosen risk cut-offs, which should be set in advance."))
@@ -458,29 +458,29 @@ run_pred_samplesize <- function(d, roles, o) {
     phi <- o$prevalence; lnLnull <- phi * log(phi) + (1 - phi) * log(1 - phi); maxR2 <- 1 - exp(2 * lnLnull)
     R2 <- if (o$r2 > 0) o$r2 else 0.15 * maxR2
     n1 <- ceiling(riley_n(P, R2, S)); Svh <- R2 / (R2 + delta * maxR2); n2 <- ceiling(riley_n(P, R2, Svh)); n3 <- ceiling((1.96 / 0.05)^2 * phi * (1 - phi))
-    tab <- data.frame(Criterion = c("1. Expected shrinkage ≥ S", "2. Small optimism in Nagelkerke R² (≤ 0.05)", "3. Precise overall risk (± 0.05)"),
+    tab <- data.frame(Criterion = c("1. Expected shrinkage \u2265 S", "2. Small optimism in Nagelkerke R\u00b2 (\u2264 0.05)", "3. Precise overall risk (\u00b1 0.05)"),
                       `Minimum n` = c(n1, n2, n3), check.names = FALSE)
     n <- max(tab$`Minimum n`); ev <- ceiling(n * phi)
-    summ <- c(sprintf("At least %d participants (%d events; %.1f events per candidate parameter) for %d candidate parameters, prevalence %.3f and anticipated Cox-Snell R² %.3f%s.",
+    summ <- c(sprintf("At least %d participants (%d events; %.1f events per candidate parameter) for %d candidate parameters, prevalence %.3f and anticipated Cox-Snell R\u00b2 %.3f%s.",
                       n, ev, ev / P, P, phi, R2, if (o$r2 > 0) "" else sprintf(" (15%% of the maximum %.3f, a conservative default)", maxR2)))
   } else if (o$outcome_type == "survival") {
     rate <- o$rate; fu <- o$mean_fu; lnLnull_n <- rate * fu * (log(rate) - 1); maxR2 <- 1 - exp(2 * lnLnull_n)
     R2 <- if (o$r2 > 0) o$r2 else 0.15 * maxR2
     n1 <- ceiling(riley_n(P, R2, S)); Svh <- R2 / (R2 + delta * maxR2); n2 <- ceiling(riley_n(P, R2, Svh))
-    tab <- data.frame(Criterion = c("1. Expected shrinkage ≥ S", "2. Small optimism in Nagelkerke R² (≤ 0.05)"), `Minimum n` = c(n1, n2), check.names = FALSE)
+    tab <- data.frame(Criterion = c("1. Expected shrinkage \u2265 S", "2. Small optimism in Nagelkerke R\u00b2 (\u2264 0.05)"), `Minimum n` = c(n1, n2), check.names = FALSE)
     n <- max(tab$`Minimum n`); ev <- ceiling(n * rate * fu)
-    summ <- sprintf("At least %d participants (about %d events over a mean follow-up of %s; %.1f events per candidate parameter) for %d candidate parameters and anticipated Cox-Snell R² %.3f.", n, ev, format(fu), ev / P, P, R2)
+    summ <- sprintf("At least %d participants (about %d events over a mean follow-up of %s; %.1f events per candidate parameter) for %d candidate parameters and anticipated Cox-Snell R\u00b2 %.3f.", n, ev, format(fu), ev / P, P, R2)
   } else {
-    R2 <- o$r2; if (!(R2 > 0)) stop("For a continuous outcome give the anticipated R² (adjusted).", call. = FALSE)
+    R2 <- o$r2; if (!(R2 > 0)) stop("For a continuous outcome give the anticipated R\u00b2 (adjusted).", call. = FALSE)
     n1 <- ceiling(1 + P / ((S - 1) * log(1 - R2 / S)) * 0 + riley_n(P, R2 * 0 + (1 - (1 - R2)) , S)) # criterion 1 (same form, R2 = Cox-Snell = R2 for linear models)
     n2 <- ceiling(1 + (P * (1 - R2)) / delta)
-    tab <- data.frame(Criterion = c("1. Expected shrinkage ≥ S", "2. Small optimism in R² (≤ 0.05)"), `Minimum n` = c(n1, n2), check.names = FALSE)
-    n <- max(tab$`Minimum n`); summ <- sprintf("At least %d participants for %d candidate parameters and anticipated adjusted R² %.3f.", n, P, R2)
+    tab <- data.frame(Criterion = c("1. Expected shrinkage \u2265 S", "2. Small optimism in R\u00b2 (\u2264 0.05)"), `Minimum n` = c(n1, n2), check.names = FALSE)
+    n <- max(tab$`Minimum n`); summ <- sprintf("At least %d participants for %d candidate parameters and anticipated adjusted R\u00b2 %.3f.", n, P, R2)
   }
   adv_result("Sample size for a prediction model", summ, list(`Sample size criteria` = tab), list(),
              paste("The minimum sample size for model development was calculated with the criteria of Riley et al. (2020): target expected shrinkage", S, "and small optimism in model fit.", adv_software()),
              refs = "riley2020",
-             notes = c("Count every regression parameter (each dummy variable, spline term and interaction), not just variables.", "The anticipated R² should come from previous models in the same setting; 15% of the maximum is a conservative default suggested when nothing better is known."))
+             notes = c("Count every regression parameter (each dummy variable, spline term and interaction), not just variables.", "The anticipated R\u00b2 should come from previous models in the same setting; 15% of the maximum is a conservative default suggested when nothing better is known."))
 }
 
 # ---- registration --------------------------------------------------------------------------
@@ -528,7 +528,7 @@ adv_register("dca", "Decision curve analysis (net benefit)", "pred",
                  opt_text("event_value", "Value that counts as the event (blank = automatic)", "")),
   run = run_dca, example = function() list(data = dca_example(), roles = list(outcome = "cancer", risks = c("risk_model", "marker_risk"))))
 
-adv_register("nri_idi", "Added value of a new marker (ΔAUC, NRI, IDI)", "pred",
+adv_register("nri_idi", "Added value of a new marker (\u0394AUC, NRI, IDI)", "pred",
   roles = list(role("outcome", "Outcome (yes/no)", "any"), role("base", "Base model predictors", "multi"), role("added", "New predictor(s)", "multi")),
   options = list(opt_text("cutoffs", "Risk cut-offs for categorical NRI (e.g. 0.1, 0.2)", "0.1, 0.2"), opt_text("event_value", "Value that counts as the event (blank = automatic)", "")),
   run = run_nri_idi, example = function() list(data = dca_example(), roles = list(outcome = "cancer", base = c("age", "famhistory"), added = "marker")))
@@ -539,18 +539,18 @@ adv_register("pred_samplesize", "Sample size for a prediction model (Riley crite
                  opt_num("prevalence", "Outcome prevalence (binary)", 0.2, 0.001, 0.999, 0.01),
                  opt_num("rate", "Event rate per person-time (survival)", 0.1, 0.0001, NA, NA),
                  opt_num("mean_fu", "Mean follow-up (survival, same time unit)", 5, 0.01, NA, NA),
-                 opt_num("r2", "Anticipated Cox-Snell R² (0 = 15% of maximum; continuous: adjusted R²)", 0, 0, 0.99, 0.01),
+                 opt_num("r2", "Anticipated Cox-Snell R\u00b2 (0 = 15% of maximum; continuous: adjusted R\u00b2)", 0, 0, 0.99, 0.01),
                  opt_num("shrinkage", "Target shrinkage S", 0.9, 0.5, 0.99, 0.01)),
   run = run_pred_samplesize, needs_data = FALSE)
 
 # ---- examples (simulated or from R packages; provenance stated) ----------------------------
-#' survival::lung (NCCTG advanced lung cancer; Loprinzi et al. 1994): status recoded 1/0
+# survival::lung (NCCTG advanced lung cancer; Loprinzi et al. 1994): status recoded 1/0
 pred_example <- function() { l <- survival::lung; data.frame(time = l$time, status = as.integer(l$status == 2), age = l$age, sex = ifelse(l$sex == 1, "Male", "Female"),
   ph.ecog = l$ph.ecog, ph.karno = l$ph.karno, wt.loss = l$wt.loss) }
-#' Simulated: small study with quasi-separation
+# Simulated: small study with quasi-separation
 firth_example <- function() adv_with_seed(11, { n <- 40; dose <- rep(c(0, 1, 2, 4), each = 10); marker <- round(stats::rnorm(n, 5, 1), 2)
   response <- ifelse(dose == 4, 1L, stats::rbinom(n, 1, stats::plogis(-2 + 0.6 * dose))); data.frame(dose, marker, response) })
-#' Simulated: biopsy cohort with a model risk and a marker
+# Simulated: biopsy cohort with a model risk and a marker
 dca_example <- function() adv_with_seed(7, { n <- 600; age <- round(stats::rnorm(n, 64, 7)); famhistory <- stats::rbinom(n, 1, 0.15); marker <- stats::rnorm(n)
   lp <- -9 + 0.12 * age + 0.8 * famhistory + 0.7 * marker; cancer <- stats::rbinom(n, 1, stats::plogis(lp))
   risk_model <- round(stats::plogis(-9.2 + 0.12 * age + 0.75 * famhistory + 0.65 * marker + stats::rnorm(n, 0, 0.3)), 4)

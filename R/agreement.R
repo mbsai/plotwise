@@ -6,7 +6,7 @@
 #   * Cronbach's alpha with Feldt exact CI & item-drop diagnostics (Cronbach 1951; Feldt 1965)
 #   * Wilson score proportion interval helper (Wilson 1927; Newcombe 1998)
 
-#' Wilson (1927) score confidence interval for a binomial proportion x / n.
+# Wilson (1927) score confidence interval for a binomial proportion x / n.
 wilson_ci <- function(x, n, alpha = 0.05) {
   if (!is.finite(n) || n <= 0) return(c(NA_real_, NA_real_))
   p <- x / n
@@ -19,8 +19,8 @@ wilson_ci <- function(x, n, alpha = 0.05) {
 
 # Bland-Altman ---------------------------------------------------------------------------
 
-#' Core Bland-Altman computation on two paired numeric vectors a (method 1) and b (method 2).
-#' Differences are d = b - a plotted against means m = (a + b) / 2.
+# Core Bland-Altman computation on two paired numeric vectors a (method 1) and b (method 2).
+# Differences are d = b - a plotted against means m = (a + b) / 2.
 ba_compute <- function(a, b, alpha = 0.05) {
   ok <- is.finite(a) & is.finite(b)
   a <- a[ok]; b <- b[ok]
@@ -91,7 +91,7 @@ run_bland_altman <- function(tbl, alpha = 0.05) {
              extra = list(ba = ba, names = nm))
 }
 
-#' Bland-Altman scatter plot of differences vs averages, with bias and 95% LoA bands.
+# Bland-Altman scatter plot of differences vs averages, with bias and 95% LoA bands.
 plot_bland_altman <- function(tbl, spec, result = NULL) {
   ba <- if (!is.null(result) && identical(result$test, "bland_altman") && !is.null(result$extra$ba)) result$extra$ba else NULL
   nm <- if (!is.null(result) && !is.null(result$extra$names)) result$extra$names else NULL
@@ -129,7 +129,7 @@ plot_bland_altman <- function(tbl, spec, result = NULL) {
 
 # Intraclass Correlation Coefficient (ICC) -----------------------------------------------
 
-#' Shrout & Fleiss (1979) / McGraw & Wong (1996) ICC point estimate, F-test (H0: ICC = 0), and CI.
+# Shrout & Fleiss (1979) / McGraw & Wong (1996) ICC point estimate, F-test (H0: ICC = 0), and CI.
 icc_compute <- function(mat, model = c("twoway_agree", "twoway_cons", "oneway"),
                         unit = c("single", "average"), alpha = 0.05) {
   model <- match.arg(model); unit <- match.arg(unit)
@@ -251,7 +251,7 @@ run_icc <- function(tbl, opts = list(), alpha = 0.05) {
 
 # Cohen's kappa (Contingency table: square k x k matrix) ---------------------------------
 
-#' Unweighted, linearly weighted, or quadratically weighted Cohen's kappa with Fleiss-Cohen-Everitt (1969) SEs.
+# Unweighted, linearly weighted, or quadratically weighted Cohen's kappa with Fleiss-Cohen-Everitt (1969) SEs.
 kappa_compute <- function(m, weights = c("unweighted", "linear", "quadratic"), alpha = 0.05) {
   weights <- match.arg(weights)
   k <- nrow(m)
@@ -296,7 +296,7 @@ run_cohens_kappa <- function(tbl, opts = list(), alpha = 0.05) {
   main <- data.frame(
     Weights = switch(w_type, unweighted = "Unweighted", linear = "Linear (ordinal)", quadratic = "Quadratic (ordinal)"),
     `Pairs (N)` = res$N, `Observed agreement %` = 100 * res$po, `Chance agreement %` = 100 * res$pe,
-    `Cohen's κ` = res$kappa, `SE (for CI)` = res$se, `CI lower` = res$ci_lo, `CI upper` = res$ci_hi,
+    "Cohen's \u03ba" = res$kappa, `SE (for CI)` = res$se, `CI lower` = res$ci_lo, `CI upper` = res$ci_hi,
     `SE under H0 (for z)` = res$se0, z = res$z, `p value` = res$p, check.names = FALSE
   )
   extra_tabs <- list()
@@ -304,21 +304,21 @@ run_cohens_kappa <- function(tbl, opts = list(), alpha = 0.05) {
     extra_tabs[["All weighting schemes"]] <- do.call(rbind, lapply(c("unweighted", "linear", "quadratic"), function(wt) {
       x <- kappa_compute(m, wt, alpha)
       data.frame(Scheme = switch(wt, unweighted = "Unweighted (nominal)", linear = "Linear weights (ordinal)", quadratic = "Quadratic weights (ordinal)"),
-                 `Cohen's κ` = x$kappa, SE = x$se, `CI lower` = x$ci_lo, `CI upper` = x$ci_hi, `p value` = x$p, check.names = FALSE)
+                 "Cohen's \u03ba" = x$kappa, SE = x$se, `CI lower` = x$ci_lo, `CI upper` = x$ci_hi, `p value` = x$p, check.names = FALSE)
     }))
   }
   s <- c(
     sprintf("Observed agreement = %.1f%% (expected by chance = %.1f%%) across %d classified items.", 100 * res$po, 100 * res$pe, res$N),
-    sprintf("Cohen's κ = %.2f (95%% CI %.2f to %.2f, %s): %s agreement beyond chance (Landis & Koch 1977).",
+    sprintf("Cohen's \u03ba = %.2f (95%% CI %.2f to %.2f, %s): %s agreement beyond chance (Landis & Koch 1977).",
             res$kappa, res$ci_lo, res$ci_hi, p_phrase(res$p), lbl),
     if (nrow(m) >= 3 && w_type == "unweighted") "For ordered categories (e.g. mild / moderate / severe), weighted kappa gives partial credit to near-agreements (see options or 'All weighting schemes')." else NULL,
     "Note: kappa depends on category prevalence; very skewed margins can give low kappa despite high raw agreement."
   )
-  rep <- sprintf("%s Cohen's κ was %.2f (95%% CI [%.2f, %.2f], %s; observed agreement %.1f%% across N = %d), indicating %s agreement.",
+  rep <- sprintf("%s Cohen's \u03ba was %.2f (95%% CI [%.2f, %.2f], %s; observed agreement %.1f%% across N = %d), indicating %s agreement.",
                  switch(w_type, unweighted = "Unweighted", linear = "Linearly weighted", quadratic = "Quadratically weighted"),
                  res$kappa, res$ci_lo, res$ci_hi, p_phrase(res$p), 100 * res$po, res$N, lbl)
   new_result("cohens_kappa", main = main, p = res$p, summary = s, report = rep,
-             effect = list(name = "Cohen's κ", value = res$kappa, size = lbl),
+             effect = list(name = "Cohen's \u03ba", value = res$kappa, size = lbl),
              extra = list(tables = extra_tabs, kappa = res),
              power_hint = if (nrow(m) == 2 && is.finite(res$kappa))
                list(design = "kappa_est", k = max(0.05, min(0.95, res$kappa)), p = mean(c(sum(m[1, ]), sum(m[, 1])) / res$N)) else NULL)
@@ -326,7 +326,7 @@ run_cohens_kappa <- function(tbl, opts = list(), alpha = 0.05) {
 
 # Cronbach's alpha (Multivariable table: rows = respondents, cols = items) ----------------
 
-#' Raw and standardised Cronbach's alpha with exact Feldt (1965) F-distribution CI & item diagnostics.
+# Raw and standardised Cronbach's alpha with exact Feldt (1965) F-distribution CI & item diagnostics.
 cronbach_compute <- function(X, alpha = 0.05) {
   X <- as.data.frame(X)
   n <- nrow(X); k <- ncol(X)
@@ -372,23 +372,23 @@ run_cronbach_alpha <- function(tbl, alpha = 0.05) {
   dropped_const <- colnames(X)[!keep]
   X <- X[keep]
   ca <- cronbach_compute(X, alpha)
-  main <- data.frame(Items = ca$k, Respondents = ca$n, `Cronbach's α` = ca$alpha,
+  main <- data.frame(Items = ca$k, Respondents = ca$n, "Cronbach's \u03b1" = ca$alpha,
                      `CI lower` = ca$ci_lo, `CI upper` = ca$ci_hi,
-                     `Standardised α` = ca$alpha_std, `Mean inter-item r` = ca$r_bar, check.names = FALSE)
+                     "Standardised \u03b1" = ca$alpha_std, `Mean inter-item r` = ca$r_bar, check.names = FALSE)
   neg <- ca$items$Item[!is.na(ca$items$`Corrected item-total r`) & ca$items$`Corrected item-total r` < 0]
   lbl <- alpha_label(ca$alpha)
   sum_lines <- c(
-    sprintf("Cronbach's α = %.2f (95%% CI %.2f to %.2f; Feldt 1965) across %d items and %d complete respondents (%s internal consistency).",
+    sprintf("Cronbach's \u03b1 = %.2f (95%% CI %.2f to %.2f; Feldt 1965) across %d items and %d complete respondents (%s internal consistency).",
             ca$alpha, ca$ci_lo, ca$ci_hi, ca$k, ca$n, lbl),
-    sprintf("Mean inter-item correlation r = %.2f (standardised α = %.2f).", ca$r_bar, ca$alpha_std),
+    sprintf("Mean inter-item correlation r = %.2f (standardised \u03b1 = %.2f).", ca$r_bar, ca$alpha_std),
     if (length(neg)) sprintf("Warning: %s had negative item-total correlation(s). Check whether these items need reverse scoring.", paste(neg, collapse = ", ")) else NULL,
     if (length(dropped_const)) sprintf("Left out zero-variance column(s): %s.", paste(dropped_const, collapse = ", ")) else NULL,
     "Note: alpha increases automatically with more items and does not prove that all items measure a single dimension."
   )
-  rep <- sprintf("Internal consistency of the %d-item scale (n = %d) was %s, with Cronbach's α = %.2f (95%% CI [%.2f, %.2f]).",
+  rep <- sprintf("Internal consistency of the %d-item scale (n = %d) was %s, with Cronbach's \u03b1 = %.2f (95%% CI [%.2f, %.2f]).",
                  ca$k, ca$n, lbl, ca$alpha, ca$ci_lo, ca$ci_hi)
   new_result("cronbach_alpha", main = main, p = NA_real_, summary = sum_lines, report = rep,
-             effect = list(name = "Cronbach's α", value = ca$alpha, size = lbl),
+             effect = list(name = "Cronbach's \u03b1", value = ca$alpha, size = lbl),
              extra = list(tables = list(`Item diagnostics` = ca$items), ca = ca),
              power_hint = if (is.finite(ca$alpha) && ca$alpha > 0 && ca$alpha < 0.99)
                list(design = "alpha_est", a = ca$alpha, items = ca$k) else NULL)

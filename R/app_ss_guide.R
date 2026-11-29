@@ -49,8 +49,8 @@ ui_ss_guide <- function() {
         bslib::card(bslib::card_header(shiny::icon("sliders"), " How sure do you want to be?"),
           bslib::layout_columns(col_widths = c(6, 6),
             shiny::div(
-              shiny::selectInput("ssg_alpha", "False-positive risk (α, two-sided)", c("5% (0.05, usual)" = 0.05, "1% (0.01, stricter)" = 0.01, "10% (0.10, exploratory)" = 0.10), selected = 0.05),
-              shiny::p(class = "small text-muted", "The chance of calling an effect 'significant' when there is none. 0.05 is the usual choice; use a smaller α if several primary comparisons are made.")),
+              shiny::selectInput("ssg_alpha", "False-positive risk (\u03b1, two-sided)", c("5% (0.05, usual)" = 0.05, "1% (0.01, stricter)" = 0.01, "10% (0.10, exploratory)" = 0.10), selected = 0.05),
+              shiny::p(class = "small text-muted", "The chance of calling an effect 'significant' when there is none. 0.05 is the usual choice; use a smaller \u03b1 if several primary comparisons are made.")),
             shiny::div(
               shiny::sliderInput("ssg_power", "Power: chance of detecting the effect if it is real (%)", 70, 95, 80, 5, ticks = FALSE),
               shiny::p(class = "small text-muted", "80% is the minimum usually accepted; 90% is better when a missed effect would be costly or the experiment cannot be repeated."))),
@@ -83,7 +83,7 @@ ss_guide_server <- function(input, output, session, ctx) {
         shiny::div(class = "pw-lesson-plotwise", shiny::strong(shiny::icon("circle-check"), " These count towards n (biological replicates)"), shiny::tags$ul(class = "mb-0", lapply(S$bio, shiny::tags$li))),
         shiny::div(class = "pw-lesson-mistake", shiny::strong(shiny::icon("circle-xmark"), " These do not (technical replicates)"), shiny::tags$ul(class = "mb-0", lapply(S$tech, shiny::tags$li)))),
       shiny::p(class = "small mt-2", S$note),
-      shiny::p(class = "small text-muted", "Technical replicates make each unit's value more precise. They are averaged first; the test then compares the units. Counting them as n is pseudoreplication and gives false positives (see Learn → Lessons → 'Count the right n')."))
+      shiny::p(class = "small text-muted", "Technical replicates make each unit's value more precise. They are averaged first; the test then compares the units. Counting them as n is pseudoreplication and gives false positives (see Learn \u2192 Lessons \u2192 'Count the right n')."))
   })
   output$ssg_cluster_ui <- shiny::renderUI({
     S <- sys(); if (is.null(S$cluster)) return(NULL); cn <- S$cluster
@@ -224,7 +224,7 @@ ss_guide_server <- function(input, output, session, ctx) {
           shiny::actionButton("ssg_to_calc", "Fine-tune in the calculator", icon = shiny::icon("sliders"), class = "btn-sm btn-outline-primary"))),
       bslib::card(bslib::card_header(shiny::icon("comments"), " Questions you may be asked, and your answers"),
         bslib::accordion(open = FALSE, !!!lapply(pl$defend, function(x) bslib::accordion_panel(x$q, shiny::p(class = "mb-0", x$a))))),
-      shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(pl$refs), collapse = " • ")))
+      shiny::div(class = "pw-src", shiny::strong("Sources: "), paste(cite(pl$refs), collapse = " \u2022 ")))
   })
   output$ssg_dl <- shiny::downloadHandler(filename = function() "plotwise_sample_size_plan.txt",
     content = function(file) { pl <- plan(); shiny::req(is.null(pl$err)); writeLines(ss_guide_text(pl), file, useBytes = TRUE) })

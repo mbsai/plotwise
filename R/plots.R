@@ -34,8 +34,8 @@ LINE_TYPES <- c(
 LINETYPE_CYCLE <- c("solid", "dashed", "dotted", "dotdash", "longdash")
 BW_SHAPES <- c(15L, 16L, 17L, 18L, 1L, 0L, 2L, 6L, 5L, 8L, 11L, 3L, 4L, 10L, 7L)
 
-#' One fill: a colour (solid), white (empty), or a repeating pattern drawn in `col` on white.
-#' spacing = tile size in mm; lwd = line width of the pattern.
+# One fill: a colour (solid), white (empty), or a repeating pattern drawn in `col` on white.
+# spacing = tile size in mm; lwd = line width of the pattern.
 fill_pattern <- function(type, col, spacing = 2.2, lwd = 0.8) {
   if (type == "solid") return(col)
   if (type == "empty") return("#FFFFFF")
@@ -54,8 +54,8 @@ fill_pattern <- function(type, col, spacing = 2.2, lwd = 0.8) {
   grid::pattern(grid::grobTree(bg, g), x = u(0), y = u(0), width = u(1), height = u(1), just = c("left", "bottom"), extend = "repeat")
 }
 
-#' Fill values for the levels lv: the colours, or (fill_style = "pattern") one pattern per
-#' level, looked up by name in spec$pattern_map so a group keeps its pattern when reordered.
+# Fill values for the levels lv: the colours, or (fill_style = "pattern") one pattern per
+# level, looked up by name in spec$pattern_map so a group keeps its pattern when reordered.
 fill_values <- function(spec, lv, cols) {
   if (!identical(spec$fill_style, "pattern")) return(cols)
   cols <- ink_colours(cols); pm <- spec$pattern_map
@@ -63,8 +63,8 @@ fill_values <- function(spec, lv, cols) {
   stats::setNames(lapply(seq_along(lv), function(i) fill_pattern(ty[i], unname(cols[[i]]), spec$pattern_spacing %||% 2.2, spec$pattern_lwd %||% 0.8)), lv)
 }
 
-#' Light colours darkened (relative luminance at most 0.4) so pattern lines and outlines stay
-#' visible on white and in black-and-white print; names are kept.
+# Light colours darkened (relative luminance at most 0.4) so pattern lines and outlines stay
+# visible on white and in black-and-white print; names are kept.
 ink_colours <- function(cols) {
   out <- vapply(cols, function(c) { m <- grDevices::col2rgb(c)[, 1] / 255
     lum <- sum(c(0.2126, 0.7152, 0.0722) * ifelse(m <= 0.03928, m / 12.92, ((m + 0.055) / 1.055)^2.4))
@@ -75,13 +75,20 @@ ink_colours <- function(cols) {
   stats::setNames(out, names(cols))
 }
 
-#' Text labels inside the plot. With spec$label_repel (default), labels are moved apart so they
-#' do not overlap, with a thin leader line back to their point (ggrepel; fixed seed, so the
-#' layout is the same on every redraw; no label is dropped). Otherwise plain text above the point.
-#' `size` is in ggplot2 text units and is scaled by spec$label_scale.
+# Text labels inside the plot. With spec$label_repel (default), labels are moved apart so they
+# do not overlap, with a thin leader line back to their point (ggrepel; fixed seed, so the
+# layout is the same on every redraw; no label is dropped). Otherwise plain text above the point.
+# `size` is in ggplot2 text units and is scaled by spec$label_scale.
+# Repelled text labels when ggrepel is installed (it is optional); plain labels above the points otherwise
+pw_text_repel <- function(...) {
+  if (requireNamespace("ggrepel", quietly = TRUE)) return(ggrepel::geom_text_repel(...))
+  a <- list(...); a <- a[setdiff(names(a), c("seed", "max.overlaps", "box.padding", "point.padding", "min.segment.length", "segment.colour", "segment.size", "bg.colour", "bg.r", "force"))]
+  do.call(ggplot2::geom_text, c(a, list(vjust = -0.8)))
+}
+
 text_labels <- function(data, mapping, spec, size = 3.5, colour = "grey15", box = FALSE, vjust = -0.8) {
   size <- size * (spec$label_scale %||% 1)
-  if (isTRUE(spec$label_repel %||% TRUE)) {
+  if (isTRUE(spec$label_repel %||% TRUE) && requireNamespace("ggrepel", quietly = TRUE)) {
     args <- list(data = data, mapping = mapping, size = size, colour = colour, family = spec$font_family, inherit.aes = FALSE, show.legend = FALSE,
                  seed = 1, max.overlaps = Inf, box.padding = 0.35, point.padding = 0.15, min.segment.length = 0.2,
                  segment.colour = "grey55", segment.size = 0.3)
@@ -94,27 +101,27 @@ text_labels <- function(data, mapping, spec, size = 3.5, colour = "grey15", box 
                           show.legend = FALSE, vjust = vjust)
 }
 
-#' Outline (stroke) of bars, boxes and violins: the group colour (default), black, or one
-#' chosen colour. Returned as extra geom arguments; points and error bars are not affected.
+# Outline (stroke) of bars, boxes and violins: the group colour (default), black, or one
+# chosen colour. Returned as extra geom arguments; points and error bars are not affected.
 outline_arg <- function(spec) {
   switch(spec$outline_mode %||% "group", black = list(colour = "black"),
          custom = list(colour = spec$outline_col %||% "#000000"), list())
 }
 outlined <- function(geom, spec, ...) do.call(geom, c(list(...), outline_arg(spec)))
 
-#' Fill opacity of bars / boxes / violins: patterns are drawn opaque
+# Fill opacity of bars / boxes / violins: patterns are drawn opaque
 fill_alpha <- function(spec, outline = 0) {
   if (identical(spec$fill_style, "pattern")) 1 else if (identical(spec$fill_style, "outline")) outline else spec$bar_alpha
 }
 
-#' Colour scale for outlines and points, plus a fill scale (colours or patterns)
+# Colour scale for outlines and points, plus a fill scale (colours or patterns)
 colour_fill_scales <- function(spec, lv, cols, fill = TRUE) {
   if (fill && identical(spec$fill_style, "pattern")) cols <- ink_colours(cols)
   c(list(ggplot2::scale_colour_manual(values = cols)), if (fill) list(ggplot2::scale_fill_manual(values = fill_values(spec, lv, cols))))
 }
 
-#' Swatches offered under each colour picker: the scheme's colours plus lighter tints of them
-#' (for fills), or for Grayscale a ramp from black to white.
+# Swatches offered under each colour picker: the scheme's colours plus lighter tints of them
+# (for fills), or for Grayscale a ramp from black to white.
 scheme_swatches <- function(name) {
   if (identical(name, "Grayscale")) return(grDevices::grey(seq(0, 1, length.out = 12)))
   base <- if (identical(name, "Viridis")) grDevices::hcl.colors(8, "viridis") else PALETTES[[name]] %||% PALETTES[[1]]
@@ -222,6 +229,23 @@ Y_NUM_FMTS <- c(
   "Log10 powers (10\u00B3)" = "log10"
 )
 
+#' Graph settings
+#'
+#' A graph is described by a list of settings (a "spec"). `default_spec()` returns every setting
+#' with its default for a table type; [build_plot()] fills in any setting you leave out, so a spec
+#' only needs the settings you change. Commonly changed settings: `graph_type` (see
+#' [list_graphs()]), `center` (`"mean"`, `"median"`), `error` (`"sd"`, `"sem"`, `"ci95"`,
+#' `"none"`), `show_points`, `palette` (for example `"Colour-blind safe (Okabe-Ito)"`,
+#' `"Grayscale"`), `title`, `x_title`, `y_title`, `y_min`, `y_max`, `y_log`, `base_size`,
+#' `font_family`, `legend_pos` and `sig_show` (significance brackets from the analysis).
+#'
+#' @param type A table type (see [pw_table()]).
+#' @return A named list of settings.
+#' @examples
+#' s <- default_spec("column")
+#' s$graph_type
+#' length(s)
+#' @export
 default_spec <- function(type) {
   list(
     graph_type = unname(GRAPH_TYPES[[type]][1]),
@@ -291,7 +315,7 @@ GRAPH_PRESETS <- list(
                   line_width = 0.7, point_size = 2.25, palette = "Grayscale", fill_style = "pattern", outline_mode = "black")
 )
 
-#' Apply a publication or output preset to a graph spec list
+# Apply a publication or output preset to a graph spec list
 apply_graph_preset <- function(spec, preset_id) {
   if (is.null(preset_id) || !nzchar(preset_id) || !preset_id %in% names(GRAPH_PRESETS)) return(spec)
   p <- GRAPH_PRESETS[[preset_id]]
@@ -312,10 +336,10 @@ err_bounds <- function(x, center, error) {
   c(center = m, lo = m - half, hi = m + half)
 }
 
-ERROR_LABELS <- c(sd = "Mean ± SD", sem = "Mean ± SEM", ci95 = "Mean with 95% CI", none = "Mean")
+ERROR_LABELS <- c(sd = "Mean \u00b1 SD", sem = "Mean \u00b1 SEM", ci95 = "Mean with 95% CI", none = "Mean")
 
 # Group order and colours ---------------------------------------------------------
-#' Groups that get a colour (legend items), in data order
+# Groups that get a colour (legend items), in data order
 colour_groups <- function(tbl) {
   switch(tbl$type,
     column = levels(column_long(tbl)$group),
@@ -328,14 +352,14 @@ colour_groups <- function(tbl) {
     multivariable = { g <- multivariable_split(tbl)$group; if (is.null(g)) "Points" else levels(g) })
 }
 
-#' What the colour pickers on the Graph page stand for, for this graph: list(names, defaults);
-#' defaults NULL = the chosen colour scheme. A SuperPlot coloured by unit gets one picker per
-#' unit; a volcano plot one per result class; a forest plot significant / not significant.
+# What the colour pickers on the Graph page stand for, for this graph: list(names, defaults);
+# defaults NULL = the chosen colour scheme. A SuperPlot coloured by unit gets one picker per
+# unit; a volcano plot one per result class; a forest plot significant / not significant.
 graph_colour_items <- function(tbl, graph_type, sp_colour = "unit") {
   if (identical(graph_type, "superplot") && identical(sp_colour, "unit")) { k <- superplot_keys(tbl); return(list(names = k$labels, defaults = NULL)) }
   if (identical(graph_type, "superplot") && identical(sp_colour, "single")) return(list(names = "All points", defaults = NULL))
   if (identical(graph_type, "volcano")) return(list(names = c("Higher", "Lower", "Not significant"), defaults = unname(VOLCANO_COLS)))
-  if (identical(graph_type, "forest")) return(list(names = c("Significant (p < α)", "Not significant"), defaults = unname(FOREST_COLS)))
+  if (identical(graph_type, "forest")) return(list(names = c("Significant (p < \u03b1)", "Not significant"), defaults = unname(FOREST_COLS)))
   if (identical(graph_type, "waterfall")) return(list(names = c("Increase (\u2265 0)", "Decrease (< 0)"), defaults = NULL))
   if (identical(graph_type, "rm_spaghetti") && identical(tbl$type, "grouped")) {
     l <- grouped_long(tbl); st <- grouped_rm_structure(l)
@@ -345,7 +369,7 @@ graph_colour_items <- function(tbl, graph_type, sp_colour = "unit") {
   list(names = colour_groups(tbl), defaults = NULL)
 }
 
-#' Which option panels of the Graph page apply to a graph (the others are hidden)
+# Which option panels of the Graph page apply to a graph (the others are hidden)
 graph_panels <- function(type, graph_type) {
   brackets <- type %in% c("column", "nested", "grouped") &&
     graph_type %in% c("dot", "beeswarm", "bar", "lollipop", "box", "violin", "raincloud", "mean_err", "superplot", "grouped_dot", "grouped_bar", "grouped_box", "grouped_violin")
@@ -358,8 +382,8 @@ graph_panels <- function(type, graph_type) {
     Legend = !graph_type %in% c("reg_diag", "anova_diag", "pca_scree", "pca_loadings", "boot_dist", "estimation", "bland_altman", "prop_ci", "lollipop"))
 }
 
-#' Categories the user can reorder: the X-axis categories, or the legend items when the
-#' X axis is numeric. Returns list(items, label).
+# Categories the user can reorder: the X-axis categories, or the legend items when the
+# X axis is numeric. Returns list(items, label).
 order_groups <- function(tbl) {
   switch(tbl$type,
     column = list(items = levels(column_long(tbl)$group), label = "Order of groups on the X axis"),
@@ -374,7 +398,7 @@ order_groups <- function(tbl) {
 
 ord_levels <- function(present, ord) if (length(ord)) c(intersect(ord, present), setdiff(present, ord)) else present
 
-#' Apply a user-chosen order to a table (for plotting only)
+# Apply a user-chosen order to a table (for plotting only)
 apply_order <- function(tbl, ord) {
   if (!length(ord)) return(tbl)
   if (tbl$type == "column") tbl$data <- tbl$data[ord_levels(names(tbl$data), ord)]
@@ -383,22 +407,38 @@ apply_order <- function(tbl, ord) {
   tbl
 }
 
-#' Colours for the levels being drawn, looked up by group name so that a group keeps its
-#' colour when the order changes
+# Colours for the levels being drawn, looked up by group name so that a group keeps its
+# colour when the order changes
 group_cols <- function(spec, lv) {
   cm <- spec$color_map
   if (!is.null(cm) && all(lv %in% names(cm))) cm[lv] else stats::setNames(palette_colors(spec$palette, length(lv), spec$colors), lv)
 }
 
-#' Main builder
-#' Fill a graph spec with defaults. utils::modifyList() silently drops unnamed list elements, so
-#' list-of-lists settings (the callouts in `annotations`) are carried over as given.
+# Main builder
+# Fill a graph spec with defaults. utils::modifyList() silently drops unnamed list elements, so
+# list-of-lists settings (the callouts in `annotations`) are carried over as given.
 merge_spec <- function(defaults, spec) {
   out <- utils::modifyList(defaults, spec)
   if (!is.null(spec$annotations)) out$annotations <- spec$annotations
   out
 }
 
+#' Draw a graph
+#'
+#' Builds a publication-quality `ggplot2` graph of a table. Settings not given in `spec` take
+#' their defaults ([default_spec()]). When `result` is given, the graph shows the analysis'
+#' significance brackets, fitted curves or estimates where the graph type supports them.
+#'
+#' @param tbl A `pw_table`.
+#' @param spec A list of graph settings (see [default_spec()]); `list()` for the defaults.
+#' @param result Optional `pw_result` from [run_analysis()] on the same table.
+#' @return A `ggplot` object.
+#' @seealso [plot.pw_result()], [save_plot()].
+#' @examples
+#' tb <- example_table("plantgrowth")
+#' p <- build_plot(tb, list(graph_type = "box", palette = "Colour-blind safe (Okabe-Ito)"))
+#' p <- build_plot(tb, list(graph_type = "bar", error = "sem"), run_analysis(tb, "anova"))
+#' @export
 build_plot <- function(tbl, spec, result = NULL) {
   spec <- merge_spec(default_spec(tbl$type), spec)
   cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
@@ -449,8 +489,8 @@ build_plot <- function(tbl, spec, result = NULL) {
   p
 }
 
-#' "Legend items in one row" above or below the plot: if the row is wider than the graph,
-#' shrink the legend text just enough to fit (down to 55% of the chosen size).
+# "Legend items in one row" above or below the plot: if the row is wider than the graph,
+# shrink the legend text just enough to fit (down to 55% of the chosen size).
 fit_legend_row <- function(p, spec) {
   if (!identical(spec$legend_layout, "row") || !(spec$legend_pos %||% "") %in% c("top", "bottom") || !inherits(p, "ggplot")) return(p)
   avail <- (spec$width %||% 5) * 0.96
@@ -686,7 +726,7 @@ plot_column <- function(tbl, spec, result) {
   y_scale(p, spec, from_zero = gt == "bar" && isTRUE(spec$y_from_zero))
 }
 
-#' Keys & display labels for selectable pairwise significance brackets
+# Keys & display labels for selectable pairwise significance brackets
 sig_pair_keys <- function(post) {
   if (is.null(post) || !nrow(post)) return(list(keys = character(), labels = character()))
   if ("Within" %in% names(post)) {
@@ -710,7 +750,7 @@ add_brackets <- function(p, post, lv, ytop, ybot, spec) {
                 hide_ns = if (isTRUE(spec$sig_custom)) FALSE else isTRUE(spec$sig_hide_ns))
 }
 
-#' Draw significance brackets between x positions x1 and x2 (stacked so they don't overlap)
+# Draw significance brackets between x positions x1 and x2 (stacked so they don't overlap)
 draw_brackets <- function(p, x1, x2, pv, ytop, ybot, spec, inset = 0.05, hide_ns = isTRUE(spec$sig_hide_ns)) {
   keep <- !is.na(x1) & !is.na(x2) & !is.na(pv)
   if (isTRUE(hide_ns)) keep <- keep & pv < 0.05
@@ -818,7 +858,7 @@ x_scale <- function(p, spec) {
   p
 }
 
-#' Optional shaded reference band and dashed/dotted/solid horizontal & vertical reference lines
+# Optional shaded reference band and dashed/dotted/solid horizontal & vertical reference lines
 add_ref_lines <- function(p, spec) {
   if (!inherits(p, "ggplot") || inherits(p, "patchwork")) return(p)
   lt <- spec$ref_linetype %||% "dashed"
@@ -927,7 +967,7 @@ apply_inset <- function(p, spec) {
   p + ggplot2::annotation_custom(rg, xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = Inf)
 }
 
-#' Residual diagnostics (residuals vs fitted & Q-Q) for one-way and two-way group models
+# Residual diagnostics (residuals vs fitted & Q-Q) for one-way and two-way group models
 plot_anova_diagnostics <- function(tbl, spec, result = NULL) {
   if (tbl$type == "column") {
     l <- column_long(tbl)
@@ -1066,7 +1106,7 @@ plot_contingency <- function(tbl, spec) {
         size = (spec$base_size %||% 14) * 0.22, family = spec$font_family %||% "sans", colour = "#0F172A"
       )
     } else if (identical(spec$graph_type, "percent_bar")) {
-      rs <- ave(d$Count, d$Group, FUN = sum)
+      rs <- stats::ave(d$Count, d$Group, FUN = sum)
       d$pct_lbl <- ifelse(rs > 0 & d$Count / rs >= 0.06, sprintf("%.0f%%", 100 * d$Count / rs), "")
       p <- p + ggplot2::geom_text(
         data = d, ggplot2::aes(label = pct_lbl),
@@ -1255,10 +1295,10 @@ apply_theme <- function(p, spec) {
 
 LEGEND_INSIDE <- list(inside_tr = c(1, 1), inside_tl = c(0, 1), inside_br = c(1, 0), inside_bl = c(0, 0))
 
-#' Legend placement and layout. legend_pos: none/right/left/top/bottom, inside_tr/tl/br/bl,
-#' or inside_custom (using legend_x and legend_y in 0..1); legend_layout: auto, "row" (items
-#' side by side) or "column" (stacked); legend_box: how several legends are arranged;
-#' legend_align: start/center/end; legend_text_scale; legend_title; legend_frame.
+# Legend placement and layout. legend_pos: none/right/left/top/bottom, inside_tr/tl/br/bl,
+# or inside_custom (using legend_x and legend_y in 0..1); legend_layout: auto, "row" (items
+# side by side) or "column" (stacked); legend_box: how several legends are arranged;
+# legend_align: start/center/end; legend_text_scale; legend_title; legend_frame.
 legend_theme <- function(spec) {
   pos <- spec$legend_pos %||% "right"; base <- spec$base_size %||% 14
   inside <- if (identical(pos, "inside_custom")) {
@@ -1289,8 +1329,8 @@ legend_theme <- function(spec) {
   do.call(ggplot2::theme, Filter(Negate(is.null), args))
 }
 
-#' The grey footnote under a graph: aligned to the whole figure (not the panel, so it never
-#' runs off the edge when there is a legend), left / centre / right, or hidden.
+# The grey footnote under a graph: aligned to the whole figure (not the panel, so it never
+# runs off the edge when there is a legend), left / centre / right, or hidden.
 caption_theme <- function(spec) {
   if (isFALSE(spec$show_caption)) return(ggplot2::theme(plot.caption = ggplot2::element_blank()))
   ggplot2::theme(plot.caption = ggplot2::element_text(size = (spec$base_size %||% 14) * 0.65, colour = "grey40",
@@ -1298,10 +1338,10 @@ caption_theme <- function(spec) {
                  plot.caption.position = "plot")
 }
 
-#' Size and weight of the axis titles and the axis labels (numbers and group names).
-#' axis_title_scale / axis_text_scale are relative to the font size (1 = default);
-#' bold_titles / bold_axis_text make them bold. Used by every graph, including the
-#' ones that build their own panels (heatmaps, survival, diagnostics).
+# Size and weight of the axis titles and the axis labels (numbers and group names).
+# axis_title_scale / axis_text_scale are relative to the font size (1 = default);
+# bold_titles / bold_axis_text make them bold. Used by every graph, including the
+# ones that build their own panels (heatmaps, survival, diagnostics).
 axis_text_theme <- function(spec) {
   base <- spec$base_size %||% 14
   ggplot2::theme(
@@ -1310,7 +1350,22 @@ axis_text_theme <- function(spec) {
                                       face = if (isTRUE(spec$bold_axis_text)) "bold" else "plain"))
 }
 
-#' Export a ggplot at publication quality.
+#' Save a graph for publication
+#'
+#' Exports a graph at the given size and resolution. PNG and TIFF (LZW-compressed) are raster
+#' formats for journals that ask for a resolution; PDF and SVG are vector formats.
+#'
+#' @param p A `ggplot` object (for example from [build_plot()]).
+#' @param file The file to write.
+#' @param format `"png"`, `"tiff"`, `"pdf"` or `"svg"`.
+#' @param width,height Size in inches.
+#' @param dpi Resolution for PNG and TIFF.
+#' @return `file`, invisibly.
+#' @examples
+#' p <- plot(run_analysis(example_table("plantgrowth"), "anova"))
+#' f <- save_plot(p, file.path(tempdir(), "growth.png"), width = 4, height = 3, dpi = 150)
+#' file.exists(f)
+#' @export
 save_plot <- function(p, file, format = c("png", "tiff", "pdf", "svg"), width = 5, height = 4, dpi = 300) {
   format <- match.arg(format)
   switch(format,
@@ -1319,14 +1374,15 @@ save_plot <- function(p, file, format = c("png", "tiff", "pdf", "svg"), width = 
                            compression = "lzw", bg = "white"),
     pdf = ggplot2::ggsave(file, p, width = width, height = height,
                           device = if (capabilities("cairo")) grDevices::cairo_pdf else "pdf"),
-    svg = ggplot2::ggsave(file, p, width = width, height = height, device = svglite::svglite))
+    svg = ggplot2::ggsave(file, p, width = width, height = height,   # svglite is optional; R's own SVG device otherwise
+                          device = if (requireNamespace("svglite", quietly = TRUE)) svglite::svglite else grDevices::svg))
   invisible(file)
 }
 
 # Point picking (interactive view) ------------------------------------------------------
-#' Where each raw data point was drawn (after jitter/dodge), with the table cell it came
-#' from. Returns data.frame(.row, .col, x, y) or NULL when the graph has no raw points
-#' (e.g. mean & error only, survival curves, PCA, dose-response means).
+# Where each raw data point was drawn (after jitter/dodge), with the table cell it came
+# from. Returns data.frame(.row, .col, x, y) or NULL when the graph has no raw points
+# (e.g. mean & error only, survival curves, PCA, dose-response means).
 point_map <- function(tbl, spec, p) {
   spec <- merge_spec(default_spec(tbl$type), spec)
   gt <- spec$graph_type
@@ -1354,8 +1410,8 @@ point_map <- function(tbl, spec, p) {
   NULL
 }
 
-#' Nearest drawn point to a click, if it is close enough (distance as a fraction of the
-#' plotting area). Returns the matching row of point_map() or NULL.
+# Nearest drawn point to a click, if it is close enough (distance as a fraction of the
+# plotting area). Returns the matching row of point_map() or NULL.
 nearest_point <- function(pm, x, y, xrange, yrange, tol = 0.03) {
   if (is.null(pm) || !nrow(pm) || is.null(x) || is.null(y)) return(NULL)
   d <- sqrt(((pm$x - x) / diff(xrange))^2 + ((pm$y - y) / diff(yrange))^2)
@@ -1363,7 +1419,7 @@ nearest_point <- function(pm, x, y, xrange, yrange, tol = 0.03) {
   if (length(k) && is.finite(d[k]) && d[k] <= tol) pm[k, ] else NULL
 }
 
-#' Ring drawn around the selected point in the interactive view (not in exports)
+# Ring drawn around the selected point in the interactive view (not in exports)
 highlight_point <- function(p, pm, sel, spec) {
   if (is.null(sel) || is.null(pm) || inherits(p, "patchwork")) return(p)
   hit <- pm[pm$.row == sel$row & pm$.col == sel$col, , drop = FALSE]
@@ -1373,13 +1429,13 @@ highlight_point <- function(p, pm, sel, spec) {
 }
 
 # SuperPlot (nested data) -------------------------------------------------------------------------
-#' SuperPlot (Lord et al. 2020): every sub-sample as a small point coloured by its unit, each
-#' unit's mean as a large point in the same colour, and the summary (mean or median with the
-#' chosen error bar) computed from the unit means, so the error bar and brackets reflect n =
-#' units. When the same units are in every group, their means are joined by lines.
-#' Colour keys of a SuperPlot: each unit when the same units are in every group, otherwise
-#' the unit's position within its group (units in different groups are different animals,
-#' so no colour implies a pairing). Returns list(keys, labels, crossed).
+# SuperPlot (Lord et al. 2020): every sub-sample as a small point coloured by its unit, each
+# unit's mean as a large point in the same colour, and the summary (mean or median with the
+# chosen error bar) computed from the unit means, so the error bar and brackets reflect n =
+# units. When the same units are in every group, their means are joined by lines.
+# Colour keys of a SuperPlot: each unit when the same units are in every group, otherwise
+# the unit's position within its group (units in different groups are different animals,
+# so no colour implies a pairing). Returns list(keys, labels, crossed).
 superplot_keys <- function(tbl) {
   l <- nested_long(tbl); a <- aggregate_to_units(l); st <- nested_structure(l); d <- table_design(tbl)
   if (st == "independent") { k <- as.character(seq_len(max(table(a$group))))
@@ -1440,7 +1496,7 @@ plot_superplot <- function(tbl, spec, result) {
 }
 
 # Axis break --------------------------------------------------------------------------------
-#' Can this graph take a y-axis break? (linear y axis, one panel, categories or numbers on x)
+# Can this graph take a y-axis break? (linear y axis, one panel, categories or numbers on x)
 axis_break_ok <- function(tbl, spec) {
   tbl$type %in% c("column", "nested", "grouped", "xy") && !isTRUE(spec$y_log) && !isTRUE(spec$y_reverse) && !isTRUE(spec$flip) &&
     !spec$graph_type %in% c("roc", "roc_compare", "bland_altman", "anova_diag", "prop_ci", "estimation", "boot_dist",
@@ -1448,8 +1504,8 @@ axis_break_ok <- function(tbl, spec) {
                             "pca_scores", "pca_biplot", "pca_scree", "pca_loadings", "volcano", "heatmap", "corr_heatmap", "parallel", "radar")
 }
 
-#' Suggest where to break: the largest gap between consecutive sorted values (if it covers at
-#' least 30% of the range), as c(from, to) with a little margin on each side.
+# Suggest where to break: the largest gap between consecutive sorted values (if it covers at
+# least 30% of the range), as c(from, to) with a little margin on each side.
 suggest_axis_break <- function(tbl) {
   v <- switch(tbl$type, column = column_long(tbl)$value, nested = nested_long(tbl)$value, grouped = grouped_long(tbl)$value, xy = xy_long(tbl)$y, NULL)
   v <- sort(unique(v[is.finite(v)])); if (length(v) < 3) return(NULL)
@@ -1459,10 +1515,10 @@ suggest_axis_break <- function(tbl) {
   signif(c(v[k] + pad, v[k + 1] - pad), 2)
 }
 
-#' Break the y axis between `from` and `to`: the plot is drawn twice, the lower part up to
-#' `from` and the upper part from `to`, stacked with patchwork and marked with diagonal ticks.
-#' Bars in the lower part stop at the break, so their length no longer matches the value:
-#' Cleveland (1985) advises a clear, full break and a log scale where possible.
+# Break the y axis between `from` and `to`: the plot is drawn twice, the lower part up to
+# `from` and the upper part from `to`, stacked with patchwork and marked with diagonal ticks.
+# Bars in the lower part stop at the break, so their length no longer matches the value:
+# Cleveland (1985) advises a clear, full break and a log scale where possible.
 axis_break <- function(p, from, to, upper = 0.35) {
   b <- ggplot2::ggplot_build(p)
   yr <- b$layout$panel_params[[1]]$y.range %||% b$layout$panel_params[[1]]$y$continuous_range
@@ -1508,7 +1564,7 @@ GRAPH_GALLERY_LABELS <- c(
   volcano = "Volcano plot", heatmap = "Clustered heatmap", corr_heatmap = "Correlation matrix"
 )
 
-#' Crisp minimal 44x28 SVG preview for each graph type
+# Crisp minimal 44x28 SVG preview for each graph type
 graph_svg_icon <- function(gt) {
   axes <- '<line x1="5" y1="3" x2="5" y2="24" stroke="#64748B" stroke-width="1.2"/><line x1="5" y1="24" x2="41" y2="24" stroke="#64748B" stroke-width="1.2"/>'
   body <- switch(gt,
@@ -1575,7 +1631,7 @@ graph_svg_icon <- function(gt) {
   paste0('<svg viewBox="0 0 44 28" width="44" height="28" aria-hidden="true">', axes, body, '</svg>')
 }
 
-#' Gallery items (id, label, icon SVG) for a given table type
+# Gallery items (id, label, icon SVG) for a given table type
 graph_gallery_meta <- function(type) {
   ch <- GRAPH_TYPES[[type]] %||% GRAPH_TYPES$column
   lapply(seq_along(ch), function(i) {

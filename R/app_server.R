@@ -7,7 +7,7 @@ same_data <- function(a, b) {
   identical(norm(a), norm(b))
 }
 
-#' Read an imported file; for Column tables, convert long (group, value) layouts to wide.
+# Read an imported file; for Column tables, convert long (group, value) layouts to wide.
 read_import <- function(path, name, type) {
   ext <- tolower(tools::file_ext(name))
   d <- if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(excel_path(path)), check.names = FALSE)
@@ -520,20 +520,20 @@ app_server <- function(input, output, session) {
       col_menu <- list(
         pw_rename_col = list(
           name = "Rename column\u2026",
-          callback = htmlwidgets::JS("function(key, selection) { window.pwGridRenameCol(this, selection); }")
+          callback = pw_js("function(key, selection) { window.pwGridRenameCol(this, selection); }")
         ),
         pw_col_left = list(
           name = "Insert column left",
-          callback = htmlwidgets::JS("function(key, selection) { window.pwGridColOp(this, selection, 'insert_left'); }")
+          callback = pw_js("function(key, selection) { window.pwGridColOp(this, selection, 'insert_left'); }")
         ),
         pw_col_right = list(
           name = "Insert column right",
-          callback = htmlwidgets::JS("function(key, selection) { window.pwGridColOp(this, selection, 'insert_right'); }")
+          callback = pw_js("function(key, selection) { window.pwGridColOp(this, selection, 'insert_right'); }")
         ),
         pw_remove_col = list(
           name = "Remove column",
-          disabled = htmlwidgets::JS("function() { return this.countCols() <= 2; }"),
-          callback = htmlwidgets::JS("function(key, selection) { window.pwGridColOp(this, selection, 'remove'); }")
+          disabled = pw_js("function() { return this.countCols() <= 2; }"),
+          callback = pw_js("function(key, selection) { window.pwGridColOp(this, selection, 'remove'); }")
         )
       )
       h |> rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE, customOpts = col_menu) |>
@@ -698,14 +698,14 @@ app_server <- function(input, output, session) {
     show <- dt; show$`Shapiro-Wilk p` <- ifelse(is.na(dt$`Shapiro-Wilk p`), "n/a", fmt_p(dt$`Shapiro-Wilk p`))
     k <- sum(dt$n >= 3); nc <- min(4, max(1, k)); rows <- ceiling(k / nc)
     note <- if (rv$tbl$type %in% c("column", "nested", "grouped"))
-      "On the Analyze page, Plotwise checks normality with Shapiro-Wilk (on each group for 1–2 groups, pooled residuals for 3+ groups, differences/additive residuals for paired data, or model residuals for two-way ANOVA), while keeping mean-based tests when n ≥ 50 per group without extreme skew."
+      "On the Analyze page, Plotwise checks normality with Shapiro-Wilk (on each group for 1\u20132 groups, pooled residuals for 3+ groups, differences/additive residuals for paired data, or model residuals for two-way ANOVA), while keeping mean-based tests when n \u2265 50 per group without extreme skew."
       else "These are the distributions of single columns. For linear regression, what matters is the distribution and constant spread of the residuals, which the analysis checks."
     collapse_card("dist_card", shiny::span(shiny::icon("chart-area"), " Distribution of your data: normal or not?"),
       shiny::p(class = "small text-muted", note, " Formal tests have little power with small groups and flag trivial departures with large ones, so look at the plots too ",
-               info_tip(paste(cite(c("rochon", "shapiro")), collapse = " • ")), "."),
+               info_tip(paste(cite(c("rochon", "shapiro")), collapse = " \u2022 ")), "."),
       shiny::div(class = "table-responsive", shiny::HTML(knitr_table(show))),
       if (k) shiny::plotOutput("dist_plot", height = paste0(2 * (rows * 165 + 45), "px")),
-      shiny::p(class = "small text-muted mb-0", sprintf("Skewed: |skewness| > %s; heavy tails: excess kurtosis > %s; outliers: beyond 1.5 × IQR from the quartiles (Tukey's box-plot rule). These cut-offs are Plotwise conventions.", DIST_SKEW, DIST_KURT)),
+      shiny::p(class = "small text-muted mb-0", sprintf("Skewed: |skewness| > %s; heavy tails: excess kurtosis > %s; outliers: beyond 1.5 \u00d7 IQR from the quartiles (Tukey's box-plot rule). These cut-offs are Plotwise conventions.", DIST_SKEW, DIST_KURT)),
       open = FALSE)
   })
   output$dist_plot <- shiny::renderPlot({ shiny::req(rv$tbl, table_ok()); plot_distribution(rv$tbl) }, res = 96)
@@ -974,8 +974,8 @@ app_server <- function(input, output, session) {
       shiny::icon("chart-line", class = "fa-2x text-muted"),
       shiny::p(class = "text-muted mt-2", "Results will appear here. Each one includes a plain-language summary and a ready-to-use sentence for your report."))))
     verdict <- if (is.na(r$p)) NULL else if (isTRUE(r$significant))
-      shiny::span(class = "badge bg-success fs-6", paste("Significant ·", p_phrase(r$p)))
-      else shiny::span(class = "badge bg-secondary fs-6", paste("Not significant ·", p_phrase(r$p)))
+      shiny::span(class = "badge bg-success fs-6", paste("Significant \u00b7", p_phrase(r$p)))
+      else shiny::span(class = "badge bg-secondary fs-6", paste("Not significant \u00b7", p_phrase(r$p)))
     tiles <- result_headline(r, rv$tbl)
     shiny::tagList(
       if (length(tiles)) shiny::div(class = "pw-headline", lapply(tiles, function(tile)
@@ -988,7 +988,7 @@ app_server <- function(input, output, session) {
         bslib::nav_panel("Main result", shiny::HTML(knitr_table(display_df(r$main)))),
         if (!is.null(r$posthoc) && nrow(r$posthoc) > 0 && !r$test %in% c("welch_t", "student_t", "mann_whitney", "paired_t", "wilcoxon_paired"))
           bslib::nav_panel("Which groups differ?", shiny::p(class = "small text-muted", r$extra$posthoc_name,
-                                                            " — p values adjusted for multiple comparisons ", help_tip("Multiple comparisons")),
+                                                            " \u2014 p values adjusted for multiple comparisons ", help_tip("Multiple comparisons")),
                            shiny::HTML(knitr_table(display_df(rename_padj(r$posthoc))))),
         if (!is.null(r$extra$ratios)) bslib::nav_panel("Odds ratio & risk", shiny::HTML(knitr_table(display_df(r$extra$ratios)))),
         if (!is.null(r$extra$percent)) bslib::nav_panel("Row percentages", shiny::HTML(knitr_table(r$extra$percent))),
@@ -1347,6 +1347,63 @@ app_server <- function(input, output, session) {
     shiny::showNotification(sprintf("Added '%s' (%s).%s", nm, paste(sprintf("%s %d", r$summary$Group, r$summary$n), collapse = ", "),
       if (identical(rv$tbl$type, "multivariable") && isTRUE(input$st_as_group)) " It is now the grouping: graphs and tests compare these groups." else " Choose it as a predictor or group in the Data assistant or Advanced analyses."), duration = 8)
     pw_log("INFO", "stratify", method = input$st_method, groups = nrow(r$summary))
+  })
+
+  # ---- Convert time units (days -> months, ...) ----------------------------------------------------
+  # Shown when the table has a time-like column. Tables with free columns (Dataset, Multivariable)
+  # get a new column by default; typed layouts (e.g. Survival: Time must be column 1) convert in place.
+  time_cols <- shiny::reactive({ tb <- rv$tbl; if (is.null(tb)) character() else tryCatch(time_like_cols(tb), error = function(e) character()) })
+  output$data_time_btn <- shiny::renderUI({
+    tc <- time_cols(); if (!length(tc)) return(NULL)
+    shiny::actionButton("data_time", "Time units", class = "btn-sm btn-outline-secondary", icon = shiny::icon("clock"),
+                        title = sprintf("Convert %s to other units (e.g. days to months or years)", paste(tc, collapse = ", ")))
+  })
+  shiny::observeEvent(input$data_time, {
+    tb <- rv$tbl; tc <- time_cols(); shiny::req(tb, length(tc))
+    u0 <- guess_time_unit(tc[1]); can_add <- time_convert_can_add(tb)
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("clock"), " Convert time units"), size = "m", easyClose = TRUE,
+      shiny::selectInput("tu_col", "Time column", tc, width = "100%"),
+      shiny::fluidRow(shiny::column(6, shiny::selectInput("tu_from", "The values are in", TIME_UNIT_LABELS_CHOICES, selected = if (is.na(u0)) "days" else u0)),
+                      shiny::column(6, shiny::selectInput("tu_to", "Convert to", TIME_UNIT_LABELS_CHOICES, selected = if (identical(u0, "months")) "years" else "months"))),
+      if (can_add) shiny::radioButtons("tu_mode", NULL, c("Add a new column next to it (recommended: the original stays for checking)" = "add",
+                                                          "Replace the column" = "replace"))
+      else shiny::div(class = "alert alert-info small py-2", shiny::icon("circle-info"),
+                      sprintf(" In a %s table each column has a fixed place, so the column is converted in place and renamed. The change is logged and can be undone (Undo).", TABLE_TYPES[[tb$type]]$label)),
+      shiny::textInput("tu_name", "Name of the converted column", ""),
+      if (can_add && identical(tb$type, "dataset")) shiny::checkboxInput("tu_use", "Use the new column in analyses instead of the original", TRUE),
+      shiny::uiOutput("tu_preview"),
+      shiny::p(class = "small text-muted mb-0", "1 month = 30.4375 days and 1 year = 365.25 days (average calendar lengths; a Plotwise convention, recorded with the change)."),
+      footer = shiny::tagList(shiny::modalButton("Cancel"), shiny::actionButton("tu_apply", "Convert", class = "btn-primary"))))
+  })
+  shiny::observeEvent(list(input$tu_col, input$tu_from, input$tu_to), {
+    shiny::req(input$tu_col, input$tu_from, input$tu_to)
+    shiny::updateTextInput(session, "tu_name", value = time_col_name(input$tu_col, input$tu_from, input$tu_to))
+  })
+  tu_mode <- function() if (time_convert_can_add(rv$tbl)) input$tu_mode %||% "add" else "replace"
+  tu_res <- shiny::reactive({
+    shiny::req(rv$tbl, input$tu_col %in% names(rv$tbl$data), input$tu_from, input$tu_to)
+    tryCatch(convert_time_column(rv$tbl$data, input$tu_col, input$tu_from, input$tu_to, tu_mode(), input$tu_name),
+             error = function(e) structure(list(msg = conditionMessage(e)), class = "tu_err"))
+  })
+  output$tu_preview <- shiny::renderUI({
+    r <- tu_res(); if (inherits(r, "tu_err")) return(shiny::div(class = "alert alert-warning small py-2", r$msg))
+    v0 <- rv$tbl$data[[input$tu_col]]; v1 <- r$data[[r$column]]
+    pv <- utils::head(data.frame(a = v0, b = signif(v1, 4), check.names = FALSE), 5); names(pv) <- c(input$tu_col, r$column)
+    shiny::div(class = "small", shiny::strong("First rows:"), shiny::HTML(knitr_table(pv)))
+  })
+  shiny::observeEvent(input$tu_apply, {
+    r <- tu_res(); if (inherits(r, "tu_err")) { shiny::showNotification(r$msg, type = "warning"); return() }
+    remember("convert time units")
+    tb <- rv$tbl; old <- input$tu_col
+    tb$data <- r$data
+    if (!is.null(tb$roles)) {                                      # keep roles pointing at the right column
+      if (tu_mode() == "replace" || isTRUE(input$tu_use)) tb$roles <- lapply(tb$roles, function(v) if (is.character(v)) replace(v, v == old, r$column) else v)
+      if (!is.null(tb$types)) tb$types[[r$column]] <- "number"
+    }
+    tb$prep_log <- rbind(tb$prep_log, r$log)
+    rv$tbl <- tb; rv$result <- NULL; refresh_grid(); shiny::removeModal()
+    shiny::showNotification(sprintf("%s: values now in %s.", r$column, input$tu_to), duration = 4)
+    pw_log("INFO", "time_units", from = input$tu_from, to = input$tu_to, mode = tu_mode())
   })
 
   output$alluvial_cols_ui <- shiny::renderUI({
@@ -1850,6 +1907,8 @@ app_server <- function(input, output, session) {
         shiny::span(class = "pw-composer-tag", if (nzchar(tags_lbl[i] %||% "")) tags_lbl[i] else as.character(i)),
         shiny::div(class = "pw-composer-lbl", pns[[i]]$label,
           shiny::div(class = "pw-composer-src", switch(pns[[i]]$source %||% "main", main = "Graph", upload = "Uploaded image", "Module"))),
+        if (!is.null(pns[[i]]$image)) shiny::tags$button(type = "button", class = "btn btn-sm btn-link p-0 px-1", title = "Crop this image",
+          onclick = sprintf("Shiny.setInputValue('cmp_crop', %d, {priority: 'event'})", i), shiny::icon("crop-simple")),
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link p-0 px-1", title = "Move up", onclick = mv(i, -1), disabled = if (i == 1L) NA, "\u2191"),
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link p-0 px-1", title = "Move down", onclick = mv(i, 1), disabled = if (i == length(pns)) NA, "\u2193"),
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link text-danger p-0 px-1", title = "Remove", onclick = rmv(i), "\u00D7"))
@@ -1876,6 +1935,36 @@ app_server <- function(input, output, session) {
       rv$panels <- cur
       shiny::showNotification(sprintf("Added %d uploaded image%s to Figure Builder.", added, if (added == 1L) "" else "s"), duration = 3)
     }
+  })
+  # ---- Crop an uploaded image --------------------------------------------------------------
+  crop_i <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$cmp_crop, {
+    i <- input$cmp_crop; pn <- rv$panels[[i]]; shiny::req(pn$image)
+    crop_i(i); cr <- round(100 * (pn$image$crop %||% c(0, 0, 0, 0)))
+    sl <- function(id, lab, v) shiny::sliderInput(id, lab, 0, 100 * CROP_MAX, v, step = 1, post = "%", ticks = FALSE, width = "100%")
+    shiny::showModal(shiny::modalDialog(title = shiny::span(shiny::icon("crop-simple"), sprintf(" Crop: %s", pn$label)), size = "l", easyClose = TRUE,
+      bslib::layout_columns(col_widths = c(4, 8),
+        shiny::div(sl("crop_l", "Left", cr[1]), sl("crop_r", "Right", cr[2]), sl("crop_t", "Top", cr[3]), sl("crop_b", "Bottom", cr[4]),
+          shiny::div(class = "d-flex gap-2",
+            shiny::actionButton("crop_trim", "Trim white margins", icon = shiny::icon("scissors"), class = "btn-sm btn-outline-secondary"),
+            shiny::actionButton("crop_reset", "No crop", class = "btn-sm btn-outline-secondary")),
+          shiny::p(class = "small text-muted mt-2", "Cut away borders, captions or panel letters that came with the image. The original file is kept, so you can change the crop later.")),
+        shiny::plotOutput("crop_preview", height = "360px")),
+      footer = shiny::tagList(shiny::modalButton("Cancel"), shiny::actionButton("crop_apply", "Apply crop", class = "btn-primary"))))
+  })
+  crop_now <- shiny::reactive(c(input$crop_l %||% 0, input$crop_r %||% 0, input$crop_t %||% 0, input$crop_b %||% 0) / 100)
+  output$crop_preview <- shiny::renderPlot({
+    i <- crop_i(); pn <- rv$panels[[i]]; shiny::req(pn$image)
+    external_image_plot(pn$image$path, crop = crop_now()) + ggplot2::theme(plot.background = ggplot2::element_rect(colour = "#94A3B8", fill = NA))
+  }, res = 96)
+  set_crop <- function(cr) for (k in 1:4) shiny::updateSliderInput(session, c("crop_l", "crop_r", "crop_t", "crop_b")[k], value = round(100 * cr[k]))
+  shiny::observeEvent(input$crop_trim, { pn <- rv$panels[[crop_i()]]; shiny::req(pn$image)
+    set_crop(tryCatch(image_trim_bounds(read_raster_image(pn$image$path)), error = function(e) c(0, 0, 0, 0))) })
+  shiny::observeEvent(input$crop_reset, set_crop(c(0, 0, 0, 0)))
+  shiny::observeEvent(input$crop_apply, {
+    i <- crop_i(); pns <- rv$panels; pn <- pns[[i]]; shiny::req(pn$image)
+    new <- tryCatch(composer_image_panel(pn$image$path, pn$label, pn$id, crop = crop_now()), error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
+    shiny::req(new); pns[[i]] <- new; rv$panels <- pns; shiny::removeModal()
   })
   shiny::observeEvent(input$cmp_move, {
     pns <- rv$panels; m <- input$cmp_move; i <- m$i; j <- i + m$d
@@ -2298,6 +2387,7 @@ app_server <- function(input, output, session) {
 
   # ---- experimental design: declaration, analysis level, override -------------------------
   dz <- design_server(input, output, session, rv, list(load_table = load_table, remember = remember, rerun_last = rerun_last))
+  study_server(input, output, session, rv, list(remember = remember))     # describe your study (R/app_study.R)
 
   # ---- data assistant (mixed column types, reshaping, recommendation) -----------------------
   assistant <- assistant_server(input, output, session, rv, list(load_table = load_table,
@@ -2329,9 +2419,9 @@ app_server <- function(input, output, session) {
 
 # small helpers for rendering tables/checks -------------------------------------------
 
-#' The graph-style settings of style_panels(prefix) read back into a graph spec: colours (and
-#' per-group colours prefix + "col_i", patterns prefix + "pat_i"), points & lines, axes & titles,
-#' text, legend and significance. Shared by the Graph page ("g_") and module graphs.
+# The graph-style settings of style_panels(prefix) read back into a graph spec: colours (and
+# per-group colours prefix + "col_i", patterns prefix + "pat_i"), points & lines, axes & titles,
+# text, legend and significance. Shared by the Graph page ("g_") and module graphs.
 style_spec_from <- function(input, prefix, n_colours = 0, n_patterns = 0) {
   i <- function(x) input[[paste0(prefix, x)]]
   blank <- function(x) if (is.null(x) || !nzchar(trimws(x))) NULL else x
@@ -2369,7 +2459,7 @@ knitr_table <- function(df, max_rows = 300, show_rows = 200) {
     note <- sprintf("<p class='small text-muted mb-1'>Showing the first %d of %s rows (sorted as in the analysis). 'Results to Excel' has every row.</p>", show_rows, format(nrow(df), big.mark = ","))
     df <- utils::head(df, show_rows)
   }
-  esc <- function(x) htmltools::htmlEscape(as.character(x))
+  esc <- function(x) pw_html_escape(as.character(x))
   head <- paste0("<tr>", paste0("<th>", esc(names(df)), "</th>", collapse = ""), "</tr>")
   body <- paste0(apply(df, 1, function(r) paste0("<tr>", paste0("<td>", esc(ifelse(is.na(r), "", r)), "</td>", collapse = ""), "</tr>")), collapse = "")
   paste0(note, "<div class='table-responsive'><table class='table table-sm table-hover pw-table'><thead>", head, "</thead><tbody>", body, "</tbody></table></div>")
@@ -2388,6 +2478,6 @@ checks_ui <- function(ch) {
   shiny::div(class = "pw-checks", shiny::h6("Checks on your data"),
     lapply(seq_len(nrow(ch)), function(i) shiny::div(class = paste("pw-check", ch$status[i]),
       shiny::icon(icon_for[[ch$status[i]]]),
-      shiny::div(shiny::strong(ch$check[i]), shiny::span(class = "small text-muted", paste0(" — ", ch$result[i])),
+      shiny::div(shiny::strong(ch$check[i]), shiny::span(class = "small text-muted", paste0(" \u2014 ", ch$result[i])),
                  shiny::div(class = "small", ch$detail[i])))))
 }

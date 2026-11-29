@@ -44,6 +44,7 @@ ui_biochem <- function() {
                     shiny::checkboxInput("bc_assay_blank", "Subtract Blank / 0-std", TRUE),
                     shiny::checkboxInput("bc_assay_show_unk", "Highlight unknowns", TRUE)))),
                 shiny::p(class = "small text-muted mb-1", "Edit plate replicates directly below (right-click to add/remove rows)."),
+                shiny::uiOutput("bc_assay_hot_match"),
                 rhandsontable::rHandsontableOutput("bc_assay_hot"),
                 shiny::uiOutput("bc_assay_tbl"),
                 shiny::div(class = "mt-2", shiny::downloadButton("bc_assay_xlsx", "Export results to Excel", class = "btn-sm btn-outline-primary"))
@@ -90,7 +91,8 @@ ui_biochem <- function() {
                   shiny::actionButton("bc_open_prog", "Open in Graph", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square"))))),
               bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
                 shiny::div(
-                  rhandsontable::rHandsontableOutput("bc_prog_hot"),
+                  shiny::uiOutput("bc_prog_hot_match"),
+                rhandsontable::rHandsontableOutput("bc_prog_hot"),
                   shiny::uiOutput("bc_prog_tbl")),
                 shiny::div(
                   preview_output("bc_prog_preview"),
@@ -132,6 +134,7 @@ ui_biochem <- function() {
                   shiny::checkboxInput("bc_kin_guides", "Show Km / Vmax guides", TRUE),
                   shiny::checkboxInput("bc_kin_eq", "Show fit equation", TRUE),
                   shiny::checkboxInput("bc_kin_extend", "Extend linear axes to intercepts", TRUE)),
+                shiny::uiOutput("bc_kin_hot_match"),
                 rhandsontable::rHandsontableOutput("bc_kin_hot"),
                 shiny::uiOutput("bc_kin_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
@@ -181,6 +184,7 @@ ui_biochem <- function() {
                 shiny::conditionalPanel("input.bc_bp_mode == 'arrhenius'",
                   shiny::radioButtons("bc_arr_unit", "Input temperature unit",
                     c("Celsius (\u00B0C)" = "C", "Kelvin (K)" = "K"), selected = "C", inline = TRUE)),
+                shiny::uiOutput("bc_bp_hot_match"),
                 rhandsontable::rHandsontableOutput("bc_bp_hot"),
                 shiny::uiOutput("bc_bp_tbl"),
                 shiny::div(class = "mt-2",
@@ -347,7 +351,7 @@ biochem_server <- function(input, output, session, ctx) {
   assay_res <- shiny::reactive({
     tryCatch(
       run_protein_assay(
-        rv_bc$assay,
+        bc_mapped("assay"),
         method = input$bc_assay_method %||% "linear",
         blank_zero = isTRUE(input$bc_assay_blank),
         x_unit = input$bc_assay_xunit %||% "\u00B5g/mL",
@@ -435,7 +439,7 @@ biochem_server <- function(input, output, session, ctx) {
   prog_res <- shiny::reactive({
     tryCatch(
       extract_initial_velocities(
-        rv_bc$prog,
+        bc_mapped("prog"),
         t_min = input$bc_prog_tmin %||% 0,
         t_max = input$bc_prog_tmax %||% Inf,
         eps   = input$bc_prog_eps %||% NA_real_
@@ -445,7 +449,7 @@ biochem_server <- function(input, output, session, ctx) {
   })
   prog_plot_obj <- shiny::reactive({
     tryCatch(
-      plot_progress_curves(rv_bc$prog, t_min = input$bc_prog_tmin, t_max = input$bc_prog_tmax,
+      plot_progress_curves(bc_mapped("prog"), t_min = input$bc_prog_tmin, t_max = input$bc_prog_tmax,
         spec = get_bcp_spec(),
         vary_shapes = isTRUE(input$bc_prog_vary_shapes),
         show_tangents = isTRUE(input$bc_prog_tangents)),
@@ -492,7 +496,7 @@ biochem_server <- function(input, output, session, ctx) {
   kin_res <- shiny::reactive({
     tryCatch(
       run_enzyme_kinetics(
-        rv_bc$kin,
+        bc_mapped("kin"),
         model = input$bc_kin_model %||% "mm",
         inh_type = input$bc_kin_inh %||% "auto",
         e_tot = input$bc_kin_etot %||% NA_real_
@@ -590,6 +594,22 @@ biochem_server <- function(input, output, session, ctx) {
   output$bc_bp_hot <- rhandsontable::renderRHandsontable({
     mod_grid(bp_data(), height = 270)
   })
+  # Match your columns (R/col_match.R): each analysis' columns are read from its code
+  BC_FUN <- c(assay = "run_protein_assay", prog = "extract_initial_velocities", kin = "run_enzyme_kinetics",
+              tm = "run_tm_melting", arrhenius = "run_arrhenius", debye = "run_debye")
+  bc_schemas <- lapply(BC_FUN, assay_schema)
+  bc_mapped <- function(k) col_match_data(input, "bcmap_", k, rv_bc[[k]], bc_schemas[[k]])$data
+  for (gk in list(c("bc_assay_hot", "assay"), c("bc_prog_hot", "prog"), c("bc_kin_hot", "kin"))) local({
+    g <- gk[1]; k <- gk[2]
+    col_match_server(input, output, g, function() k, function(x) rv_bc[[x]], function(x) bc_schemas[[x]], "bcmap_")
+  })
+  # right-click column menu on every assay table (R/app_modules.R, mod_grid_edit())
+  mod_grid_edit(input, output, session, "bc_assay_hot", function() rv_bc$assay, function(d) rv_bc$assay <- d)
+  mod_grid_edit(input, output, session, "bc_prog_hot", function() rv_bc$prog, function(d) rv_bc$prog <- d)
+  mod_grid_edit(input, output, session, "bc_kin_hot", function() rv_bc$kin, function(d) rv_bc$kin <- d)
+  bp_key <- function() switch(input$bc_bp_mode %||% "tm", debye = "debye", arrhenius = "arrhenius", "tm")
+  mod_grid_edit(input, output, session, "bc_bp_hot", function() rv_bc[[bp_key()]], function(d) rv_bc[[bp_key()]] <- d)
+  col_match_server(input, output, "bc_bp_hot", bp_key, function(x) rv_bc[[x]], function(x) bc_schemas[[x]], "bcmap_")
   shiny::observeEvent(input$bc_bp_hot, {
     d <- tryCatch(rhandsontable::hot_to_r(input$bc_bp_hot), error = function(e) NULL)
     if (is.data.frame(d)) {
@@ -603,9 +623,9 @@ biochem_server <- function(input, output, session, ctx) {
     mode <- input$bc_bp_mode %||% "tm"
     tryCatch(
       switch(mode,
-        debye     = run_debye(rv_bc$debye),
-        arrhenius = run_arrhenius(rv_bc$arrhenius, temp_unit = input$bc_arr_unit %||% "C"),
-        run_tm_melting(rv_bc$tm, normalise = isTRUE(input$bc_tm_norm))
+        debye     = run_debye(bc_mapped("debye")),
+        arrhenius = run_arrhenius(bc_mapped("arrhenius"), temp_unit = input$bc_arr_unit %||% "C"),
+        run_tm_melting(bc_mapped("tm"), normalise = isTRUE(input$bc_tm_norm))
       ),
       error = function(e) list(.err = conditionMessage(e))
     )

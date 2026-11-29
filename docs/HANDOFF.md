@@ -18,12 +18,12 @@ Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
 | Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
-| Branch | `main`, pushed to `origin/main` at `78d4a13` (v0.2.1); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
+| Branch | `main`, pushed to `origin/main` at `1bc6d34` (v0.3.0); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
 | Codebase & test baseline | `60` R files (`32,871` lines), `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `61` gallery graphs. Full test results: see the 28 Nov progress-log entry |
-| Latest release | **v0.2.1** (published 25 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.2.1, tag on `78d4a13`. Built locally like 0.2.0 (see progress log), with `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.2.1/` and `dist/` |
+| Latest release | **v0.3.0** (published 28 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.3.0, tag on `1bc6d34`. Built locally like 0.2.1; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.3.0/` and `dist/0.3.0/` |
 | CI | GitHub Actions storage was full (40 old build artifacts, 1.34 GB, over the 500 MB of GitHub Free for private repositories). Deleted all 40 on 28 Nov; the workflow now keeps artifacts 1-3 days (`retention-days`). Billing for minutes is still the owner's to check |
-| Uncommitted files | Everything up to v0.2.1 is committed (`78d4a13`). Since then many files are new or modified (Advanced analyses, integrity, UX phase 1, graph extras, stratify, and on 28 Nov: `R/learn_graphs.R`, `R/ss_guide.R`, `R/app_ss_guide.R`, `R/animal.R`, three new test files); see `git status`. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
-| Current focus | Owner review in the app of the 28 Nov additions: Learn "Graphs explained", the guided sample size planner, and the Model organisms module (mouse, zebrafish, with Drosophila merged in) |
+| Uncommitted files | Everything up to v0.3.0 is committed (`1bc6d34`) except this handoff update. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
+| Current focus | R package for CRAN/JSS: steps 1-2 done (valid package; public R API with S3 classes, help pages, vignette), uncommitted. Next: replication script, then CRAN once the repo is public |
 
 ---
 
@@ -39,8 +39,11 @@ Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-
    a Bio-Rad CFX qPCR export and seven metabolomics batch files (in `~/Downloads`). Never copy
    them into the repository, never send them to any online service, and report only aggregates
    or patterns, never row-level values. Delete scratch copies afterwards.
-5. **`DESCRIPTION` has a placeholder author and email** (`Plotwise contributors`,
-   `maintainer@example.org`). Ask the owner for the real details; do not invent them.
+5. **Contact email (owner, 28 Nov 2026): `mbsai.research@gmail.com`** for every software and tool
+   contact and for bug reports (DESCRIPTION maintainer email, in-app "Report a problem",
+   desktop shell, CRAN, papers). Never use the owner's personal address. ORCID (owner,
+   28 Nov 2026): **0009-0006-0531-1838** (in `DESCRIPTION`; use for `inst/CITATION`, CRAN, JSS). The
+   maintainer is **Mukkirla B. S.** (given "B. S.", family "Mukkirla"; owner, 28 Nov 2026).
 6. **`docs/IMPLEMENTATION_BRIEF.md` stays untracked.**
 7. **exFAT drive:** macOS creates `._*` files. Before tests or commits run
    `find . -name '._*' -not -path './desktop/node_modules/*' -delete`. Build Rust/Tauri with
@@ -75,6 +78,10 @@ Rscript -e "testthat::test_dir('tests/testthat', reporter = 'progress', stop_on_
 # note: test-start-hub.R relies on helpers sourced by test_dir(); run filtered suites via test_dir:
 Rscript -e "testthat::test_dir('tests/testthat', filter = 'drosophila|start-hub', reporter = 'progress')"
 
+# R package check as CRAN does it (step 1 of the package conversion, 28 Nov 2026); optional
+# Suggests packages may be missing locally, hence _R_CHECK_FORCE_SUGGESTS_=false
+R CMD build . && _R_CHECK_FORCE_SUGGESTS_=false R CMD check --as-cran plotwise_*.tar.gz
+
 # CI smoke check starting the desktop launcher cleanly on a local port
 Rscript tools/ci_launch_test.R <private_lib_dir>
 
@@ -97,6 +104,13 @@ cd desktop && node scripts/run-tauri.mjs build
   `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`;
   commit; tag `vX.Y.Z`; push the tag; CI drafts the release; publish it as a normal (not
   pre-release) release so the in-app update check and `releases/latest` find it.
+- **After every release (owner's standing instruction, 28 Nov 2026):** create `dist/<version>/`
+  (e.g. `dist/0.3.0/`) and copy all the release files into it: installers, update signatures
+  and `latest.json`, the same set as attached to the GitHub release. `dist/` is gitignored.
+  Older releases were sorted the same way (`dist/0.1.0`, `dist/0.2.0`, `dist/0.2.1`); `dist/0.2.0`
+  lacks the macOS update archive and `latest.json` (overwritten locally by 0.2.1). At the owner's
+  request they were also removed from the v0.2.0 GitHub release on 28 Nov 2026, so the local
+  folder and the release now match (7 files).
 
 ---
 
@@ -256,7 +270,7 @@ owner says so.**
 ---
 
 ## 8. Open questions for the owner
-- Real author name, email, ORCID, affiliation (for `DESCRIPTION`, `inst/CITATION`, the paper).
+- Affiliation for `inst/CITATION` and the paper (name, email and ORCID are set).
 - Final software name (README still says "working name").
 - Exported API names; CRAN before JSS (recommended); should the desktop app load the installed
   package or keep sourcing files?
@@ -496,3 +510,72 @@ Template:
 - Full suite with all reference packages: 260 blocks, 6,301 checks, 0 failures/warnings/skips.
 - GitHub Actions storage: deleted 40 artifacts (1.34 GB); `retention-days` 1/3 in `build.yml`.
 - Version 0.3.0; installers built locally as for 0.2.1, release uploaded as a **draft** (owner publishes).
+- Published v0.3.0 as latest (owner approved). The in-app update check reads `latest.json` from the release, which works only once the repository is public (a private repo returns 404 to the app). CI did not run on the push: "an Actions budget is preventing further use" (minutes budget; storage is now empty).
+
+### 2026-11-28 — Claude Code (desktop app) — Package conversion step 1 (valid R package)
+- Plotwise is now an installable R package. `R CMD check --as-cran`: 0 errors, 0 warnings, 2 notes. The notes are "new submission" with two README links that 404 while the repo is private, and HTML Tidy too old on this Mac. The PDF manual builds. Under check, the tests give 6,300 passed and 1 skipped (the docs file that isn't shipped). From the source tree, 262 blocks / 6,318 checks pass.
+- Added: `NAMESPACE` (exports `run_app()` only; the public API is step 2), `man/` (package page and `run_app`), `.Rbuildignore` (desktop, docs, tools, dist, app.R, LICENSE), `tests/testthat.R`, `tests/testthat/helper-plotwise.R` (sources `R/` only outside the package), `tests/testthat/setup.R` (logs to tempdir), `R/zzz_globals.R` (ggplot2 column names) and `tools/ascii_escape.R`.
+- Portability: all non-ASCII characters in R code outside comments are now `\u` escapes; strings are unchanged (checked by re-parsing). The 21 backquoted non-ASCII names are now quoted strings.
+- Dependencies: `Imports` went from 35 to 19.
+  - Moved to `Suggests` with a check before use: glmnet, mice, geepack, cmprsk, ranger, lme4, svglite (falls back to `grDevices::svg`), ggrepel (plain labels), lubridate (text dates) and janitor (snake/Title/Sentence name styles only).
+  - Replaced with base R, tested against janitor/stringr: str_squish, remove_empty, remove_constant, fill, drop_na, excel_numeric_to_date (incl. the 1900 leap-year rule), tabyl, get_dupes, htmlwidgets::JS, htmltools::htmlEscape, rlang.
+  - Cleaning scripts now need only base R. The desktop app (`desktop/r/setup.R`) still installs the optional packages.
+- Bugs found by the check and fixed:
+  - The R-script export of the Bland-Altman graph called a function that did not exist (`bland_altman_compute`); it is now tested.
+  - Unqualified `ave()`/`rnorm()`.
+- Tests: bare `Rscript` replaced by `file.path(R.home("bin"), "Rscript")` (required under check). `test-cleaning` expectations were updated for base-R cleaning.
+- Committed: no.
+- Next: step 2 (public API with S3 classes, help pages with examples, vignette); then CRAN; the repo must be public before CRAN/JSS.
+
+### 2026-11-28 — Claude Code (desktop app) — Package conversion step 2 (public R API)
+- Did: `R/api.R` with the exported interface; roxygen2 now generates `man/` (19 pages) and `NAMESPACE` (21 exports, 13 S3 methods). Other `#'` comments in `R/` became plain `#` so roxygen only reads the API.
+  - Tables: `pw_table()` (all eight layouts; `unit`/`subsample` declare the design; dataset `roles`, column types detected), `example_table()`, `list_examples()`, `validate_table()`, `declare_design()`, `aggregate_to_units()`, `reshape_to_long()`/`reshape_to_wide()`.
+  - Advice and analysis: `list_goals()`, `advise()`, `list_analyses()`, `run_analysis()` (accepts the advice object).
+  - Graphs: `list_graphs()`, `default_spec()`, `build_plot()`, `save_plot()`, `plot()` on results and tables.
+  - Record: `analysis_record(result, advice)` (the app's 5-argument form still works), `write_record()`.
+  - Planning: `sample_size()`, `list_sample_size_designs()`.
+  - Classes `pw_table`, `pw_advice`, `pw_result`, `pw_record`, `pw_sample_size` = list + class, so the app and project JSON are unaffected. Engine bodies renamed `run_analysis_impl`, `advise_impl`, `analysis_record_impl`, `example_table_impl`; results identical (tested).
+  - Not exported yet: qPCR, batch and PSM module functions (their input formats need their own pages); `profile_dataset()` (internal structure).
+- Vignette `vignettes/plotwise.Rmd` (getting started; Lazic 2018 DOI checked on Crossref). README has an R usage section.
+- Also fixed: assumption checks printed "p = <0.0001" (now "p < 0.0001", in `check_row()`).
+- Tests: new `test-api.R` (71 checks: classes, methods, agreement with `oneway.test`/`kruskal.test`/`power.t.test`, exported script re-run reproduces p exactly, JSON serialisation, every export has a help page with examples). Full suite: 272 blocks, 6,355 passed, 0 failures, 9 skips (reference packages not installed); the one janitor comparator warning silenced.
+- `R CMD check --as-cran`: 0 errors, 0 warnings, the same 2 environmental notes (new submission + README URLs 404 while private; old HTML Tidy). Examples, tests and vignette rebuild pass.
+- Committed: no.
+- Next: step 7 of `docs/JSS_OUTLINE.md` (replication script) or exporting the module functions; CRAN needs the repo public.
+
+### 2026-11-29 — Claude Code (desktop app) — Publication timing; study design engine proposal
+- Discussed JSS review time (1-2 years). Zero-fee alternatives checked online: The R Journal (no fee found; under a year to acceptance on average, per its site), hybrid journals via the subscription route (Computer Methods and Programs in Biomedicine; Behavior Research Methods), JOSS (free, but needs 6 months of public history and is reportedly not indexed in Scopus/Web of Science). Recommended: CRAN + Zenodo DOI + preprint as soon as the repository is public, then one journal. Not decided.
+- Owner feedback: module tables are hard-coded (columns cannot be edited; Drosophila matches exact column names), and labs need the tool to adapt to their own designs and to suggest analyses and graphs. Wrote `docs/STUDY_DESIGN_ENGINE.md`: flexible tables, a declared study description (outcomes incl. x out of n, factors, nested units, repeated measures, blocks, covariates), design checks, rule table for analyses (LM/LMM/GLMM/counts/survival; formula shown and exported), graph rules, module templates as presets with derive steps, 5 phases, owner decisions. 5 references checked on Crossref; licences of lme4, glmmTMB, emmeans checked on CRAN.
+- Changed files: `docs/STUDY_DESIGN_ENGINE.md` (new), `docs/HANDOFF.md`. No code changed.
+- Committed: no.
+- Next: owner decisions in section 9 of the design; phase 1 (editable module tables, Drosophila column matching) can start on its own.
+
+### 2026-11-29 — Claude Code (desktop app) — Study design engine, phase 1: flexible module tables (all modules)
+- Did (owner: "not just Drosophila, any model or study"):
+  - Right-click column menu on every module table: rename, insert left/right, remove, "Stack columns into rows" (dialog with preview, `reshape_to_long()`). `mod_col_menu()`, `mod_grid_edit()` in `R/app_modules.R`; JS `pwModColOp()` in `inst/www/app.js`. Wired into Drosophila (7 tables), Model organisms + Advanced analyses, enzyme kinetics (4), batch correction, PSM (with undo). Column choices in the organism/advanced role drop-downs follow a renamed column.
+  - Column matching, new `R/col_match.R` (Shiny-free): `assay_schema()` reads the columns an analysis needs from its own code (`droso_pick_col()` calls, following `droso_*` helpers); `guess_col_map()` (any case, units/punctuation ignored, starts-with/contains, lab synonyms); `apply_col_map()`; `col_map_notes()`; `combine_group_role()`; `df_col_op()`. "Match your columns" panel on all 18 Drosophila assays.
+  - Groups from several columns (e.g. Genotype + Sex) in Drosophila assays and every registry method with a Group role (`run_adv()`); the methods text names the combination.
+- Changed files: `R/col_match.R` (new), `R/app_modules.R`, `R/app_drosophila.R`, `R/app_advanced.R`, `R/app_biochem.R`, `R/adv_core.R`, `inst/www/app.js`, `tests/testthat/test-col-match.R` (new), `docs/STUDY_DESIGN_ENGINE.md`, `README.md`, `docs/HANDOFF.md`.
+- Browser (1440 x 900): climbing example → match panel (6 of 6 found); inserted a Sex column via the menu; Group = Group + Sex gave 6 groups and the methods note; mouse rotarod: rename Group → Genotype kept the role; stack dialog preview (90 → 180 rows). No server errors.
+- Tests: full suite 278 blocks, 6,436 checks, 0 failures/warnings, 9 skips (reference packages not installed).
+- Committed: no.
+- Not done: phases 2-5 of `docs/STUDY_DESIGN_ENGINE.md`; qPCR well table keeps fixed columns; biochem analyses still find columns by their own name lists (no match panel yet).
+- Same day, owner: "why is Match your columns only for Drosophila?" Made it one mechanism for all modules: shared `pick_col()` (enzyme kinetics switched to it); `assay_schema()` also reads position roles (`*_col = 1`) and package helpers; match panels on all 6 enzyme-kinetics analyses; Model organisms / Advanced analyses role drop-downs pre-filled from the user's headers by `guess_roles()` (75/105 example roles recovered; misses are study-specific outcome names); shared `col_match_server()` / `col_match_data()`. Found and fixed while testing: a matched column was copied, so kinetics counted "Substrate (mM)" also as a velocity replicate; chosen columns are now renamed in place. Tests added to `test-col-match.R`; browser check of the kinetics panels (separate tab; the owner was using the app). Full suite: see the next line.
+
+- Full suite after the change: 280 blocks, 6,460 checks, 0 failures/warnings, 9 skips (reference packages not installed). Committed: no.
+
+### 2026-11-29 — Claude Code (desktop app) — Figure: upload at the top, image cropping; time-unit conversion
+- Figure (5 Figure): the image upload moved to the top of the sidebar (above the panel list). Uploaded images have a crop button: edge sliders (0-45 % each), "Trim white margins" (`image_trim_bounds()`: white or transparent edges), live preview; `crop_raster()` works on png/jpeg/tiff arrays and magick rasters; the original file and crop are kept on the panel (`pn$image`). Uploaded images were previously dropped from saved projects; they are now stored in the `.plotwise` archive with their crop (`R/project.R`).
+- Time units, new `R/timeunits.R`: `time_like_cols()` (time word in the name, Survival column 1, XY column 1, Dataset time role), `guess_time_unit()`, `convert_time_column()` (add new column or replace in place, renamed e.g. Days -> Months; log and exact R code), conventions 1 month = 30.4375 d, 1 year = 365.25 d (labelled as a Plotwise convention). Data page: "Time units" button appears only when a time column is found; dialog with preview; add by default for Dataset/Multivariable (option to use the new column in analyses: roles follow), in place for typed layouts. Data assistant: new cleaning step "Convert time units" (in the cleaning script).
+- Answer to the owner's question (replace or add): add a new column by default where the layout allows, so the original stays for checking and the record; in fixed layouts (Survival) convert in place, logged and undoable.
+- Tests: new `tests/testthat/test-figure-time.R` (crop sizes, trimming incl. transparency, project round-trip with crop, unit guesses, conversions, generated code reproduces the change, cleaning step). Browser (background tab; the owner was using the app): upload at top, crop dialog + trim on a test image, lung example Days -> Months in place; no server errors.
+- Committed: no.
+- Full suite after the Figure/time changes: 285 blocks, 6,496 checks, 0 failures/warnings, 9 skips.
+
+### 2026-11-29 — Claude Code (desktop app) — Study design engine, phase 2: describe your study
+- Did: `R/study.R` (Shiny-free: `guess_study()`, `guess_study_tbl()`, `guess_unit_restart()`, `new_study()`, `study_structure()`, `describe_study()`, `study_levels()`, `study_checks()`), `R/app_study.R` ("Describe your study" dialog on the Data page with one role per column, live read-back, design diagram and traffic-light checks; "Your study" summary in the sidebar). Stored as `tbl$study` and in `.plotwise` projects (`serialize_table_meta()` / `restore_study()` in `R/project.R`). New verified reference `warton2011` (Crossref, checked earlier today); `docs/REFERENCES.md` regenerated. CSS for the diagram in `inst/www/styles.css`.
+- Also: non-ASCII characters that had slipped into new R files (e.g. a literal multiplication sign) were escaped with `tools/ascii_escape.R`.
+- Tests: new `tests/testthat/test-study.R`. Browser (background tab): oxide example -> Lot recognised as the unit (8 lots, 4 per group), changing a role updates the read-back, Save shows the sidebar summary; no server errors.
+- Not done: phase 3 (analysis chosen from the description), the panel in the modules (phase 5).
+- Committed: no.
+

@@ -53,8 +53,8 @@ TESTS <- list(
   roc_compare     = list(label = "Paired ROC curve comparison (DeLong's test)", family = "dataset", kind = "diagnostic")
 )
 
-#' Why some tests combine methods ("X + Y" or omnibus + follow-up / diagnostics): plain-language
-#' summaries used by tooltips and visible breakdown cards across Steps 2–3, Results, and Learn.
+# Why some tests combine methods ("X + Y" or omnibus + follow-up / diagnostics): plain-language
+# summaries used by tooltips and visible breakdown cards across Steps 2–3, Results, and Learn.
 TEST_COMBO_WHY <- list(
   anova = "One-way ANOVA answers one question: does any group mean differ from the others? It does not say which. Tukey's test then compares every pair of groups while keeping the overall chance of a false positive at 5%; running separate t tests for each pair would not.",
   anova_dunnett = "One-way ANOVA tests whether any treatment differs overall; Dunnett's test then compares each treatment solely against the designated control while controlling the family-wise error rate, giving greater power than comparing all pairs with Tukey.",
@@ -93,9 +93,9 @@ TEST_COMBO_WHY <- list(
   ordinal_reg = "Proportional-odds ordinal regression pairs common adjusted odds ratios and category threshold parameters with collinearity (VIF) and an empirical binary-cut check of the parallel-slopes assumption."
 )
 
-#' Data-aware step-by-step breakdown of why methods are combined in a given analysis.
-#' Returns NULL for genuinely single-method analyses (including 1-group KM or >2x2 chisq/fisher,
-#' or when the user toggles off optional follow-ups via `opts`).
+# Data-aware step-by-step breakdown of why methods are combined in a given analysis.
+# Returns NULL for genuinely single-method analyses (including 1-group KM or >2x2 chisq/fisher,
+# or when the user toggles off optional follow-ups via `opts`).
 combo_parts <- function(test, tbl = NULL, opts = list()) {
   if (is.null(test) || !test %in% names(TESTS)) return(NULL)
   is_tbl <- !is.null(tbl) && is.list(tbl) && !is.null(tbl$data)
@@ -351,7 +351,7 @@ combo_parts <- function(test, tbl = NULL, opts = list()) {
   )
 }
 
-#' Optional follow-up / add-on modules offered per test so users can opt out of bundled extras
+# Optional follow-up / add-on modules offered per test so users can opt out of bundled extras
 test_addons <- function(test, tbl = NULL) {
   if (is.null(test) || !test %in% names(TESTS)) return(list())
   is_tbl <- !is.null(tbl) && is.list(tbl) && !is.null(tbl$data)
@@ -437,7 +437,7 @@ test_addons <- function(test, tbl = NULL) {
     list())
 }
 
-#' Goals offered for each table type, in plain words.
+# Goals offered for each table type, in plain words.
 GOALS <- list(
   column = c("Compare groups" = "compare",
              "Compare every treatment against one control (Dunnett)" = "compare_control",
@@ -488,13 +488,14 @@ safe_shapiro <- function(x) {
 }
 
 check_row <- function(check, result, status, detail) {
+  result <- gsub("= <(?=[0-9.])", "< ", result, perl = TRUE)   # "p = <0.0001" -> "p < 0.0001"
   data.frame(check = check, result = result, status = status, detail = detail,
              stringsAsFactors = FALSE)
 }
 
 LARGE_N_CLT <- 50L   # per group: Central Limit Theorem makes mean-based tests robust unless skew is extreme
 
-#' Assumption checks for a column table. Returns list(normal, equal_var, checks df).
+# Assumption checks for a column table. Returns list(normal, equal_var, checks df).
 column_checks <- function(tbl) {
   long <- column_long(tbl)
   groups <- split(long$value, long$group)
@@ -530,7 +531,7 @@ column_checks <- function(tbl) {
       gge <- if (!is.null(at) && !is.null(at[["Sphericity Corrections"]])) at[["Sphericity Corrections"]]$GGe[1] else NA_real_
       checks <- rbind(checks, check_row(
         "Sphericity",
-        if (is.finite(gge)) sprintf("Greenhouse-Geisser ε = %.2f (applied automatically)", gge)
+        if (is.finite(gge)) sprintf("Greenhouse-Geisser \u03b5 = %.2f (applied automatically)", gge)
         else "Greenhouse-Geisser correction applied automatically",
         if (is.na(gge) || gge >= 0.75) "ok" else "warn",
         "Greenhouse-Geisser degrees-of-freedom correction is applied unconditionally rather than relying on Mauchly's pre-test (Greenhouse & Geisser 1959; Keselman et al. 1980; Maxwell et al. 2018)."))
@@ -604,10 +605,10 @@ column_checks <- function(tbl) {
 
 # Main entry point -------------------------------------------------------------------
 
-#' @return list(test, reasons, checks, alternatives)
-#' Recommend a test. Every recommendation for data with a grouping or pairing structure starts
-#' with the independence check (what one value is), then the type-specific checks.
-advise <- function(tbl, goal) {
+# @return list(test, reasons, checks, alternatives)
+# Recommend a test. Every recommendation for data with a grouping or pairing structure starts
+# with the independence check (what one value is), then the type-specific checks.
+advise_impl <- function(tbl, goal) {
   if (tbl$type == "nested") return(advise_nested(tbl, goal))
   a <- advise_core(tbl, goal)
   if (tbl$type %in% INDEPENDENCE_TYPES) a$checks <- rbind(independence_check(tbl), a$checks)
@@ -617,7 +618,7 @@ advise <- function(tbl, goal) {
 INDEPENDENCE_TYPES <- c("column", "grouped", "xy", "multivariable", "dataset")
 INDEPENDENCE_LARGE_N <- 20L   # Plotwise convention: many values per group hint at sub-samples
 
-#' Traffic light: are the values independent experimental units? (Lazic et al. 2018)
+# Traffic light: are the values independent experimental units? (Lazic et al. 2018)
 independence_check <- function(tbl) {
   d <- table_design(tbl)
   lab <- "Independence (experimental unit)"
@@ -874,8 +875,8 @@ advise_core <- function(tbl, goal) {
       checks <- rbind(
         check_row("Number of doses", sprintf("%d different X values", nx), if (nx >= 6) "ok" else if (nx >= 4) "warn" else "bad",
                   if (nx >= 6) "Enough doses to define both plateaus and the slope (Sebaugh 2011 recommends covering both plateaus and the transition)."
-                  else "Fitting 4 parameters needs several doses; aim for 6–12 spread across the whole response range."),
-        check_row("X axis", if (pr$scale == "conc") "concentrations → log10" else "already log values", "ok",
+                  else "Fitting 4 parameters needs several doses; aim for 6\u201312 spread across the whole response range."),
+        check_row("X axis", if (pr$scale == "conc") "concentrations \u2192 log10" else "already log values", "ok",
                   if (pr$scale == "conc") "X spans a wide range, so it is treated as concentration and log-transformed (you can change this below)."
                   else "X looks like log values already (you can change this below)."),
         check_row("Replicates", if (isTRUE(tbl$replicates)) "Y columns = replicates" else "Y columns = separate curves", "ok",
@@ -884,7 +885,7 @@ advise_core <- function(tbl, goal) {
       return(list(test = "dose_response", checks = checks, alternatives = character(),
                   reasons = c("A sigmoidal (S-shaped) dose-response curve is fitted: bottom plateau, top plateau, Hill slope and EC50.",
                               "EC50 (or IC50 for inhibition) is the concentration giving a response halfway between bottom and top.",
-                              "If your data are normalised to 0–100%, consider fixing Bottom = 0 and Top = 100.")))
+                              "If your data are normalised to 0\u2013100%, consider fixing Bottom = 0 and Top = 100.")))
     }
     series_list <- Filter(function(d) nrow(d) >= 3, split(l, l$series))
     min_n <- if (length(series_list)) min(vapply(series_list, nrow, integer(1))) else nrow(l)
@@ -914,7 +915,7 @@ advise_core <- function(tbl, goal) {
                   else "Residual spread changes across fitted values (heteroscedasticity); check the residual plot or consider transforming Y."))
       return(list(test = "linreg", checks = checks, alternatives = c("pearson", "spearman"),
                   reasons = c("You want to describe how Y changes as X changes and predict Y from X.",
-                              "Linear regression fits the best straight line and gives the slope (change in Y per unit X) and R².",
+                              "Linear regression fits the best straight line and gives the slope (change in Y per unit X) and R\u00b2.",
                               "Regression assumes a linear trend with roughly normal, constant-spread residuals (X itself does not need to be normal). Check the residual plot.")))
     }
     px <- vapply(series_list, function(d) safe_shapiro(d$x), numeric(1))
@@ -1024,10 +1025,10 @@ advise_core <- function(tbl, goal) {
                 if (chisq_ok) "ok" else "warn",
                 if (is2x2 && chisq_ok) "All expected counts are at least 5, so Pearson's chi-square test is accurate and avoids Fisher's conservatism (Lydersen et al. 2009; Campbell 2007)."
                 else if (!is2x2 && chisq_ok) "All expected counts are >= 1 and at most 20% of cells are below 5, satisfying Cochran's (1954) rule for the chi-square test."
-                else if (is2x2) "An expected count is below 5, so Fisher's exact test is safer for this 2×2 table."
+                else if (is2x2) "An expected count is below 5, so Fisher's exact test is safer for this 2\u00d72 table."
                 else "Expected counts fall below Cochran's (1954) rule (smallest < 1 or > 20% of cells < 5), so Fisher's exact test is safer."))
     t <- if (chisq_ok) "chisq" else "fisher"
-    reasons <- c(sprintf("Your table has %d rows × %d columns of counts.", nrow(m), ncol(m)),
+    reasons <- c(sprintf("Your table has %d rows \u00d7 %d columns of counts.", nrow(m), ncol(m)),
                  if (is2x2 && t == "chisq") "All expected counts are at least 5, so Pearson's chi-square test (without continuity correction) is recommended over Fisher's exact test, which is overly conservative when margins are not fixed (Lydersen et al. 2009; Campbell 2007)."
                  else if (t == "fisher") "Expected counts are too small for the chi-square approximation, so Fisher's exact test is recommended."
                  else "Expected counts satisfy Cochran's (1954) rule (smallest >= 1 and <= 20% of cells < 5), so the chi-square test is appropriate.",
@@ -1172,7 +1173,7 @@ advise_core <- function(tbl, goal) {
       check_row("Multiple testing", sprintf("%d variables", ncol(s$numeric)), "ok",
                 "Testing many variables produces false positives by chance; p values are adjusted (Benjamini-Hochberg false discovery rate)."),
       check_row("Scale",
-                if (looks_logged) sprintf("all positive, narrow range (%.1f–%.1f)", rng[1], rng[2])
+                if (looks_logged) sprintf("all positive, narrow range (%.1f\u2013%.1f)", rng[1], rng[2])
                 else if (pos) "all values positive" else "zero or negative values",
                 if (looks_logged) "warn" else "ok",
                 if (looks_logged) "Values are all positive in a narrow range. If they are already log2-transformed, choose 'No transform' below so Plotwise does not take log2 twice."
@@ -1201,7 +1202,7 @@ advise_core <- function(tbl, goal) {
   stop("Unknown table type")
 }
 
-#' Nested (sub-sampled) data: advise on the unit means, and say so.
+# Nested (sub-sampled) data: advise on the unit means, and say so.
 advise_nested <- function(tbl, goal) {
   design <- table_design(tbl)
   ct <- units_to_column(tbl)

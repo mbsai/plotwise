@@ -13,8 +13,8 @@
 REG_MIN_PER_PARAM <- 10      # rule of thumb: 10 observations (linear) / events (logistic) per parameter
 REG_VIF_HIGH <- 5            # GVIF^(1/(2 Df)) above sqrt(5) ~ VIF 5: strong collinearity (Plotwise convention)
 
-#' Model frame for a Dataset table: complete cases, categories as factors with the reference
-#' level first, outcome as numeric (linear) or 0/1 (logistic).
+# Model frame for a Dataset table: complete cases, categories as factors with the reference
+# level first, outcome as numeric (linear) or 0/1 (logistic).
 regression_frame <- function(tbl, kind = c("linear", "logistic")) {
   kind <- match.arg(kind)
   r <- tbl$roles; d <- tbl$data; y <- r$outcome; xs <- r$predictors
@@ -45,7 +45,7 @@ regression_frame <- function(tbl, kind = c("linear", "logistic")) {
        n_used = sum(ok), n_dropped = sum(!ok), n_total = nrow(d))
 }
 
-#' Readable coefficient names: "Treatment: Drug vs Control", "Weight (g) (per 1 unit)"
+# Readable coefficient names: "Treatment: Drug vs Control", "Weight (g) (per 1 unit)"
 coef_labels <- function(fit, rf, has_intercept = TRUE) {
   nm <- names(stats::coef(fit))
   if (has_intercept) nm <- nm[-1]
@@ -56,7 +56,7 @@ coef_labels <- function(fit, rf, has_intercept = TRUE) {
   }, "", USE.NAMES = FALSE)
 }
 
-#' Shared checks: sample size per parameter, collinearity, influential rows, rows left out
+# Shared checks: sample size per parameter, collinearity, influential rows, rows left out
 regression_checks <- function(fit, rf, kind, n_params = length(stats::coef(fit)) - 1, events = NULL) {
   k <- max(1L, as.integer(n_params))
   nev <- events %||% if (kind == "logistic") min(sum(rf$data[[rf$y]] == 1), sum(rf$data[[rf$y]] == 0)) else rf$n_used
@@ -106,18 +106,18 @@ run_multi_linreg <- function(tbl, alpha = 0.05) {
               if (is.na(ncv) || ncv > 0.05) "The spread of the residuals is similar across fitted values." else "The spread of the residuals changes with the fitted values; consider a log transform of the outcome."))
   y <- rf$y
   sig <- main[main$`p value` < alpha, ]
-  s <- c(sprintf("The model explains %.0f%% of the variation in %s (R² = %.2f, adjusted R² = %.2f; F(%d, %d) = %.2f, %s), using %d rows%s.",
+  s <- c(sprintf("The model explains %.0f%% of the variation in %s (R\u00b2 = %.2f, adjusted R\u00b2 = %.2f; F(%d, %d) = %.2f, %s), using %d rows%s.",
                  100 * sm$r.squared, y, sm$r.squared, sm$adj.r.squared, as.integer(fs[2]), as.integer(fs[3]), fs[1], p_phrase(p), rf$n_used,
                  if (rf$n_dropped) sprintf(" (%d left out for missing values)", rf$n_dropped) else ""),
          sprintf("%s: %s changes by %s (95%% CI %s to %s), %s, holding the other predictors constant.", main$Term,
                  y, fmt_num(main$Estimate), fmt_num(main$`CI lower`), fmt_num(main$`CI upper`), vapply(main$`p value`, p_phrase, "")),
          "Coefficients are associations adjusted for the other predictors in the model, not proof of cause and effect.")
-  rep <- sprintf("A multiple linear regression of %s on %s (n = %d) explained %.0f%% of the variance, F(%d, %d) = %.2f, %s, adjusted R² = %.2f. %s",
+  rep <- sprintf("A multiple linear regression of %s on %s (n = %d) explained %.0f%% of the variance, F(%d, %d) = %.2f, %s, adjusted R\u00b2 = %.2f. %s",
                  y, paste(rf$xs, collapse = ", "), rf$n_used, 100 * sm$r.squared, as.integer(fs[2]), as.integer(fs[3]), fs[1], p_phrase(p), sm$adj.r.squared,
                  paste(sprintf("%s: b = %s, 95%% CI [%s, %s], %s.", main$Term, fmt_num(main$Estimate), fmt_num(main$`CI lower`), fmt_num(main$`CI upper`),
                                vapply(main$`p value`, p_phrase, "")), collapse = " "))
   new_result("multi_linreg", main = main, p = unname(p), summary = s, report = rep, checks = checks,
-             effect = list(name = "R²", value = sm$r.squared, size = ""),
+             effect = list(name = "R\u00b2", value = sm$r.squared, size = ""),
              extra = list(fit = fit, frame = rf, r2 = sm$r.squared, adj_r2 = sm$adj.r.squared, n_sig = nrow(sig), kind = "linear",
                           tables = list(`Model fit` = data.frame(n = rf$n_used, `Rows left out` = rf$n_dropped, R2 = sm$r.squared, `Adjusted R2` = sm$adj.r.squared,
                                                                  F = unname(fs[1]), DFn = unname(fs[2]), DFd = unname(fs[3]), `p value` = unname(p), check.names = FALSE))))
@@ -144,7 +144,7 @@ run_logistic <- function(tbl, alpha = 0.05, opts = list()) {
               if (sep || big_se) "A predictor (or combination) predicts the outcome almost perfectly, so some odds ratios are infinite or meaningless. Remove or merge categories, or collect more data."
               else "No predictor separates the outcomes perfectly."))
   y <- rf$y; nev <- sum(rf$data[[y]])
-  s <- c(sprintf("Outcome: %s = '%s' (%d of %d rows). The predictors together %s the odds (likelihood-ratio χ²(%d) = %.2f, %s).%s",
+  s <- c(sprintf("Outcome: %s = '%s' (%d of %d rows). The predictors together %s the odds (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s).%s",
                  y, rf$event, nev, rf$n_used, if (p < alpha) "significantly change" else "do not significantly change", df, lr, p_phrase(p),
                  if (inc_roc) sprintf(" In-sample (apparent) AUC = %.2f (may overestimate out-of-sample discrimination when samples are small; Harrell 2015).", auc)
                  else " Model ROC AUC calculation was turned off."),
@@ -152,7 +152,7 @@ run_logistic <- function(tbl, alpha = 0.05, opts = list()) {
                  main$`CI upper`, vapply(main$`p value`, p_phrase, "")),
          "An odds ratio above 1 means higher odds of the outcome; below 1, lower odds. Continuous predictors are assumed to have a linear effect on the log-odds scale (Hosmer et al. 2013). Odds ratios are associations, not proof of cause and effect.",
          if (rf$n_dropped) sprintf("%d row(s) with missing values were left out.", rf$n_dropped) else NULL)
-  rep <- sprintf("A logistic regression of %s ('%s'; %d events in %d observations) on %s was significant overall (likelihood-ratio χ²(%d) = %.2f, %s%s). %s",
+  rep <- sprintf("A logistic regression of %s ('%s'; %d events in %d observations) on %s was significant overall (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s%s). %s",
                  y, rf$event, nev, rf$n_used, paste(rf$xs, collapse = ", "), df, lr, p_phrase(p),
                  if (inc_roc) sprintf("; AUC = %.2f", auc) else "",
                  paste(sprintf("%s: OR = %.2f, 95%% CI [%.2f, %.2f], %s.", main$Term, main$`Odds ratio`, main$`CI lower`, main$`CI upper`,
@@ -237,13 +237,13 @@ run_multi_cox <- function(tbl, alpha = 0.05) {
   )
   zph_tab <- if (!is.null(zph)) as.data.frame(cbind(Term = rownames(zph$table), as.data.frame(zph$table)), row.names = NULL) else NULL
   s <- c(
-    sprintf("Multivariable Cox model (%d events in %d rows%s): likelihood-ratio χ²(%d) = %.2f, %s; Harrell's C-index = %.2f.",
+    sprintf("Multivariable Cox model (%d events in %d rows%s): likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; Harrell's C-index = %.2f.",
             cf$n_events, cf$n_used, if (cf$n_dropped) sprintf(", %d left out for missing values", cf$n_dropped) else "", df, lr, p_phrase(p), c_idx),
     sprintf("%s: hazard ratio %.2f (95%% CI %.2f to %.2f), %s, adjusted for the other predictors.", main$Term, main$`Hazard ratio`, main$`CI lower`,
             main$`CI upper`, vapply(main$`p value`, p_phrase, "")),
     "Hazard ratios above 1 mean higher hazard (earlier event); below 1, lower hazard. Proportional hazards checked via Schoenfeld residuals (Grambsch & Therneau 1994)."
   )
-  rep <- sprintf("A multivariable Cox proportional hazards model (%d events in %d observations) on %s was %s overall (likelihood-ratio χ²(%d) = %.2f, %s; concordance = %.2f). %s",
+  rep <- sprintf("A multivariable Cox proportional hazards model (%d events in %d observations) on %s was %s overall (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; concordance = %.2f). %s",
                  cf$n_events, cf$n_used, paste(cf$xs, collapse = ", "),
                  if (p < alpha) "statistically significant" else "not statistically significant", df, lr, p_phrase(p), c_idx,
                  paste(sprintf("%s: HR = %.2f, 95%% CI [%.2f, %.2f], %s.", main$Term, main$`Hazard ratio`, main$`CI lower`, main$`CI upper`,
@@ -259,7 +259,7 @@ run_multi_cox <- function(tbl, alpha = 0.05) {
 
 # Count regression: Poisson & Negative-binomial (Dataset table with integer count outcome) --
 
-#' Cameron & Trivedi (1990) auxiliary overdispersion test + Pearson dispersion ratio.
+# Cameron & Trivedi (1990) auxiliary overdispersion test + Pearson dispersion ratio.
 poisson_overdisp_test <- function(fit) {
   phi <- sum(stats::residuals(fit, type = "pearson")^2) / max(1, fit$df.residual)
   mu <- stats::fitted(fit); y <- fit$y
@@ -290,26 +290,26 @@ run_poisson <- function(tbl, alpha = 0.05) {
   od <- poisson_overdisp_test(fit)
   checks <- rbind(
     regression_checks(fit, rf, "linear"),
-    check_row("Overdispersion", sprintf("dispersion φ = %.2f; Cameron-Trivedi p = %s", od$phi, fmt_p(od$p)),
+    check_row("Overdispersion", sprintf("dispersion \u03c6 = %.2f; Cameron-Trivedi p = %s", od$phi, fmt_p(od$p)),
               if (od$overdispersed) "bad" else "ok",
               if (od$overdispersed) "Counts have extra variation beyond Poisson (variance > mean), which narrows Poisson SEs and inflates false positives; switch to negative-binomial regression (Cameron & Trivedi 1990)."
               else "Variance matches the Poisson mean-variance assumption.")
   )
   y <- rf$y
   s <- c(
-    sprintf("Poisson regression of count outcome '%s' (n = %d%s): likelihood-ratio χ²(%d) = %.2f, %s, McFadden pseudo-R² = %.2f.",
+    sprintf("Poisson regression of count outcome '%s' (n = %d%s): likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s, McFadden pseudo-R\u00b2 = %.2f.",
             y, rf$n_used, if (rf$n_dropped) sprintf(", %d left out for missing values", rf$n_dropped) else "", df, lr, p_phrase(p), pr2),
     sprintf("%s: incidence rate ratio (IRR) = %.2f (95%% CI %.2f to %.2f), %s, adjusted for the other predictors.",
             main$Term, main$`Incidence rate ratio`, main$`CI lower`, main$`CI upper`, vapply(main$`p value`, p_phrase, "")),
-    if (od$overdispersed) "Caution: strong overdispersion detected (φ = " |> paste0(sprintf("%.2f). Use negative-binomial regression for reliable CIs and p values.", od$phi)) else "An IRR > 1 indicates higher expected counts per unit predictor increase."
+    if (od$overdispersed) "Caution: strong overdispersion detected (\u03c6 = " |> paste0(sprintf("%.2f). Use negative-binomial regression for reliable CIs and p values.", od$phi)) else "An IRR > 1 indicates higher expected counts per unit predictor increase."
   )
-  rep <- sprintf("A Poisson regression of %s on %s (n = %d) was %s overall (likelihood-ratio χ²(%d) = %.2f, %s; pseudo-R² = %.2f). %s",
+  rep <- sprintf("A Poisson regression of %s on %s (n = %d) was %s overall (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; pseudo-R\u00b2 = %.2f). %s",
                  y, paste(rf$xs, collapse = ", "), rf$n_used,
                  if (p < alpha) "significant" else "not significant", df, lr, p_phrase(p), pr2,
                  paste(sprintf("%s: IRR = %.2f, 95%% CI [%.2f, %.2f], %s.", main$Term, main$`Incidence rate ratio`, main$`CI lower`, main$`CI upper`,
                                vapply(main$`p value`, p_phrase, "")), collapse = " "))
   new_result("poisson_reg", main = main, p = p, summary = s, report = rep, checks = checks,
-             effect = list(name = "Pseudo R²", value = pr2, size = ""),
+             effect = list(name = "Pseudo R\u00b2", value = pr2, size = ""),
              extra = list(fit = fit, frame = rf, kind = "poisson", overdisp = od,
                           tables = list(`Model fit` = data.frame(n = rf$n_used, `Rows left out` = rf$n_dropped, `LR chi-square` = lr, df = df, `p value` = p,
                                                                  `Pseudo R squared` = pr2, Dispersion = od$phi, check.names = FALSE))))
@@ -334,25 +334,25 @@ run_negbin <- function(tbl, alpha = 0.05) {
   phi <- sum(stats::residuals(fit, type = "pearson")^2) / max(1, fit$df.residual)
   checks <- rbind(
     regression_checks(fit, rf, "linear"),
-    check_row("Negative-binomial dispersion", sprintf("θ = %.2f; Pearson φ = %.2f", fit$theta, phi),
+    check_row("Negative-binomial dispersion", sprintf("\u03b8 = %.2f; Pearson \u03c6 = %.2f", fit$theta, phi),
               if (phi >= 0.5 && phi <= 2.0) "ok" else "warn",
-              "Dispersion parameter θ accommodates extra count variation beyond Poisson (Venables & Ripley 2002).")
+              "Dispersion parameter \u03b8 accommodates extra count variation beyond Poisson (Venables & Ripley 2002).")
   )
   y <- rf$y
   s <- c(
-    sprintf("Negative-binomial regression of count outcome '%s' (n = %d%s): likelihood-ratio χ²(%d) = %.2f, %s; θ = %.2f, pseudo-R² = %.2f.",
+    sprintf("Negative-binomial regression of count outcome '%s' (n = %d%s): likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; \u03b8 = %.2f, pseudo-R\u00b2 = %.2f.",
             y, rf$n_used, if (rf$n_dropped) sprintf(", %d left out for missing values", rf$n_dropped) else "", df, lr, p_phrase(p), fit$theta, pr2),
     sprintf("%s: incidence rate ratio (IRR) = %.2f (95%% CI %.2f to %.2f), %s, adjusted for the other predictors.",
             main$Term, main$`Incidence rate ratio`, main$`CI lower`, main$`CI upper`, vapply(main$`p value`, p_phrase, "")),
     "An IRR > 1 indicates higher expected counts per unit predictor increase while accounting for overdispersion."
   )
-  rep <- sprintf("A negative-binomial regression of %s on %s (n = %d; θ = %.2f) was %s overall (likelihood-ratio χ²(%d) = %.2f, %s; pseudo-R² = %.2f). %s",
+  rep <- sprintf("A negative-binomial regression of %s on %s (n = %d; \u03b8 = %.2f) was %s overall (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; pseudo-R\u00b2 = %.2f). %s",
                  y, paste(rf$xs, collapse = ", "), rf$n_used, fit$theta,
                  if (p < alpha) "significant" else "not significant", df, lr, p_phrase(p), pr2,
                  paste(sprintf("%s: IRR = %.2f, 95%% CI [%.2f, %.2f], %s.", main$Term, main$`Incidence rate ratio`, main$`CI lower`, main$`CI upper`,
                                vapply(main$`p value`, p_phrase, "")), collapse = " "))
   new_result("negbin_reg", main = main, p = p, summary = s, report = rep, checks = checks,
-             effect = list(name = "Pseudo R²", value = pr2, size = ""),
+             effect = list(name = "Pseudo R\u00b2", value = pr2, size = ""),
              extra = list(fit = fit, frame = rf, kind = "negbin",
                           tables = list(`Model fit` = data.frame(n = rf$n_used, `Rows left out` = rf$n_dropped, `LR chi-square` = lr, df = df, `p value` = p,
                                                                  `Pseudo R squared` = pr2, Theta = fit$theta, Dispersion = phi, check.names = FALSE))))
@@ -439,19 +439,19 @@ run_ordinal <- function(tbl, alpha = 0.05) {
   )
   thresh <- data.frame(Threshold = names(fit$zeta), `log odds` = unname(fit$zeta), SE = summary(fit)$coefficients[(k + 1):nrow(summary(fit)$coefficients), "Std. Error"], check.names = FALSE)
   s <- c(
-    sprintf("Ordinal logistic regression (proportional odds) for '%s' (%s; n = %d%s): likelihood-ratio χ²(%d) = %.2f, %s, pseudo-R² = %.2f.",
+    sprintf("Ordinal logistic regression (proportional odds) for '%s' (%s; n = %d%s): likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s, pseudo-R\u00b2 = %.2f.",
             rf$y, paste(rf$order, collapse = " < "), rf$n_used, if (rf$n_dropped) sprintf(", %d left out", rf$n_dropped) else "", df, lr, p_phrase(p), pr2),
     sprintf("%s: common odds ratio = %.2f (95%% CI %.2f to %.2f), %s, adjusted for the other predictors.",
             main$Term, main$`Odds ratio`, main$`CI lower`, main$`CI upper`, vapply(main$`p value`, p_phrase, "")),
     "An odds ratio > 1 means higher predictor values shift the outcome toward higher ordered categories, without treating ordinal categories as equally spaced numbers (Liddell & Kruschke 2018)."
   )
-  rep <- sprintf("An ordinal logistic regression (proportional odds model; MASS::polr) of %s (%s; n = %d) on %s was %s overall (likelihood-ratio χ²(%d) = %.2f, %s; McFadden pseudo-R² = %.2f). %s",
+  rep <- sprintf("An ordinal logistic regression (proportional odds model; MASS::polr) of %s (%s; n = %d) on %s was %s overall (likelihood-ratio \u03c7\u00b2(%d) = %.2f, %s; McFadden pseudo-R\u00b2 = %.2f). %s",
                  rf$y, paste(rf$order, collapse = " < "), rf$n_used, paste(rf$xs, collapse = ", "),
                  if (p < alpha) "statistically significant" else "not statistically significant", df, lr, p_phrase(p), pr2,
                  paste(sprintf("%s: OR = %.2f, 95%% CI [%.2f, %.2f], %s.", main$Term, main$`Odds ratio`, main$`CI lower`, main$`CI upper`,
                                vapply(main$`p value`, p_phrase, "")), collapse = " "))
   new_result("ordinal_reg", main = main, p = p, summary = s, report = rep, checks = checks,
-             effect = list(name = "Pseudo R²", value = pr2, size = ""),
+             effect = list(name = "Pseudo R\u00b2", value = pr2, size = ""),
              extra = list(fit = fit, frame = rf, kind = "ordinal",
                           tables = list(`Model fit` = data.frame(n = rf$n_used, `Rows left out` = rf$n_dropped, `LR chi-square` = lr, df = df, `p value` = p,
                                                                  `Pseudo R squared` = pr2, check.names = FALSE),
@@ -459,10 +459,10 @@ run_ordinal <- function(tbl, alpha = 0.05) {
 }
 
 # Plots -------------------------------------------------------------------------------------
-FOREST_COLS <- c("p < α" = "#2457C5", "not significant" = "#FFFFFF")
+FOREST_COLS <- c("p < \u03b1" = "#2457C5", "not significant" = "#FFFFFF")
 
-#' Forest plot of coefficients (linear), odds ratios (logistic / ordinal), hazard ratios (Cox),
-#' or incidence rate ratios (Poisson / negative-binomial) with 95% CIs.
+# Forest plot of coefficients (linear), odds ratios (logistic / ordinal), hazard ratios (Cox),
+# or incidence rate ratios (Poisson / negative-binomial) with 95% CIs.
 plot_forest <- function(result, spec) {
   m <- result$main; kind <- result$extra$kind %||% "linear"; lin <- identical(kind, "linear")
   m$est <- switch(kind,
@@ -474,7 +474,7 @@ plot_forest <- function(result, spec) {
   f2 <- function(x) formatC(x, digits = 2, format = "f")
   m$lab <- if (isTRUE(spec$fo_values)) sprintf("%s   %s (%s to %s)", m$Term, f2(m$est), f2(m$`CI lower`), f2(m$`CI upper`)) else m$Term
   m$lab <- factor(m$lab, levels = m$lab[ord])
-  m$sig <- factor(ifelse(m$`p value` < (result$alpha %||% 0.05), "p < α", "not significant"), levels = names(FOREST_COLS))
+  m$sig <- factor(ifelse(m$`p value` < (result$alpha %||% 0.05), "p < \u03b1", "not significant"), levels = names(FOREST_COLS))
   cols <- FOREST_COLS; cu <- spec$colors %||% character()
   for (i in seq_along(cols)) if (length(cu) >= i && !is.na(cu[i]) && nzchar(cu[i])) cols[i] <- cu[i]
   xlab_def <- switch(kind,
@@ -500,7 +500,7 @@ plot_forest <- function(result, spec) {
   p + if (!lin) ggplot2::scale_x_log10(limits = xl, oob = scales::oob_keep) else ggplot2::scale_x_continuous(limits = xl, oob = scales::oob_keep)
 }
 
-#' Linear model diagnostics: residuals vs fitted, and normal Q-Q plot of residuals
+# Linear model diagnostics: residuals vs fitted, and normal Q-Q plot of residuals
 plot_reg_diagnostics <- function(result, spec) {
   fit <- result$extra$fit
   d <- data.frame(fitted = stats::fitted(fit), resid = stats::residuals(fit), std = stats::rstandard(fit))
@@ -516,8 +516,8 @@ plot_reg_diagnostics <- function(result, spec) {
   patchwork::wrap_plots(a, b, nrow = 1) & ggplot2::theme(plot.title = ggplot2::element_text(size = spec$base_size, face = "bold", hjust = 0.5))
 }
 
-#' Logistic: predicted probability across the first numeric predictor (others at their mean or
-#' reference level), with a 95% CI band
+# Logistic: predicted probability across the first numeric predictor (others at their mean or
+# reference level), with a 95% CI band
 plot_predicted_prob <- function(result, spec) {
   fit <- result$extra$fit; rf <- result$extra$frame
   num <- setdiff(rf$xs, rf$cats)

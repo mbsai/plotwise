@@ -41,13 +41,13 @@ QUICK_JUMP_MODULES <- c(
   "mod:advanced"   = "Advanced analyses (prediction models, time-dependent Cox, competing risks, GEE, imputation, PLS-DA, meta-analysis...)"
 )
 
-#' All direct-jump test IDs (excludes mod:* module shortcuts)
+# All direct-jump test IDs (excludes mod:* module shortcuts)
 quick_jump_catalog <- function() {
   ids <- unlist(QUICK_JUMP_GROUPS, use.names = FALSE)
   ids[!startsWith(ids, "mod:")]
 }
 
-#' Grouped named vector choices ready for Shiny selectizeInput
+# Grouped named vector choices ready for Shiny selectizeInput
 quick_jump_choices <- function() {
   lapply(QUICK_JUMP_GROUPS, function(ids) {
     labs <- vapply(ids, function(id) {
@@ -58,7 +58,7 @@ quick_jump_choices <- function() {
   })
 }
 
-#' Best initial graph type for a given test ID
+# Best initial graph type for a given test ID
 default_graph_for_test <- function(test) {
   if (is.null(test) || !test %in% names(TESTS)) return("dot")
   switch(test,
@@ -85,7 +85,7 @@ default_graph_for_test <- function(test) {
     "dot")
 }
 
-#' Best example ID from EXAMPLES for demonstrating a specific test
+# Best example ID from EXAMPLES for demonstrating a specific test
 quick_jump_example <- function(test) {
   switch(test,
     welch_t = , student_t = , mann_whitney = , roc = "pima",
@@ -111,7 +111,7 @@ quick_jump_example <- function(test) {
     "plantgrowth")
 }
 
-#' Pre-labelled starter table tailored to a specific test
+# Pre-labelled starter table tailored to a specific test
 template_for_test <- function(test) {
   n10 <- rep(NA_real_, 10)
   n12 <- rep(NA_real_, 12)
@@ -215,7 +215,7 @@ template_for_test <- function(test) {
     empty_table(TESTS[[test]]$family %||% "column"))
 }
 
-#' Plain-language data entry hint shown after a direct jump
+# Plain-language data entry hint shown after a direct jump
 quick_jump_hint <- function(test) {
   if (is.null(test) || !test %in% names(TESTS)) return("Enter or paste your data, then open Analyze.")
   switch(test,
@@ -295,7 +295,7 @@ TEST_SHORT_DESC <- c(
   volcano           = "Many features between 2 groups + FDR"
 )
 
-#' Crisp 48x30 inline SVG icon tailored to each of the 49 statistical tests
+# Crisp 48x30 inline SVG icon tailored to each of the 49 statistical tests
 test_svg_icon <- function(id) {
   axes <- '<line x1="5" y1="3" x2="5" y2="25" stroke="#64748B" stroke-width="1.2"/><line x1="5" y1="25" x2="43" y2="25" stroke="#64748B" stroke-width="1.2"/>'
   body <- switch(id,
@@ -364,7 +364,7 @@ test_svg_icon <- function(id) {
   paste0('<svg viewBox="0 0 48 30" width="48" height="30" aria-hidden="true">', axes, body, '</svg>')
 }
 
-#' Categorised 49-test visual icon gallery metadata for the Start Tests sub-menu
+# Categorised 49-test visual icon gallery metadata for the Start Tests sub-menu
 test_icon_gallery_meta <- function() {
   cats <- names(QUICK_JUMP_GROUPS)
   cats <- cats[vapply(cats, function(nm) any(!startsWith(QUICK_JUMP_GROUPS[[nm]], "mod:")), logical(1))]
@@ -389,7 +389,7 @@ test_icon_gallery_meta <- function() {
   out
 }
 
-#' Crisp 36x28 inline SVG icons for the 8 Plotwise table layouts (Shiny-free)
+# Crisp 36x28 inline SVG icons for the 8 Plotwise table layouts (Shiny-free)
 layout_svg_icon <- function(type) {
   body <- switch(type,
     column = paste0(

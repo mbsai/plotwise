@@ -11,7 +11,7 @@
 
 VOLCANO_DEFAULTS <- list(groups = NULL, transform = "auto", method = "welch", adjust = "BH", fc = 1, q = 0.05)
 
-#' The two groups of a Multivariable table to compare (control first)
+# The two groups of a Multivariable table to compare (control first)
 volcano_groups <- function(tbl, groups = NULL) {
   s <- multivariable_split(tbl)
   if (is.null(s$group)) stop("A volcano plot compares two groups: add a text column with the group of each sample.", call. = FALSE)
@@ -56,13 +56,13 @@ run_volcano <- function(tbl, opts = list(), alpha = 0.05) {
   up <- sum(status == "Up"); down <- sum(status == "Down")
   mname <- if (o$method == "mann_whitney") "Mann-Whitney test" else "Welch's t test"
   aname <- c(BH = "Benjamini-Hochberg false discovery rate", holm = "Holm", bonferroni = "Bonferroni", none = "no adjustment")[[o$adjust]]
-  thr <- sprintf("%s ≤ %s and |%s| ≥ %s", if (o$adjust == "none") "p" else "adjusted p", o$q, fcname, o$fc)
+  thr <- sprintf("%s \u2264 %s and |%s| \u2265 %s", if (o$adjust == "none") "p" else "adjusted p", o$q, fcname, o$fc)
   smry <- c(sprintf("%d variables were compared between %s (n = %d) and %s (n = %d) with %s on %s values; p values were adjusted with %s.",
                     ncol(Y), g2[2], n[[2]], g2[1], n[[1]], mname, if (tr == "log2") "log2" else "the original", aname),
             sprintf("%d variable(s) were higher and %d lower in %s (%s).", up, down, g2[2], thr),
             if (up + down) sprintf("Top: %s.", paste(utils::head(main$Variable[main$Result != "Not significant"], 5), collapse = ", ")) else "No variable passed both thresholds.",
             if (min(n) < 4) "With fewer than 4 samples per group, per-variable tests have little power and the variance of each variable is poorly estimated."
-            else if (min(n) <= 5 && ncol(Y) >= 20) "With small groups (n ≤ 5) and many variables, per-variable t tests have low power compared with empirical Bayes moderated t tests (limma; Smyth 2004)."
+            else if (min(n) <= 5 && ncol(Y) >= 20) "With small groups (n \u2264 5) and many variables, per-variable t tests have low power compared with empirical Bayes moderated t tests (limma; Smyth 2004)."
             else NULL,
             "Each row must be an independent sample; repeated measurements of the same sample would inflate n.")
   if (length(s$dropped_vars)) smry <- c(smry, sprintf("%d variable%s with missing values %s left out.", length(s$dropped_vars), if (length(s$dropped_vars) == 1) "" else "s", if (length(s$dropped_vars) == 1) "was" else "were"))
@@ -74,8 +74,8 @@ run_volcano <- function(tbl, opts = list(), alpha = 0.05) {
 }
 
 # Feature tables (genes, proteins, metabolites in rows) --------------------------------------------
-#' Does this look like a feature table: one text ID column with unique values, many more rows
-#' than numeric (sample) columns? Returns the ID column name or NULL.
+# Does this look like a feature table: one text ID column with unique values, many more rows
+# than numeric (sample) columns? Returns the ID column name or NULL.
 features_in_rows <- function(d) {
   d <- as.data.frame(d, check.names = FALSE)
   num <- vapply(d, function(v) { v <- v[!is.na(v) & v != ""]; length(v) > 0 && all(!is.na(suppressWarnings(as.numeric(v)))) }, TRUE)
@@ -84,17 +84,17 @@ features_in_rows <- function(d) {
   ids[1]
 }
 
-#' Sample groups guessed from sample names: a trailing replicate number is removed
-#' ("Ctrl_1", "Ctrl-2", "Treated rep3" -> "Ctrl", "Ctrl", "Treated"). NULL if nothing is shared.
+# Sample groups guessed from sample names: a trailing replicate number is removed
+# ("Ctrl_1", "Ctrl-2", "Treated rep3" -> "Ctrl", "Ctrl", "Treated"). NULL if nothing is shared.
 guess_sample_groups <- function(x) {
   g <- trimws(sub("[ _.-]*(rep(licate)?|r)?[ _.-]*[0-9]+$", "", x, ignore.case = TRUE))
   g[g == ""] <- x[g == ""]
   if (length(unique(g)) == length(x) || length(unique(g)) < 2) NULL else g
 }
 
-#' Flip a feature table: numeric columns (samples) become rows, the ID column gives the
-#' variable names. Optional groups label the samples (first column, as Multivariable tables
-#' expect), with the sample names in a second text column.
+# Flip a feature table: numeric columns (samples) become rows, the ID column gives the
+# variable names. Optional groups label the samples (first column, as Multivariable tables
+# expect), with the sample names in a second text column.
 transpose_features <- function(d, id_col, groups = NULL) {
   d <- as.data.frame(d, check.names = FALSE)
   num <- setdiff(names(d)[vapply(d, function(v) { v <- v[!is.na(v) & v != ""]; length(v) > 0 && all(!is.na(suppressWarnings(as.numeric(v)))) }, TRUE)], id_col)
@@ -109,8 +109,8 @@ transpose_features <- function(d, id_col, groups = NULL) {
   out
 }
 
-#' Rows (variables) shown in a heatmap: all if few, otherwise the `top` most variable (SD on
-#' the log2 scale when every value is positive, as for expression data).
+# Rows (variables) shown in a heatmap: all if few, otherwise the `top` most variable (SD on
+# the log2 scale when every value is positive, as for expression data).
 top_variable <- function(X, top) {
   if (is.null(top) || !is.finite(top) || ncol(X) <= top) return(seq_len(ncol(X)))
   sc <- if (all(X > 0, na.rm = TRUE)) log2(X) else X
@@ -141,10 +141,10 @@ plot_volcano <- function(tbl, spec, result) {
     ggplot2::geom_point(size = spec$point_size, alpha = spec$point_alpha, shape = spec$point_shape %||% 16) +
     ggplot2::scale_colour_manual(values = cols, breaks = c("Up", "Down", "Not significant"),
                                  labels = c(sprintf("Higher in %s (%d)", e$groups[2], e$n_up), sprintf("Lower in %s (%d)", e$groups[2], e$n_down), "Not significant")) +
-    ggplot2::labs(x = spec$x_title %||% if (e$fc_name == "Difference") sprintf("Difference (%s − %s)", e$groups[2], e$groups[1]) else sprintf("log2 fold change (%s / %s)", e$groups[2], e$groups[1]),
-                  y = spec$y_title %||% "−log10(p)", colour = NULL,
-                  caption = if (lines) paste(strwrap(sprintf("Dashed lines: %s = ±%s%s.", e$fc_name, e$fc,
-                                    if (is.finite(pcut)) sprintf("; p matching %s ≤ %s", if (e$adjust == "none") "p" else "adjusted p", e$q) else ""),
+    ggplot2::labs(x = spec$x_title %||% if (e$fc_name == "Difference") sprintf("Difference (%s \u2212 %s)", e$groups[2], e$groups[1]) else sprintf("log2 fold change (%s / %s)", e$groups[2], e$groups[1]),
+                  y = spec$y_title %||% "\u2212log10(p)", colour = NULL,
+                  caption = if (lines) paste(strwrap(sprintf("Dashed lines: %s = \u00b1%s%s.", e$fc_name, e$fc,
+                                    if (is.finite(pcut)) sprintf("; p matching %s \u2264 %s", if (e$adjust == "none") "p" else "adjusted p", e$q) else ""),
                                     width = max(40, round((spec$width %||% 5) * 13))), collapse = "\n"))
   if (nrow(lab)) {
     tsize <- spec$base_size * 0.22 * (spec$vol_label_size %||% 1)
@@ -161,7 +161,7 @@ plot_volcano <- function(tbl, spec, result) {
     ggplot2::guides(colour = ggplot2::guide_legend(override.aes = list(size = 3, alpha = 1)))
 }
 
-#' Segment coordinates of an hclust dendrogram (leaves at 1..n in hc$order)
+# Segment coordinates of an hclust dendrogram (leaves at 1..n in hc$order)
 dendro_segments <- function(hc) {
   n <- length(hc$order); pos <- numeric(n); pos[hc$order] <- seq_len(n)
   nx <- numeric(n - 1); segs <- vector("list", n - 1)
@@ -175,11 +175,11 @@ dendro_segments <- function(hc) {
   do.call(rbind, segs)
 }
 
-#' Order of the samples (columns) of a heatmap. mode: "cluster" (all samples together), "group_cluster"
-#' (samples grouped by their group, clustered within each group), "group" (grouped, table order
-#' within each group) or "none" (table order). Returns list(order, hc = dendrogram for "cluster",
-#' breaks = positions between groups for separator lines).
-#' Sample-order mode from the spec (hm_col_order), falling back to the older hm_cols_cluster switch
+# Order of the samples (columns) of a heatmap. mode: "cluster" (all samples together), "group_cluster"
+# (samples grouped by their group, clustered within each group), "group" (grouped, table order
+# within each group) or "none" (table order). Returns list(order, hc = dendrogram for "cluster",
+# breaks = positions between groups for separator lines).
+# Sample-order mode from the spec (hm_col_order), falling back to the older hm_cols_cluster switch
 heatmap_col_mode <- function(spec, has_group = TRUE) {
   m <- spec$hm_col_order %||% if (isTRUE(spec$hm_cols_cluster %||% TRUE)) "cluster" else "none"
   if (!has_group && m %in% c("group", "group_cluster")) m <- if (m == "group_cluster") "cluster" else "none"
@@ -205,8 +205,8 @@ heatmap_cluster <- function(M, by, distance = "euclidean", linkage = "average") 
   stats::hclust(dd, method = linkage)
 }
 
-#' Colour scale shared by both heatmaps: blue-white-red (user colours) or viridis; limits
-#' symmetric around 0 for z-scores and correlations, optionally capped at +/- zlim
+# Colour scale shared by both heatmaps: blue-white-red (user colours) or viridis; limits
+# symmetric around 0 for z-scores and correlations, optionally capped at +/- zlim
 heatmap_fill <- function(spec, name, lim, diverging = TRUE) {
   if (identical(spec$hm_palette, "viridis")) return(ggplot2::scale_fill_viridis_c(name = name, limits = lim, oob = scales::squish))
   if (!diverging) return(ggplot2::scale_fill_gradient(low = spec$hm_mid %||% "#FFFFFF", high = spec$hm_high %||% "#B2182B", name = name))
@@ -214,8 +214,8 @@ heatmap_fill <- function(spec, name, lim, diverging = TRUE) {
                                 midpoint = 0, limits = lim, oob = scales::squish, name = name)
 }
 
-#' Rows needed for a legend above or below a figure: the items' estimated width (text at the
-#' legend size, about 0.55 em per character, plus key and gaps) against the figure width.
+# Rows needed for a legend above or below a figure: the items' estimated width (text at the
+# legend size, about 0.55 em per character, plus key and gaps) against the figure width.
 legend_rows <- function(labels, spec, reserve = 0) {
   if (!(spec$legend_pos %||% "") %in% c("top", "bottom")) return(NULL)
   pt <- (spec$base_size %||% 14) * 0.8 * (spec$legend_text_scale %||% 1)
@@ -225,7 +225,7 @@ legend_rows <- function(labels, spec, reserve = 0) {
   rows
 }
 
-#' Clustered heatmap: variables as rows, samples as columns, z-scores per variable
+# Clustered heatmap: variables as rows, samples as columns, z-scores per variable
 plot_heatmap <- function(tbl, spec) {
   s <- multivariable_split(tbl); X <- as.matrix(s$numeric)
   X <- X[, apply(X, 2, stats::sd) > 0, drop = FALSE]
@@ -306,11 +306,11 @@ plot_heatmap <- function(tbl, spec) {
   patchwork::wrap_plots(plots, design = paste(design, collapse = "\n"), widths = c(if (is.null(left)) 0.01 else 0.15, 1), heights = heights, guides = "collect") +
     patchwork::plot_annotation(title = ttl, caption = paste(strwrap(sprintf("Rows: variables; columns: samples. %s%s%s%s", sel_txt,
       if (z) "Colours: z-scores per variable (mean 0, SD 1). " else "Original values. ",
-      if (z && zl > 0) sprintf("Colour scale capped at ±%s. ", zl) else "", cl_txt), width = max(40, round((spec$width %||% 5) * 15))), collapse = "\n"),
+      if (z && zl > 0) sprintf("Colour scale capped at \u00b1%s. ", zl) else "", cl_txt), width = max(40, round((spec$width %||% 5) * 15))), collapse = "\n"),
       theme = ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", hjust = 0.5, family = spec$font_family)) + caption_theme(spec) + lt) & lt
 }
 
-#' Correlation heatmap between variables (lower triangle or full matrix, optional values)
+# Correlation heatmap between variables (lower triangle or full matrix, optional values)
 plot_corr_heatmap <- function(tbl, spec) {
   X <- as.matrix(multivariable_split(tbl)$numeric); X <- X[, apply(X, 2, stats::sd) > 0, drop = FALSE]
   n_all <- ncol(X); X <- X[, top_variable(X, min(spec$hm_top %||% 50, 200)), drop = FALSE]
@@ -325,7 +325,7 @@ plot_corr_heatmap <- function(tbl, spec) {
   bold <- if (isTRUE(spec$bold_axis_text)) "bold" else "plain"
   p <- ggplot2::ggplot(df, ggplot2::aes(A, B, fill = r)) +
     (if (isTRUE(spec$hm_borders %||% TRUE)) ggplot2::geom_tile(colour = "white") else ggplot2::geom_tile()) +
-    heatmap_fill(spec, if (method == "pearson") "Pearson r" else "Spearman ρ", c(-1, 1)) +
+    heatmap_fill(spec, if (method == "pearson") "Pearson r" else "Spearman \u03c1", c(-1, 1)) +
     ggplot2::labs(x = spec$x_title, y = spec$y_title, title = if (nzchar(spec$title %||% "")) spec$title else NULL,
                   caption = if (ncol(X) < n_all) sprintf("The %d most variable of %d variables.", ncol(X), n_all))
   if (isTRUE(spec$hm_values %||% TRUE) && ncol(C) <= 25)
@@ -341,7 +341,7 @@ plot_corr_heatmap <- function(tbl, spec) {
 }
 
 # Example ------------------------------------------------------------------------------------
-#' Simulated teaching data: 40 metabolites in 8 control and 8 treated samples; 8 truly change.
+# Simulated teaching data: 40 metabolites in 8 control and 8 treated samples; 8 truly change.
 omics_example <- function() {
   old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = globalenv()))

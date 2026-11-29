@@ -17,7 +17,7 @@ DIGIT_MODES <- c("One more decimal than my raw data (recommended)" = "data",
 p_style <- function() getOption("plotwise.p_style", "graphpad")
 digit_mode <- function() getOption("plotwise.digits", "data")
 
-#' Round p to d decimals, adding decimals if rounding would push p < 0.05 up to 0.05
+# Round p to d decimals, adding decimals if rounding would push p < 0.05 up to 0.05
 round_p <- function(x, d) {
   s <- formatC(x, format = "f", digits = d)
   while (x < 0.05 && as.numeric(s) >= 0.05 && d < 6) { d <- d + 1; s <- formatC(x, format = "f", digits = d) }
@@ -34,7 +34,7 @@ fmt_p <- function(p, style = p_style()) {
   }, character(1))
 }
 
-#' "= 0.012" or "< 0.0001" (style-aware), for use after "p"
+# "= 0.012" or "< 0.0001" (style-aware), for use after "p"
 p_eq <- function(p) {
   f <- fmt_p(p)
   ifelse(startsWith(f, "<"), paste("<", sub("^<", "", f)), paste("=", f))
@@ -50,7 +50,7 @@ p_stars <- function(p) {
          ifelse(p < 0.01, "**", ifelse(p < 0.05, "*", "ns")))))
 }
 
-#' Number of decimals actually typed in the raw data (capped at 4)
+# Number of decimals actually typed in the raw data (capped at 4)
 data_decimals <- function(tbl) {
   if (!is.null(tbl$data_dec)) return(tbl$data_dec)      # e.g. unit means: keep the raw data's precision
   v <- unlist(lapply(tbl$data, function(col) suppressWarnings(as.numeric(col))), use.names = FALSE)
@@ -63,7 +63,7 @@ data_decimals <- function(tbl) {
   as.integer(min(4, max(dec)))
 }
 
-#' Format estimates (means, SDs, differences, CIs...) according to the chosen mode
+# Format estimates (means, SDs, differences, CIs...) according to the chosen mode
 fmt_num <- function(x, digits = 3, mode = digit_mode()) {
   fixed <- if (mode == "data") min(4L, getOption("plotwise.data_dec", 1L) + 1L)
            else if (mode %in% as.character(0:4)) as.integer(mode) else NA
@@ -83,19 +83,19 @@ fmt_num <- function(x, digits = 3, mode = digit_mode()) {
   }, character(1))
 }
 
-#' Test statistics, correlations and effect sizes: 2 decimals (APA 7th ed.)
+# Test statistics, correlations and effect sizes: 2 decimals (APA 7th ed.)
 fmt_stat <- function(x) ifelse(is.na(x), "", formatC(x, format = "f", digits = 2))
 
 P_COL <- "^p[ _(]|^p$| p \\(|p value| p$|mid-p|Asymptotic p|Exact binomial p|Proportional bias p|p \\(unadjusted\\)"
-STAT_COL <- paste0("^(t|F|z|Z|U|V|H|Chi-square|Asymptotic χ²|R squared|Pseudo R squared|r|rho|tau|Cohen's d|Cohen's dz|Cohen's w|Hedges|Effect size r|",
-                   "Partial η²|Generalised η²|η²\\[H\\]|Kendall's W|Cramér's V|ICC|Cronbach's α|Cohen's κ|Standardised α|Mean inter-item r|Youden's J|",
-                   "AUC|AUC 1|AUC 2|AUC difference \\(2 − 1\\)|z \\(DeLong\\)|SE|Hazard ratio|Incidence rate ratio|Matched odds ratio|Proportional odds ratio|",
-                   "RMST ratio|Mean ρ|Overall χ²|Hill slope|Eigenvalue|Odds ratio|Odds ratio \\(matched\\)|Diagnostic odds ratio|",
+STAT_COL <- paste0("^(t|F|z|Z|U|V|H|Chi-square|Asymptotic \u03c7\u00b2|R squared|Pseudo R squared|r|rho|tau|Cohen's d|Cohen's dz|Cohen's w|Hedges|Effect size r|",
+                   "Partial \u03b7\u00b2|Generalised \u03b7\u00b2|\u03b7\u00b2\\[H\\]|Kendall's W|Cram\u00e9r's V|ICC|Cronbach's \u03b1|Cohen's \u03ba|Standardised \u03b1|Mean inter-item r|Youden's J|",
+                   "AUC|AUC 1|AUC 2|AUC difference \\(2 \u2212 1\\)|z \\(DeLong\\)|SE|Hazard ratio|Incidence rate ratio|Matched odds ratio|Proportional odds ratio|",
+                   "RMST ratio|Mean \u03c1|Overall \u03c7\u00b2|Hill slope|Eigenvalue|Odds ratio|Odds ratio \\(matched\\)|Diagnostic odds ratio|",
                    "Likelihood ratio \\(\\+\\)|Corrected item-total r|Alpha if dropped|log OR|log HR|log IRR|Standardised residual)$")
 
 COUNT_COL <- "^(n|Events|Censored|df|DFn|DFd|Pairs|Raters|Items|Score|Observed|Total|n \\(complete\\)|Events \\(in data\\))$|\\(n\\)$"
 
-#' Round numeric columns of a data frame for display
+# Round numeric columns of a data frame for display
 display_df <- function(df, digits = 3) {
   if (is.null(df)) return(NULL)
   for (nm in names(df)) {
@@ -109,7 +109,7 @@ display_df <- function(df, digits = 3) {
   df
 }
 
-#' Build 2–3 summary tiles for the top of the Results panel
+# Build 2–3 summary tiles for the top of the Results panel
 result_headline <- function(r, tbl = NULL) {
   if (is.null(r)) return(list())
   p_ok <- !is.null(r$p) && length(r$p) >= 1 && !is.na(r$p[1])
@@ -193,3 +193,9 @@ result_headline <- function(r, tbl = NULL) {
 
   Filter(Negate(is.null), list(tile1, tile2, tile3))
 }
+
+# JavaScript code for an htmlwidget option (the same marker as htmlwidgets::JS, without the dependency)
+pw_js <- function(...) structure(paste(..., collapse = "\n"), class = unique(c("JS_EVAL", oldClass(paste(...)))))
+# Escape text for HTML (&, <, >, quotes), as htmltools::htmlEscape
+pw_html_escape <- function(x) { x <- gsub("&", "&amp;", x, fixed = TRUE); x <- gsub("<", "&lt;", x, fixed = TRUE); x <- gsub(">", "&gt;", x, fixed = TRUE)
+  x <- gsub("\"", "&quot;", x, fixed = TRUE); gsub("'", "&#39;", x, fixed = TRUE) }

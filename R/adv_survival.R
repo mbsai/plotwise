@@ -143,7 +143,7 @@ run_competing <- function(d, roles, o) {
                if (!is.null(gray)) sprintf("Gray's test for '%s' between groups: p = %s.", cause, adv_p(gray$p[gray$Event == cause])),
                if (!is.null(fg_tab)) paste(sprintf("%s: subdistribution HR %.2f (95%% CI %.2f to %.2f)", fg_tab$Term, fg_tab$`Subdistribution HR`, fg_tab$`CI lower`, fg_tab$`CI upper`), collapse = "; ")),
              list(`Cumulative incidence` = ci_tab, `Gray's test` = gray, `Fine-Gray model` = fg_tab, `Cause-specific Cox model` = cs_tab), list(`Cumulative incidence` = g),
-             paste(sprintf("Because '%s' prevents the event of interest, cumulative incidence was estimated with the Aalen-Johansen estimator instead of 1 − Kaplan-Meier%s.", paste(others, collapse = "', '"), if (!is.null(gray)) " and compared between groups with Gray's test" else ""),
+             paste(sprintf("Because '%s' prevents the event of interest, cumulative incidence was estimated with the Aalen-Johansen estimator instead of 1 \u2212 Kaplan-Meier%s.", paste(others, collapse = "', '"), if (!is.null(gray)) " and compared between groups with Gray's test" else ""),
                    if (!is.null(fg_tab)) "Covariate effects were estimated with the Fine-Gray subdistribution hazards model (effect on cumulative incidence) and cause-specific Cox models (effect on the event rate) (Fine & Gray 1999; Putter et al. 2007; Austin et al. 2016)." else "",
                    adv_software(c("survival", if (!is.null(gray)) "cmprsk"))),
              refs = c("fine_gray1999", "putter2007", "austin2016"),
@@ -205,7 +205,7 @@ run_cox_extended <- function(d, roles, o) {
   fit <- if (nzchar(ttv %||% "")) survival::coxph(f, data = dat, tt = function(x, t, ...) x * log(t)) else survival::coxph(f, data = dat)
   hr <- surv_hr_table(fit); hr <- hr[!grepl("^frailty", hr$Term), , drop = FALSE]
   ph <- if (!nzchar(ttv %||% "") && !identical(o$cluster_method, "frailty")) surv_ph_table(fit)
-  if (nzchar(ttv %||% "")) notes <- c(notes, sprintf("The effect of %s changes with time: HR(t) = exp(β1 + β2 × log t), where β2 is the 'tt(%s)' row.", ttv, ttv))
+  if (nzchar(ttv %||% "")) notes <- c(notes, sprintf("The effect of %s changes with time: HR(t) = exp(\u03b21 + \u03b22 \u00d7 log t), where \u03b22 is the 'tt(%s)' row.", ttv, ttv))
   zp <- tryCatch({ z <- survival::cox.zph(fit); v <- 1; df <- data.frame(time = z$x, resid = z$y[, v])
     ggplot2::ggplot(df, ggplot2::aes(time, resid)) + ggplot2::geom_point(alpha = 0.4) + ggplot2::geom_smooth(method = "loess", formula = y ~ x, colour = "#2166ac") +
       ggplot2::labs(x = "Time (transformed)", y = sprintf("Scaled Schoenfeld residual: %s", colnames(z$y)[v]), title = "Proportional hazards check") + adv_theme() }, error = function(e) NULL)
@@ -287,15 +287,15 @@ adv_register("joint_model", "Joint model: longitudinal marker + survival", "surv
   pkgs = "JMbayes2", help = "Slow (Bayesian MCMC; minutes). Needs the optional package JMbayes2.")
 
 # ---- examples -------------------------------------------------------------------------------
-#' survival::pbcseq (Mayo Clinic PBC follow-up visits; Therneau & Grambsch 2000): death = status 2
+# survival::pbcseq (Mayo Clinic PBC follow-up visits; Therneau & Grambsch 2000): death = status 2
 td_example <- function() { p <- survival::pbcseq
   # treatment arm kept as a neutral label: the help page says 1/2 but the data are coded 0/1
   data.frame(id = p$id, day = p$day, futime = p$futime, death = as.integer(p$status == 2), log_bili = log(p$bili), albumin = p$albumin,
              age = p$age, trt = paste("Arm", p$trt)) }
-#' Simulated: response to treatment occurs during follow-up
+# Simulated: response to treatment occurs during follow-up
 landmark_example <- function() adv_with_seed(5, { n <- 300; response_day <- ifelse(stats::runif(n) < 0.5, round(stats::runif(n, 20, 200)), NA)
   base <- stats::rexp(n, 1 / 600); time <- round(pmin(base * ifelse(!is.na(response_day), 1.5, 1), 1500)); status <- as.integer(time < 1500)
   data.frame(id = seq_len(n), time = pmax(time, 1), status, response_day = ifelse(!is.na(response_day) & response_day < time, response_day, NA)) })
-#' survival::mgus2 (Kyle et al.; progression to plasma cell malignancy vs death): 0 censored, 1 progression, 2 death
+# survival::mgus2 (Kyle et al.; progression to plasma cell malignancy vs death): 0 censored, 1 progression, 2 death
 competing_example <- function() { m <- survival::mgus2; et <- ifelse(m$pstat == 1, m$ptime, m$futime); st <- ifelse(m$pstat == 1, 1L, 2L * m$death)
   data.frame(time = et, status = st, age = m$age, sex = ifelse(m$sex == "M", "Male", "Female"))[stats::complete.cases(et, st), ] }

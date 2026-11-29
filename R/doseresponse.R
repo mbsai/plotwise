@@ -1,7 +1,7 @@
 # Dose-response: 4-parameter logistic (variable slope) ---------------------------------
 # Y = Bottom + (Top - Bottom) / (1 + 10^((LogEC50 - X) * HillSlope)),  X = log10(concentration)
 
-#' Decide whether X holds concentrations (to be logged) or log values already.
+# Decide whether X holds concentrations (to be logged) or log values already.
 dose_prep <- function(tbl, x_scale = "auto") {
   l <- xy_long(tbl)
   x <- l$x
@@ -27,7 +27,7 @@ dose_prep <- function(tbl, x_scale = "auto") {
 
 fp4 <- function(x, bottom, top, logec50, hill) bottom + (top - bottom) / (1 + 10^((logec50 - x) * hill))
 
-#' Fit one curve; fixed values for bottom/top are optional (NA = fit it).
+# Fit one curve; fixed values for bottom/top are optional (NA = fit it).
 fit_4pl <- function(x, y, fix_bottom = NA, fix_top = NA) {
   d <- data.frame(x = x, y = y)
   b <- if (is.na(fix_bottom)) quote(bottom) else fix_bottom
@@ -88,11 +88,11 @@ run_dose <- function(tbl, opts, alpha) {
     warn <- c(if (pm["LogEC50", 1] < xr[1] || pm["LogEC50", 1] > xr[2]) sprintf("The %s lies outside the tested range, so it is extrapolated and unreliable.", lab),
               if (!is.na(ec[2]) && (ec[3] - ec[2]) > 2) sprintf("The 95%% CI of the %s spans more than 100-fold: the data don't define it well (add concentrations around the midpoint or more replicates).", lab),
               if (abs(hill) > 5) "The Hill slope is very steep; check you have points on the steep part of the curve.")
-    s <- c(s, sprintf("%s: %s = %s%s (95%% CI %s to %s). Hill slope = %.2f%s. Bottom = %s, Top = %s. R² = %.3f.",
+    s <- c(s, sprintf("%s: %s = %s%s (95%% CI %s to %s). Hill slope = %.2f%s. Bottom = %s, Top = %s. R\u00b2 = %.3f.",
                       sr, lab, fmt_num(ecv[1]), if (conc) "" else " (log units)", fmt_num(ecv[2]), fmt_num(ecv[3]), hill,
                       if (abs(abs(hill) - 1) > 0.5) if (abs(hill) > 1) " (steeper than a standard curve)" else " (shallower than a standard curve)" else "",
                       fmt_num(pm["Bottom", 1]), fmt_num(pm["Top", 1]), r2), warn)
-    reps <- c(reps, sprintf("%s: %s = %s (95%% CI %s–%s), Hill slope = %.2f, R² = %.2f", sr, lab, fmt_num(ecv[1]),
+    reps <- c(reps, sprintf("%s: %s = %s (95%% CI %s\u2013%s), Hill slope = %.2f, R\u00b2 = %.2f", sr, lab, fmt_num(ecv[1]),
                             fmt_num(ecv[2]), fmt_num(ecv[3]), hill, r2))
   }
   if (!length(fits)) stop(paste(s, collapse = " "))

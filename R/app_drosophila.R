@@ -60,6 +60,7 @@ ui_drosophila <- function() {
                     shiny::checkboxInput("dr_life_ci", "Show 95% confidence band", TRUE),
                     shiny::checkboxInput("dr_life_censor", "Mark censored flies (+)", TRUE)))),
                 shiny::p(class = "small text-muted mb-1", "Use vial tallies (Day/Hour, Group, Vial, Dead, Censored) or individual Event (0/1) rows."),
+                shiny::uiOutput("dr_life_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_life_hot"),
                 shiny::uiOutput("dr_life_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
@@ -98,6 +99,7 @@ ui_drosophila <- function() {
                   shiny::column(6, shiny::numericInput("dr_dam_pmin", "Period scan min (h)", 16, min = 8, max = 24, step = 1)),
                   shiny::column(6, shiny::numericInput("dr_dam_pmax", "Period scan max (h)", 32, min = 24, max = 48, step = 1))),
                 shiny::p(class = "small text-muted mb-1", "Edit binned DAM counts below (or import a raw 42-column TriKinetics Monitor.txt file)."),
+                shiny::uiOutput("dr_dam_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_dam_hot"),
                 shiny::uiOutput("dr_dam_tbl"),
                 shiny::div(class = "mt-2",
@@ -143,6 +145,7 @@ ui_drosophila <- function() {
                   shiny::radioButtons("dr_court_view", "Courtship plot view",
                     c("Courtship Index (CI)" = "ci", "Copulation latency" = "latency"),
                     selected = "ci", inline = TRUE)),
+                shiny::uiOutput("dr_beh_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_beh_hot"),
                 shiny::uiOutput("dr_beh_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
@@ -175,6 +178,7 @@ ui_drosophila <- function() {
                 shiny::conditionalPanel("input.dr_met_mode == 'metabolites'",
                   shiny::radioButtons("dr_met_norm", "Normalise to", c("Total protein" = "protein", "Per fly" = "fly", "None" = "none"), inline = TRUE),
                   shiny::p(class = "small text-muted mb-1", "One row per sample: Assay (Glucose, Trehalose, Glycogen, TAG), Group, Sample, Amount_ug (from the kit's standard curve), Protein_ug and/or Flies. The Enzyme kinetics & protein assays module can build the standard curves.")),
+                shiny::uiOutput("dr_met_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_met_hot"),
                 shiny::uiOutput("dr_met_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
@@ -212,6 +216,7 @@ ui_drosophila <- function() {
                   shiny::p(class = "small text-muted mb-1", "One row per fly after vortexing: Group, Paralysed (1/0), Recovery_s (0 if not paralysed), Recovered (0 if still paralysed when you stopped watching).")),
                 shiny::conditionalPanel("input.dr_neu_mode == 'eye'",
                   shiny::p(class = "small text-muted mb-1", "One row per fly: Group and Eye_Score (e.g. 0 = normal to 4 = severe), or a continuous image score such as Flynotyper. Score blind to genotype.")),
+                shiny::uiOutput("dr_neu_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_neu_hot"),
                 shiny::uiOutput("dr_neu_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
@@ -250,6 +255,7 @@ ui_drosophila <- function() {
                   shiny::radioButtons("dr_fec_view", "Fecundity view",
                     c("Daily rate (eggs/female/day)" = "daily", "Cumulative lifetime AUC" = "cumulative"),
                     selected = "daily", inline = TRUE)),
+                shiny::uiOutput("dr_dev_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_dev_hot"),
                 shiny::uiOutput("dr_dev_tbl"),
                 shiny::div(class = "mt-2",
@@ -278,6 +284,7 @@ ui_drosophila <- function() {
                   c("Balancer / Mendelian segregation & Relative Viability (%)" = "viability",
                     "3-point testcross mapping (Sturtevant / Haldane / Kosambi cM)" = "recomb"),
                   inline = FALSE),
+                shiny::uiOutput("dr_cross_hot_match"),
                 rhandsontable::rHandsontableOutput("dr_cross_hot"),
                 shiny::uiOutput("dr_cross_tbl"),
                 shiny::div(class = "mt-2",
@@ -339,8 +346,34 @@ drosophila_server <- function(input, output, session, ctx) {
   )
 
   # Dynamic citation box renderer
-  droso_cite_box <- function(r) {
+  # Users match their own columns to what each assay needs (R/col_match.R); groups may combine
+  # several columns. Notes about combined groups are added to the methods text.
+  DR_ASSAY_FUN <- c(lifespan = "run_droso_lifespan", dam = "run_droso_dam", climbing = "run_droso_climbing", cafe = "run_droso_cafe",
+                    tmaze = "run_droso_tmaze", courtship = "run_droso_courtship", ccrt = "run_droso_ccrt", body_weight = "run_droso_weight",
+                    metabolites = "run_droso_metabolites", ymaze = "run_droso_ymaze", openfield = "run_droso_openfield", bang = "run_droso_bang",
+                    eye = "run_droso_eye", development = "run_droso_dev", fecundity = "run_droso_fecundity", smurf = "run_droso_smurf",
+                    viability = "run_droso_viability", recomb = "run_droso_recomb")
+  dr_schemas <- lapply(DR_ASSAY_FUN, assay_schema)
+  dr_notes <- new.env(parent = emptyenv())
+  dr_mapped <- function(key) {
+    x <- col_match_data(input, "drmap_", key, rv_dr[[key]], dr_schemas[[key]])
+    assign(key, x$notes, envir = dr_notes)
+    x$data
+  }
+  dr_methods <- function(r, key) paste(c(r$methods_text, if (!is.null(key)) get0(key, envir = dr_notes, inherits = FALSE)), collapse = " ")
+  dr_grids <- list(dr_life_hot = function() "lifespan", dr_dam_hot = function() "dam",
+                   dr_beh_hot = function() input$dr_beh_mode %||% "climbing", dr_met_hot = function() input$dr_met_mode %||% "body_weight",
+                   dr_neu_hot = function() input$dr_neu_mode %||% "ymaze", dr_dev_hot = function() input$dr_dev_mode %||% "development",
+                   dr_cross_hot = function() input$dr_cross_mode %||% "viability")
+  for (gid in names(dr_grids)) local({
+    g <- gid; kf <- dr_grids[[g]]
+    mod_grid_edit(input, output, session, g, function() rv_dr[[kf()]], function(d) rv_dr[[kf()]] <- d)
+    col_match_server(input, output, g, kf, function(k) rv_dr[[k]], function(k) dr_schemas[[k]], "drmap_")
+  })
+
+  droso_cite_box <- function(r, key = NULL) {
     if (is.null(r) || !is.null(r$.err) || !length(r$refs)) return(NULL)
+    r$methods_text <- dr_methods(r, key)
     shiny::tags$details(class = "mt-2 pt-2 border-top", open = NA,
       shiny::tags$summary(class = "small fw-bold text-primary", shiny::icon("book"), " Methods & what to cite (original sources)"),
       if (!is.null(r$methods_text) && nzchar(r$methods_text)) shiny::p(class = "small text-muted mt-1 mb-2", r$methods_text),
@@ -348,9 +381,9 @@ drosophila_server <- function(input, output, session, ctx) {
     )
   }
 
-  droso_xlsx_sheets <- function(sheets, r) {
+  droso_xlsx_sheets <- function(sheets, r, key = NULL) {
     c(sheets, list(
-      Methods    = data.frame(Methods = r$methods_text %||% "", stringsAsFactors = FALSE),
+      Methods    = data.frame(Methods = dr_methods(r, key), stringsAsFactors = FALSE),
       References = data.frame(Reference = cite(r$refs %||% character()), stringsAsFactors = FALSE)
     ))
   }
@@ -526,7 +559,7 @@ drosophila_server <- function(input, output, session, ctx) {
   })
   life_res <- shiny::reactive({
     tryCatch(
-      run_droso_lifespan(rv_dr$lifespan,
+      run_droso_lifespan(dr_mapped("lifespan"),
         weight = input$dr_life_weight %||% "logrank",
         max_pct = (input$dr_life_pct %||% 90) / 100),
       error = function(e) list(.err = conditionMessage(e))
@@ -572,7 +605,7 @@ drosophila_server <- function(input, output, session, ctx) {
       )
     )
   })
-  output$dr_refs_lifespan <- shiny::renderUI(droso_cite_box(life_res()))
+  output$dr_refs_lifespan <- shiny::renderUI(droso_cite_box(life_res(), "lifespan"))
   output$dr_life_xlsx <- shiny::downloadHandler(
     filename = function() "drosophila_lifespan_results.xlsx",
     content = function(file) {
@@ -580,7 +613,7 @@ drosophila_server <- function(input, output, session, ctx) {
       sh <- list(Summary = r$summary, Survival_Test = r$omnibus, Pairwise = r$pairwise,
                  Wang_Allison_Max = r$max_lifespan, Gompertz = r$gompertz, Vial_Check = r$vial_check)
       sh <- Filter(Negate(is.null), sh)
-      writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
+      writexl::write_xlsx(droso_xlsx_sheets(sh, r, "lifespan"), file)
     }
   )
 
@@ -596,7 +629,7 @@ drosophila_server <- function(input, output, session, ctx) {
   })
   dam_res <- shiny::reactive({
     tryCatch(
-      run_droso_dam(rv_dr$dam, period_method = input$dr_dam_period %||% "chisq",
+      run_droso_dam(dr_mapped("dam"), period_method = input$dr_dam_period %||% "chisq",
         p_min = input$dr_dam_pmin %||% 16, p_max = input$dr_dam_pmax %||% 32),
       error = function(e) list(.err = conditionMessage(e))
     )
@@ -624,13 +657,13 @@ drosophila_server <- function(input, output, session, ctx) {
       )
     )
   })
-  output$dr_refs_dam <- shiny::renderUI(droso_cite_box(dam_res()))
+  output$dr_refs_dam <- shiny::renderUI(droso_cite_box(dam_res(), "dam"))
   output$dr_dam_xlsx <- shiny::downloadHandler(
     filename = function() "drosophila_dam_sleep_circadian.xlsx",
     content = function(file) {
       r <- dam_res(); if (!is.null(r$.err)) stop(r$.err)
       sh <- Filter(Negate(is.null), list(Group_Summary = r$summary, Group_Tests = r$tests, Per_Fly_Metrics = r$fly_metrics))
-      writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
+      writexl::write_xlsx(droso_xlsx_sheets(sh, r, "dam"), file)
     }
   )
 
@@ -645,11 +678,11 @@ drosophila_server <- function(input, output, session, ctx) {
     m <- input$dr_beh_mode %||% "climbing"
     tryCatch(
       switch(m,
-        climbing  = run_droso_climbing(rv_dr$climbing, metric = input$dr_climb_metric %||% "pct_passed"),
-        cafe      = run_droso_cafe(rv_dr$cafe, ul_per_mm = input$dr_cafe_ul_mm %||% (5 / 32)),
-        tmaze     = run_droso_tmaze(rv_dr$tmaze),
-        courtship = run_droso_courtship(rv_dr$courtship),
-        ccrt      = run_droso_ccrt(rv_dr$ccrt)
+        climbing  = run_droso_climbing(dr_mapped("climbing"), metric = input$dr_climb_metric %||% "pct_passed"),
+        cafe      = run_droso_cafe(dr_mapped("cafe"), ul_per_mm = input$dr_cafe_ul_mm %||% (5 / 32)),
+        tmaze     = run_droso_tmaze(dr_mapped("tmaze")),
+        courtship = run_droso_courtship(dr_mapped("courtship")),
+        ccrt      = run_droso_ccrt(dr_mapped("ccrt"))
       ),
       error = function(e) list(.err = conditionMessage(e))
     )
@@ -713,14 +746,14 @@ drosophila_server <- function(input, output, session, ctx) {
       )
     )
   })
-  output$dr_refs_behavior <- shiny::renderUI(droso_cite_box(beh_res()))
+  output$dr_refs_behavior <- shiny::renderUI(droso_cite_box(beh_res(), input$dr_beh_mode %||% "climbing"))
   output$dr_beh_xlsx <- shiny::downloadHandler(
     filename = function() sprintf("drosophila_%s.xlsx", input$dr_beh_mode %||% "behavior"),
     content = function(file) {
       r <- beh_res(); if (!is.null(r$.err)) stop(r$.err)
       sh <- Filter(Negate(is.null), list(Summary = r$summary, A50 = r$a50, Learning_Index = r$learning,
                                           Vial_Summary = r$vial_summary, Tests = r$tests, Pairwise = r$pairwise))
-      writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
+      writexl::write_xlsx(droso_xlsx_sheets(sh, r, input$dr_beh_mode %||% "climbing"), file)
     }
   )
 
@@ -733,7 +766,7 @@ drosophila_server <- function(input, output, session, ctx) {
       d <- tryCatch(rhandsontable::hot_to_r(input[[sprintf("dr_%s_hot", key)]]), error = function(e) NULL)
       if (is.data.frame(d)) rv_dr[[mode()]] <- d
     })
-    res <- shiny::reactive(tryCatch(run_fun(mode(), rv_dr[[mode()]]), error = function(e) list(.err = conditionMessage(e))))
+    res <- shiny::reactive(tryCatch(run_fun(mode(), dr_mapped(mode())), error = function(e) list(.err = conditionMessage(e))))
     plot_obj <- shiny::reactive({
       r <- res()
       if (!is.null(r$.err)) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = r$.err) + ggplot2::theme_void())
@@ -759,12 +792,12 @@ drosophila_server <- function(input, output, session, ctx) {
         if (!is.null(r$tests) && nrow(r$tests)) shiny::tagList(shiny::strong(class = "small d-block mt-2 mb-1", "Statistical tests"), shiny::HTML(knitr_table(mod_fmt(r$tests, fmt)))),
         if (!is.null(r$pairwise) && nrow(r$pairwise)) shiny::tagList(shiny::strong(class = "small d-block mt-2 mb-1", "Pairwise comparisons (Holm-adjusted)"), shiny::HTML(knitr_table(mod_fmt(r$pairwise, fmt)))))
     })
-    output[[sprintf("dr_refs_%s", c(met = "metab", neu = "neuro")[[key]])]] <- shiny::renderUI(droso_cite_box(res()))
+    output[[sprintf("dr_refs_%s", c(met = "metab", neu = "neuro")[[key]])]] <- shiny::renderUI(droso_cite_box(res(), mode()))
     output[[sprintf("dr_%s_xlsx", key)]] <- shiny::downloadHandler(
       filename = function() sprintf("drosophila_%s.xlsx", mode()),
       content = function(file) { r <- res(); if (!is.null(r$.err)) stop(r$.err)
         sh <- Filter(Negate(is.null), list(Data = as.data.frame(r$data)[setdiff(names(r$data), "group")], Summary = r$summary, Tests = r$tests, Pairwise = r$pairwise))
-        writexl::write_xlsx(droso_xlsx_sheets(sh, r), file) })
+        writexl::write_xlsx(droso_xlsx_sheets(sh, r, mode()), file) })
     shiny::observeEvent(input[[sprintf("dr_open_%s", key)]], {
       r <- res(); if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
       sp <- get_spec()
@@ -803,9 +836,9 @@ drosophila_server <- function(input, output, session, ctx) {
     m <- input$dr_dev_mode %||% "development"
     tryCatch(
       switch(m,
-        development = run_droso_dev(rv_dr$development),
-        fecundity   = run_droso_fecundity(rv_dr$fecundity),
-        smurf       = run_droso_smurf(rv_dr$smurf)
+        development = run_droso_dev(dr_mapped("development")),
+        fecundity   = run_droso_fecundity(dr_mapped("fecundity")),
+        smurf       = run_droso_smurf(dr_mapped("smurf"))
       ),
       error = function(e) list(.err = conditionMessage(e))
     )
@@ -838,13 +871,13 @@ drosophila_server <- function(input, output, session, ctx) {
       )
     )
   })
-  output$dr_refs_dev <- shiny::renderUI(droso_cite_box(dev_res()))
+  output$dr_refs_dev <- shiny::renderUI(droso_cite_box(dev_res(), input$dr_dev_mode %||% "development"))
   output$dr_dev_xlsx <- shiny::downloadHandler(
     filename = function() sprintf("drosophila_%s.xlsx", input$dr_dev_mode %||% "dev"),
     content = function(file) {
       r <- dev_res(); if (!is.null(r$.err)) stop(r$.err)
       sh <- Filter(Negate(is.null), list(Summary = r$summary, Vial_Summary = r$vial_summary, Age_Summary = r$age_summary, Tests = r$tests))
-      writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
+      writexl::write_xlsx(droso_xlsx_sheets(sh, r, input$dr_dev_mode %||% "development"), file)
     }
   )
 
@@ -858,7 +891,7 @@ drosophila_server <- function(input, output, session, ctx) {
   cross_res <- shiny::reactive({
     m <- input$dr_cross_mode %||% "viability"
     tryCatch(
-      if (m == "recomb") run_droso_recomb(rv_dr$recomb) else run_droso_viability(rv_dr$viability),
+      if (m == "recomb") run_droso_recomb(dr_mapped("recomb")) else run_droso_viability(dr_mapped("viability")),
       error = function(e) list(.err = conditionMessage(e))
     )
   })
@@ -890,13 +923,13 @@ drosophila_server <- function(input, output, session, ctx) {
       )
     )
   })
-  output$dr_refs_cross <- shiny::renderUI(droso_cite_box(cross_res()))
+  output$dr_refs_cross <- shiny::renderUI(droso_cite_box(cross_res(), input$dr_cross_mode %||% "viability"))
   output$dr_cross_xlsx <- shiny::downloadHandler(
     filename = function() sprintf("drosophila_%s.xlsx", input$dr_cross_mode %||% "cross"),
     content = function(file) {
       r <- cross_res(); if (!is.null(r$.err)) stop(r$.err)
       sh <- Filter(Negate(is.null), list(Summary = r$summary, Map_Intervals = r$intervals, Goodness_of_Fit = r$tests))
-      writexl::write_xlsx(droso_xlsx_sheets(sh, r), file)
+      writexl::write_xlsx(droso_xlsx_sheets(sh, r, input$dr_cross_mode %||% "viability"), file)
     }
   )
 

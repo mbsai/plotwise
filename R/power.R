@@ -28,12 +28,12 @@ auroc_R <- function(prev) if ((1 - prev) / prev >= 1) (1 - prev) / prev else pre
 SS_DESIGNS <- list(
   # ---- Means -----------------------------------------------------------------
   one_mean = list(group = "Means", label = "Estimate a single mean with a given precision", kind = "estimate",
-    what = "How many samples to estimate an average (e.g. mean protein content) to within ± a chosen amount?",
+    what = "How many samples to estimate an average (e.g. mean protein content) to within \u00b1 a chosen amount?",
     examples = c("Biology: average leaf chlorophyll content to within \u00b10.5 SPAD units (SD 2.1)",
                  "Chemistry: mean concentration of a reference standard to within \u00b10.02 mg/L (SD 0.08)",
                  "Health: average resting heart rate of students to within \u00b12 bpm (SD 9)"),
-    inputs = list(num_in("sd", "Expected standard deviation (σ)", 10, 0, help = "From a pilot study or published data."),
-                  num_in("precision", "Precision (± margin around the mean)", 2, 0)),
+    inputs = list(num_in("sd", "Expected standard deviation (\u03c3)", 10, 0, help = "From a pilot study or published data."),
+                  num_in("precision", "Precision (\u00b1 margin around the mean)", 2, 0)),
     calc = function(p) list(groups = list(Total = up((ci_z(p$conf) * p$sd / p$precision)^2))),
     refs = c("arifin2013", "naing2003"), page = "ss1mean.html"),
   two_means = list(group = "Means", label = "Compare 2 independent means", kind = "test",
@@ -41,7 +41,7 @@ SS_DESIGNS <- list(
     examples = c("Biology: root length of wild-type vs mutant seedlings (difference 3 mm, SD 5 mm)",
                  "Chemistry: yield of a reaction with catalyst A vs catalyst B (difference 4%, SD 6%)",
                  "Health: blood glucose with drug vs placebo (difference 10 mg/dL, SD 18)"),
-    inputs = list(num_in("sd", "Expected standard deviation (σ)", 10, 0, help = "Within-group SD, from a pilot study or published data."),
+    inputs = list(num_in("sd", "Expected standard deviation (\u03c3)", 10, 0, help = "Within-group SD, from a pilot study or published data."),
                   num_in("diff", "Expected difference between the means", 5),
                   num_in("m", "Ratio of group 0 (control) to group 1 (treatment), m", 1, 0.1, step = 0.5, help = "1 = equal groups; 2 = twice as many controls.")),
     nraw = function(p, pw) { es <- p$diff / p$sd; za <- z2(p$alpha); zb <- stats::qnorm(pw)
@@ -55,9 +55,9 @@ SS_DESIGNS <- list(
                  "Chemistry: the same samples measured by HPLC and by a new sensor (mean bias 0.3, SD of differences 0.6)",
                  "Health: blood pressure of the same volunteers before and after an exercise programme"),
     inputs = list(num_in("diff", "Expected mean difference", 5),
-                  num_in("sd_d", "SD of the differences (σd)", 10, 0, help = "If unknown, fill in the three optional boxes below and it is calculated for you."),
-                  num_in("sd_pre", "Optional: SD before (σpre)", NA, 0),
-                  num_in("sd_post", "Optional: SD after (σpost)", NA, 0),
+                  num_in("sd_d", "SD of the differences (\u03c3d)", 10, 0, help = "If unknown, fill in the three optional boxes below and it is calculated for you."),
+                  num_in("sd_pre", "Optional: SD before (\u03c3pre)", NA, 0),
+                  num_in("sd_post", "Optional: SD after (\u03c3post)", NA, 0),
                   num_in("r_prepost", "Optional: correlation between before and after", NA, -0.99, 0.99, 0.05)),
     prep = function(p) { v <- c(p$sd_pre %||% NA, p$sd_post %||% NA, p$r_prepost %||% NA)
       if (length(v) == 3 && all(is.finite(v)))
@@ -70,10 +70,10 @@ SS_DESIGNS <- list(
     examples = c("Biology: weekly body weight of two mouse strains over 4 weeks",
                  "Chemistry: degradation of two formulations measured at 3 time points",
                  "Ecology: growth of plants on two soils measured monthly"),
-    inputs = list(num_in("sd", "Expected standard deviation (σ)", 10, 0),
+    inputs = list(num_in("sd", "Expected standard deviation (\u03c3)", 10, 0),
                   num_in("diff", "Expected difference between the group means", 5),
                   num_in("r", "Number of repeated measurements (r)", 3, 2, step = 1),
-                  num_in("rho", "Correlation between repeated measurements (ρ)", 0.5, 0, 0.99, 0.05),
+                  num_in("rho", "Correlation between repeated measurements (\u03c1)", 0.5, 0, 0.99, 0.05),
                   num_in("base", "Use the baseline measurement as a covariate? (1 = yes, 0 = no)", 0, 0, 1, 1)),
     nraw = function(p, pw) { es <- p$diff / p$sd; za <- z2(p$alpha); zb <- stats::qnorm(pw)
       r <- p$r; R <- if (isTRUE(p$base == 1)) { r <- r - 1; (1 + (r - 1) * p$rho) / r - p$rho^2 } else (1 + (r - 1) * p$rho) / r
@@ -82,12 +82,12 @@ SS_DESIGNS <- list(
     refs = c("machin2009"), page = "ss2mean_rm.html"),
   # ---- Proportions -----------------------------------------------------------
   one_prop = list(group = "Proportions", label = "Estimate a single proportion with a given precision", kind = "estimate",
-    what = "e.g. the germination rate of a seed batch, or how common a trait is, to within ± a chosen amount.",
+    what = "e.g. the germination rate of a seed batch, or how common a trait is, to within \u00b1 a chosen amount.",
     examples = c("Biology: germination rate of a seed batch (expected 0.8, \u00b10.05)",
                  "Chemistry/QC: proportion of tablets failing a dissolution test (expected 0.05, \u00b10.03)",
                  "Health: prevalence of a carrier allele in a population (expected 0.1, \u00b10.03)"),
-    inputs = list(num_in("p", "Expected proportion (0–1)", 0.5, 0.001, 0.999, 0.05, "Use 0.5 if you have no idea: it gives the largest (safest) n."),
-                  num_in("precision", "Precision (±, as a proportion; 0.05 = ±5 percentage points)", 0.05, 0.001, 0.5, 0.01)),
+    inputs = list(num_in("p", "Expected proportion (0\u20131)", 0.5, 0.001, 0.999, 0.05, "Use 0.5 if you have no idea: it gives the largest (safest) n."),
+                  num_in("precision", "Precision (\u00b1, as a proportion; 0.05 = \u00b15 percentage points)", 0.05, 0.001, 0.5, 0.01)),
     calc = function(p) list(groups = list(Total = up((ci_z(p$conf) * sqrt(p$p * (1 - p$p)) / p$precision)^2))),
     refs = c("arifin2013", "naing2003"), page = "ss1prop.html"),
   two_props = list(group = "Proportions", label = "Compare 2 independent proportions", kind = "test",
@@ -127,12 +127,12 @@ SS_DESIGNS <- list(
     calc = function(p) list(groups = list(Total = up(SS_DESIGNS$corr_test$nraw(p, p$power)))),
     refs = c("machin2009"), page = "sscorr.html"),
   corr_est = list(group = "Correlation", label = "Estimate a Pearson correlation with a given precision", kind = "estimate",
-    what = "e.g. measure the correlation between two assays to within ±0.1.",
+    what = "e.g. measure the correlation between two assays to within \u00b10.1.",
     examples = c("Method comparison: agreement in trend between two assays (r \u2248 0.9, \u00b10.05)",
                  "Biology: correlation between two gene expression markers (r \u2248 0.5, \u00b10.1)",
                  "Health: correlation between BMI and blood pressure (r \u2248 0.3, \u00b10.1)"),
     inputs = list(num_in("r", "Expected correlation (r)", 0.5, -0.99, 0.99, 0.05),
-                  num_in("precision", "Precision (± around r)", 0.1, 0.01, 0.5, 0.01)),
+                  num_in("precision", "Precision (\u00b1 around r)", 0.1, 0.01, 0.5, 0.01)),
     calc = function(p) list(groups = list(Total = up(ci_z(p$conf)^2 * (1 - p$r^2)^2 / p$precision^2 + 1 + 6 * p$r^2))),
     refs = c("moinester2014"), page = "sscorr.html"),
   # ---- Diagnostic / assay accuracy ----------------------------------------------
@@ -144,7 +144,7 @@ SS_DESIGNS <- list(
     inputs = list(num_in("sn", "Expected sensitivity", 0.9, 0.01, 0.999, 0.01),
                   num_in("sp", "Expected specificity", 0.85, 0.01, 0.999, 0.01),
                   num_in("prev", "Prevalence of the condition (p)", 0.2, 0.001, 0.999, 0.05, "Proportion of samples that truly have the condition."),
-                  num_in("precision", "Precision (±)", 0.05, 0.005, 0.5, 0.01)),
+                  num_in("precision", "Precision (\u00b1)", 0.05, 0.005, 0.5, 0.01)),
     calc = function(p) { z <- ci_z(p$conf)
       n1 <- up((z^2 * p$sn * (1 - p$sn) / p$precision^2) / p$prev); n2 <- up((z^2 * p$sp * (1 - p$sp) / p$precision^2) / (1 - p$prev))
       list(groups = list(Total = max(n1, n2)), n_sens = n1, n_spec = n2) },
@@ -162,13 +162,13 @@ SS_DESIGNS <- list(
       list(groups = list(Total = up(n_ * (1 + auroc_R(p$prev))))) },
     refs = c("zhou2011"), page = "ssauroc.html"),
   auroc_est = list(group = "Diagnostic or assay accuracy", label = "Area under the ROC curve (estimate with precision)", kind = "estimate",
-    what = "Estimate the AUC of a biomarker or assay to within ± a chosen amount.",
+    what = "Estimate the AUC of a biomarker or assay to within \u00b1 a chosen amount.",
     examples = c("Biomarker: estimate the AUC of a metabolite score to within \u00b10.05",
                  "Environmental: how well a sensor reading detects contaminated water samples",
                  "Health: AUC of a screening questionnaire to within \u00b10.07"),
     inputs = list(num_in("A", "Expected AUC", 0.8, 0.5, 0.99, 0.05),
                   num_in("prev", "Prevalence of the condition (p)", 0.5, 0.01, 0.99, 0.05),
-                  num_in("precision", "Precision (±)", 0.05, 0.005, 0.5, 0.01)),
+                  num_in("precision", "Precision (\u00b1)", 0.05, 0.005, 0.5, 0.01)),
     calc = function(p) { n_ <- up((ci_z(p$conf) * sqrt(p$A * (1 - p$A)))^2 / p$precision^2)
       list(groups = list(Total = up(n_ * (1 + auroc_R(p$prev))))) },
     refs = c("zhou2011"), page = "ssauroc.html"),
@@ -178,8 +178,8 @@ SS_DESIGNS <- list(
     examples = c("Microbiology: predict contamination (yes/no) from temperature, humidity and operator",
                  "Ecology: predict species presence from altitude, soil pH and canopy cover",
                  "Health: predict infection from age, sex, smoking and diabetes"),
-    inputs = list(num_in("k", "Number of predictor variables (k; a categorical variable with c categories counts as c − 1)", 3, 1, step = 1),
-                  num_in("epv", "Events per variable (EPV; usually 5–20, 10 is common)", 10, 1, step = 1),
+    inputs = list(num_in("k", "Number of predictor variables (k; a categorical variable with c categories counts as c \u2212 1)", 3, 1, step = 1),
+                  num_in("epv", "Events per variable (EPV; usually 5\u201320, 10 is common)", 10, 1, step = 1),
                   num_in("p", "Proportion with the outcome (p)", 0.3, 0.01, 0.99, 0.05)),
     calc = function(p) { n1 <- (p$k + 1) * p$epv; pe <- if (p$p > 0.5) 1 - p$p else p$p
       list(groups = list(Total = up(n1 / pe)), events = n1) },
@@ -190,7 +190,7 @@ SS_DESIGNS <- list(
                  "Materials: time to failure of samples from load, thickness and coating",
                  "Health: time to relapse from treatment, age and tumour grade"),
     inputs = list(num_in("k", "Number of predictor variables (k)", 3, 1, step = 1),
-                  num_in("epv", "Events per variable (EPV; usually 5–20, 10 is common)", 10, 1, step = 1),
+                  num_in("epv", "Events per variable (EPV; usually 5\u201320, 10 is common)", 10, 1, step = 1),
                   num_in("p", "Proportion expected to have the event (p)", 0.3, 0.01, 1, 0.05)),
     calc = function(p) { n1 <- (p$k + 1) * p$epv; list(groups = list(Total = up(n1 / p$p)), events = n1) },
     refs = c("concato1995", "peduzzi1995", "vittinghoff2007"), page = "sscox.html"),
@@ -200,20 +200,20 @@ SS_DESIGNS <- list(
     examples = c("Lab: repeatability of a pipetting-based assay measured twice per sample (ICC \u2265 0.75)",
                  "Chemistry: agreement between three instruments measuring the same samples",
                  "Health: two raters measuring wound size on the same patients"),
-    inputs = list(num_in("icc0", "Minimum acceptable ICC (ρ0)", 0.6, 0, 0.99, 0.05),
-                  num_in("icc1", "Expected ICC (ρ1)", 0.8, 0, 0.99, 0.05),
+    inputs = list(num_in("icc0", "Minimum acceptable ICC (\u03c10)", 0.6, 0, 0.99, 0.05),
+                  num_in("icc1", "Expected ICC (\u03c11)", 0.8, 0, 0.99, 0.05),
                   num_in("raters", "Number of raters / repeated measurements per sample (k)", 2, 2, step = 1)),
     nraw = function(p, pw) { th0 <- p$icc0 / (1 - p$icc0); th <- p$icc1 / (1 - p$icc1); C0 <- (1 + p$raters * th0) / (1 + p$raters * th)
       1 + (2 * (z2(p$alpha) + stats::qnorm(pw))^2 * p$raters) / (log(C0)^2 * (p$raters - 1)) },
     calc = function(p) list(groups = list(`Samples (subjects)` = up(SS_DESIGNS$icc_test$nraw(p, p$power)))),
     refs = c("walter1998", "arifin2018"), page = "ssicc.html"),
   icc_est = list(group = "Reliability and agreement", label = "Intraclass correlation (ICC): estimate with precision", kind = "estimate",
-    what = "Estimate repeatability or agreement to within ± a chosen amount.",
+    what = "Estimate repeatability or agreement to within \u00b1 a chosen amount.",
     examples = c("Lab: repeatability of a plate reader (expected ICC 0.9, \u00b10.05)",
                  "Biology: consistency of two observers counting colonies (ICC 0.8, \u00b10.1)",
                  "Health: test-retest reliability of a grip-strength measurement"),
-    inputs = list(num_in("icc", "Expected ICC (ρ)", 0.8, 0, 0.99, 0.05),
-                  num_in("precision", "Precision (±)", 0.1, 0.01, 0.5, 0.01),
+    inputs = list(num_in("icc", "Expected ICC (\u03c1)", 0.8, 0, 0.99, 0.05),
+                  num_in("precision", "Precision (\u00b1)", 0.1, 0.01, 0.5, 0.01),
                   num_in("raters", "Number of raters / repeated measurements per sample (k)", 2, 2, step = 1)),
     calc = function(p) { z <- ci_z(p$conf); w <- 2 * p$precision; k <- p$raters
       list(groups = list(`Samples (subjects)` = up(8 * z^2 * (1 - p$icc)^2 * (1 + (k - 1) * p$icc)^2 / (k * (k - 1) * w^2) + 1))) },
@@ -223,8 +223,8 @@ SS_DESIGNS <- list(
     examples = c("Histology: two pathologists scoring slides positive/negative (\u03ba \u2265 0.6)",
                  "Entomology: two people classifying insect specimens to a category",
                  "Health: two clinicians diagnosing from the same X-rays"),
-    inputs = list(num_in("k0", "Minimum acceptable kappa (κ0)", 0.4, 0, 0.99, 0.05),
-                  num_in("k1", "Expected kappa (κ1)", 0.6, 0, 0.99, 0.05),
+    inputs = list(num_in("k0", "Minimum acceptable kappa (\u03ba0)", 0.4, 0, 0.99, 0.05),
+                  num_in("k1", "Expected kappa (\u03ba1)", 0.6, 0, 0.99, 0.05),
                   num_in("p", "Proportion of 'positive' outcome (p)", 0.3, 0.01, 0.99, 0.05)),
     nraw = function(p, pw) { pq <- p$p * (1 - p$p); d <- (pq * (p$k1 - p$k0))^2
       t1 <- d / (p$p^2 + pq * p$k0); t2 <- 2 * d / (pq * (1 - p$k0)); t3 <- d / ((1 - p$p)^2 + pq * p$k0)
@@ -232,12 +232,12 @@ SS_DESIGNS <- list(
     calc = function(p) list(groups = list(`Samples (subjects)` = up(SS_DESIGNS$kappa_test$nraw(p, p$power)))),
     refs = c("donner1992", "arifin2018"), page = "sskappa.html"),
   kappa_est = list(group = "Reliability and agreement", label = "Cohen's kappa (2 raters): estimate with precision", kind = "estimate",
-    what = "Estimate agreement between two raters or methods to within ± a chosen amount.",
+    what = "Estimate agreement between two raters or methods to within \u00b1 a chosen amount.",
     examples = c("Microbiology: agreement of two technicians reading growth / no growth",
                  "Ecology: agreement of two observers recording presence/absence of a species",
                  "Health: agreement of two triage nurses on urgent / not urgent"),
-    inputs = list(num_in("k", "Expected kappa (κ)", 0.6, 0, 0.99, 0.05),
-                  num_in("precision", "Precision (±)", 0.1, 0.01, 0.5, 0.01),
+    inputs = list(num_in("k", "Expected kappa (\u03ba)", 0.6, 0, 0.99, 0.05),
+                  num_in("precision", "Precision (\u00b1)", 0.1, 0.01, 0.5, 0.01),
                   num_in("p", "Proportion of 'positive' outcome (p)", 0.3, 0.01, 0.99, 0.05)),
     calc = function(p) { z <- ci_z(p$conf); w <- 2 * p$precision
       n <- (4 * z^2 / w^2) * ((1 - p$k) * ((1 - p$k) * (1 - 2 * p$k) + (p$k * (2 - p$k)) / (2 * p$p * (1 - p$p))))
@@ -255,12 +255,12 @@ SS_DESIGNS <- list(
     calc = function(p) list(groups = list(Respondents = up(SS_DESIGNS$alpha_test$nraw(p, p$power)))),
     refs = c("bonett2002alpha", "arifin2018"), page = "ssalpha.html"),
   alpha_est = list(group = "Reliability and agreement", label = "Cronbach's alpha: estimate with precision", kind = "estimate",
-    what = "Estimate the internal consistency of a scale to within ± a chosen amount.",
+    what = "Estimate the internal consistency of a scale to within \u00b1 a chosen amount.",
     examples = c("Education: Cronbach's alpha of a course-feedback survey to within \u00b10.05",
                  "Public health: a knowledge-and-attitudes questionnaire",
                  "Agriculture: a farmer-practice survey with 8 items"),
     inputs = list(num_in("a", "Expected alpha", 0.8, 0, 0.99, 0.05),
-                  num_in("precision", "Precision (±)", 0.05, 0.01, 0.3, 0.01),
+                  num_in("precision", "Precision (\u00b1)", 0.05, 0.01, 0.3, 0.01),
                   num_in("items", "Number of items (k)", 10, 2, step = 1)),
     calc = function(p) { z <- ci_z(p$conf); k <- p$items; e2 <- 2 * p$precision
       e1 <- (1 - (p$a - p$precision)) / (1 - (p$a + p$precision))
@@ -295,7 +295,7 @@ SS_DESIGNS <- list(
                  "Chemistry: purity with three purification methods",
                  "Microbiology: growth inhibition by three antibiotics vs control"),
     inputs = list(list(id = "means", label = "Expected group means (comma-separated)", value = "100, 110, 115", text = TRUE),
-                  num_in("sd", "Expected standard deviation (σ)", 15, 0)),
+                  num_in("sd", "Expected standard deviation (\u03c3)", 15, 0)),
     nraw = function(p, pw) stats::power.anova.test(groups = length(p$means), between.var = stats::var(p$means),
                                                    within.var = p$sd^2, sig.level = p$alpha, power = pw)$n,
     calc = function(p) list(groups = list(`Per group` = up(SS_DESIGNS$anova$nraw(p, p$power))), per_group = length(p$means)),
@@ -323,7 +323,7 @@ ss_choices <- function() {
     stats::setNames(ids, vapply(SS_DESIGNS[ids], `[[`, "", "label")) }), grp)
 }
 
-#' Validate inputs; returns NULL or a friendly message
+# Validate inputs; returns NULL or a friendly message
 ss_check <- function(id, p) {
   d <- SS_DESIGNS[[id]]
   for (inp in d$inputs) {
@@ -346,7 +346,7 @@ ss_check <- function(id, p) {
     NULL)
 }
 
-#' Main calculator. p holds the design inputs plus alpha, power, conf, dropout (%), and n (for solve = "power").
+# Main calculator. p holds the design inputs plus alpha, power, conf, dropout (%), and n (for solve = "power").
 ss_calc <- function(id, p, solve = c("n", "power")) {
   solve <- match.arg(solve)
   d <- SS_DESIGNS[[id]]
@@ -391,31 +391,31 @@ ss_sentence <- function(id, r, solve) {
                    fmt_int(p$n), tolower(sub(" \\(.*\\)$", "", names(r$groups)[1])), 100 * r$power, p$alpha,
                    if (r$power < 0.8) " This is below the usual 80% target, so a real effect could easily be missed." else ""))
   core <- switch(id,
-    one_mean = sprintf("To estimate the mean to within ±%s with %s (SD %s), you need %s samples.", p$precision, conf_txt, p$sd, fmt_int(r$total)),
+    one_mean = sprintf("To estimate the mean to within \u00b1%s with %s (SD %s), you need %s samples.", p$precision, conf_txt, p$sd, fmt_int(r$total)),
     two_means = sprintf("To detect a difference of %s between two means (SD %s; effect size %.2f) with %s, you need %s (total %s).",
                         p$diff, p$sd, abs(p$diff / p$sd), test_txt, grp, fmt_int(r$total)),
     paired = sprintf("To detect a mean difference of %s (SD of the differences %s) with %s, you need %s pairs.", p$diff, signif(e$sd_d, 4), test_txt, fmt_int(r$total)),
     rm = sprintf("To detect a difference of %s (SD %s) between two groups each measured %s times (correlation %s) with %s, you need %s per group (total %s).",
                  p$diff, p$sd, p$r, p$rho, test_txt, fmt_int(r$groups[[1]]), fmt_int(r$total)),
-    one_prop = sprintf("To estimate a proportion of about %s to within ±%s with %s, you need %s samples.", p$p, p$precision, conf_txt, fmt_int(r$total)),
+    one_prop = sprintf("To estimate a proportion of about %s to within \u00b1%s with %s, you need %s samples.", p$p, p$precision, conf_txt, fmt_int(r$total)),
     two_props = sprintf("To detect a change in proportion from %s to %s with %s, you need %s (total %s).", p$p0, p$p1, test_txt, grp, fmt_int(r$total)),
     mcnemar = sprintf("To detect a change in a paired proportion from %s to %s with %s, you need %s pairs.", p$p0, p$p1, test_txt, fmt_int(r$total)),
     corr_test = sprintf("To detect a correlation of r = %s with %s, you need %s subjects or samples.", p$r, test_txt, fmt_int(r$total)),
-    corr_est = sprintf("To estimate a correlation of about %s to within ±%s with %s, you need %s subjects or samples.", p$r, p$precision, conf_txt, fmt_int(r$total)),
-    snsp = sprintf("To estimate a sensitivity of %s and a specificity of %s to within ±%s with %s (prevalence %s), you need %s samples (%s for sensitivity, %s for specificity; the larger is used).",
+    corr_est = sprintf("To estimate a correlation of about %s to within \u00b1%s with %s, you need %s subjects or samples.", p$r, p$precision, conf_txt, fmt_int(r$total)),
+    snsp = sprintf("To estimate a sensitivity of %s and a specificity of %s to within \u00b1%s with %s (prevalence %s), you need %s samples (%s for sensitivity, %s for specificity; the larger is used).",
                    p$sn, p$sp, p$precision, conf_txt, p$prev, fmt_int(r$total), fmt_int(e$n_sens), fmt_int(e$n_spec)),
     auroc_test = sprintf("To show an AUC of %s is better than %s (prevalence %s) with %s, you need %s samples.", p$A, p$A0, p$prev, test_txt, fmt_int(r$total)),
-    auroc_est = sprintf("To estimate an AUC of about %s to within ±%s with %s (prevalence %s), you need %s samples.", p$A, p$precision, conf_txt, p$prev, fmt_int(r$total)),
+    auroc_est = sprintf("To estimate an AUC of about %s to within \u00b1%s with %s (prevalence %s), you need %s samples.", p$A, p$precision, conf_txt, p$prev, fmt_int(r$total)),
     logistic = sprintf("With %s predictor variables and %s events per variable, you need %s subjects in the smaller outcome group, so %s in total (outcome proportion %s).",
                        p$k, p$epv, fmt_int(e$events), fmt_int(r$total), p$p),
     cox = sprintf("With %s predictor variables and %s events per variable, you need %s events, so %s subjects in total (event proportion %s).",
                   p$k, p$epv, fmt_int(e$events), fmt_int(r$total), p$p),
     icc_test = sprintf("To show the ICC exceeds %s when it is expected to be %s, with %s measurements per sample and %s, you need %s samples.", p$icc0, p$icc1, p$raters, test_txt, fmt_int(r$total)),
-    icc_est = sprintf("To estimate an ICC of about %s to within ±%s with %s measurements per sample and %s, you need %s samples.", p$icc, p$precision, p$raters, conf_txt, fmt_int(r$total)),
+    icc_est = sprintf("To estimate an ICC of about %s to within \u00b1%s with %s measurements per sample and %s, you need %s samples.", p$icc, p$precision, p$raters, conf_txt, fmt_int(r$total)),
     kappa_test = sprintf("To show kappa exceeds %s when it is expected to be %s (positive proportion %s) with %s, you need %s samples.", p$k0, p$k1, p$p, test_txt, fmt_int(r$total)),
-    kappa_est = sprintf("To estimate a kappa of about %s to within ±%s (positive proportion %s) with %s, you need %s samples.", p$k, p$precision, p$p, conf_txt, fmt_int(r$total)),
+    kappa_est = sprintf("To estimate a kappa of about %s to within \u00b1%s (positive proportion %s) with %s, you need %s samples.", p$k, p$precision, p$p, conf_txt, fmt_int(r$total)),
     alpha_test = sprintf("To show Cronbach's alpha exceeds %s when it is expected to be %s (%s items) with %s, you need %s respondents.", p$a0, p$a1, p$items, test_txt, fmt_int(r$total)),
-    alpha_est = sprintf("To estimate a Cronbach's alpha of about %s to within ±%s (%s items) with %s, you need %s respondents.", p$a, p$precision, p$items, conf_txt, fmt_int(r$total)),
+    alpha_est = sprintf("To estimate a Cronbach's alpha of about %s to within \u00b1%s (%s items) with %s, you need %s respondents.", p$a, p$precision, p$items, conf_txt, fmt_int(r$total)),
     animal = sprintf("For a %s with %s group(s) and %s measurement(s), the resource equation gives %s to %s animals or units per group (total %s to %s%s). Using more than the maximum adds animals without adding useful information.",
                      e$design, p$k, p$r, e$nmin, e$nmax, e$Nmin, e$Nmax, if (isTRUE(p$sacrifice == 1)) ", with a separate set for each time point" else ""),
     anova = sprintf("To detect differences between %s group means (%s; SD %s) with %s, you need %s per group (total %s).",
@@ -426,9 +426,9 @@ ss_sentence <- function(id, r, solve) {
   paste0(core, if (id == "animal") "" else drop_txt)
 }
 
-#' Log-rank power / sample size, 1:1 allocation (Schoenfeld 1983 for events;
-#' event probability from exponential survival with uniform accrual, as in Collett).
-#' @param n subjects per group (NULL to solve for n)
+# Log-rank power / sample size, 1:1 allocation (Schoenfeld 1983 for events;
+# event probability from exponential survival with uniform accrual, as in Collett).
+# @param n subjects per group (NULL to solve for n)
 power_survival <- function(n = NULL, m1, m2, accrual = 0, followup, alpha = 0.05, power = NULL, sides = "two.sided") {
   hr <- m1 / m2
   za <- stats::qnorm(1 - alpha / if (sides == "two.sided") 2 else 1)
@@ -448,7 +448,7 @@ power_survival <- function(n = NULL, m1, m2, accrual = 0, followup, alpha = 0.05
 
 # Pre-specified Study Plan (Sample Size -> Analyze link) ---------------------------------
 
-#' Map a Sample-Size design ID to matching Plotwise primary test IDs
+# Map a Sample-Size design ID to matching Plotwise primary test IDs
 ss_planned_tests <- function(design_id) {
   switch(design_id %||% "",
     one_mean   = c("one_sample_t", "one_sample_wilcox", "describe"),
@@ -478,7 +478,7 @@ ss_planned_tests <- function(design_id) {
   )
 }
 
-#' Build a serialisable Study Plan snapshot from ss_calc() output
+# Build a serialisable Study Plan snapshot from ss_calc() output
 make_study_plan <- function(power_res, note = "") {
   if (is.null(power_res) || !is.null(power_res$error)) {
     stop("Calculate a valid sample size before saving a study plan.", call. = FALSE)
@@ -502,7 +502,7 @@ make_study_plan <- function(power_res, note = "") {
   )
 }
 
-#' Count independent experimental units in a loaded Plotwise table
+# Count independent experimental units in a loaded Plotwise table
 actual_sample_counts <- function(tbl, design_id = NULL) {
   if (is.null(tbl) || is.null(tbl$data)) return(list(total = 0L, unit = "observations"))
   ty <- tbl$type %||% "column"
@@ -542,7 +542,7 @@ actual_sample_counts <- function(tbl, design_id = NULL) {
   list(total = sum(rowSums(!is.na(d)) > 0L), unit = "rows")
 }
 
-#' Compare an active table / test / alpha against a locked Study Plan
+# Compare an active table / test / alpha against a locked Study Plan
 check_study_plan <- function(plan, tbl = NULL, test = NULL, alpha = NULL) {
   if (is.null(plan)) return(NULL)
   cnt <- if (!is.null(tbl)) actual_sample_counts(tbl, plan$design_id) else list(total = NA_integer_, unit = "units")

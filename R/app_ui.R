@@ -6,7 +6,7 @@ colour_input <- function(id, label, value) {
     shiny::tags$label(`for` = id, label))
 }
 
-#' A card whose body can be collapsed from its header (Bootstrap collapse; open by default)
+# A card whose body can be collapsed from its header (Bootstrap collapse; open by default)
 collapse_card <- function(id, title, ..., open = TRUE, class = NULL, actions = NULL) {
   tgl <- shiny::tags$button(type = "button", class = paste("pw-ccard-toggle", if (!open) "collapsed"),
                             `data-bs-toggle` = "collapse", `data-bs-target` = paste0("#", id),
@@ -18,16 +18,16 @@ collapse_card <- function(id, title, ..., open = TRUE, class = NULL, actions = N
     shiny::div(id = id, class = paste("collapse", if (open) "show"), bslib::card_body(...)))
 }
 
-#' A "?" with a tooltip of free text
+# A "?" with a tooltip of free text
 info_tip <- function(text) bslib::tooltip(shiny::span(class = "pw-help", tabindex = "0", shiny::icon("circle-question")), text)
 
-#' A test's name, with a "?" explaining why it is a combination of methods (when it is one)
+# A test's name, with a "?" explaining why it is a combination of methods (when it is one)
 test_label_ui <- function(test, label = TESTS[[test]]$label %||% test) {
   why <- TEST_COMBO_WHY[[test]]
   if (is.null(why)) label else shiny::tagList(label, " ", info_tip(why))
 }
 
-#' Directly visible structured breakdown of why combined methods work together for this data
+# Directly visible structured breakdown of why combined methods work together for this data
 combo_why_ui <- function(test, tbl = NULL, compact = FALSE, opts = list()) {
   cp <- combo_parts(test, tbl, opts)
   if (is.null(cp)) return(NULL)
@@ -250,6 +250,7 @@ ui_data <- function() {
         shiny::div(class = "pw-data-side",
           shiny::uiOutput("data_type_badge"),
           shiny::uiOutput("design_ui"),
+          shiny::uiOutput("data_study_summary"),
           shiny::uiOutput("undo_ui_data"),
           shiny::uiOutput("paired_ui"),
           shiny::hr(class = "my-2"),
@@ -269,13 +270,15 @@ ui_data <- function() {
       ),
       shiny::div(class = "pw-data-toolbar d-flex flex-wrap gap-2 align-items-center mb-3",
         shiny::actionButton("data_clean", "Clean data", class = "btn-sm btn-outline-secondary", icon = shiny::icon("broom"),
-                            title = "Remove empty rows, tidy names and spellings, missing-value codes, duplicates (janitor)"),
+                            title = "Remove empty rows, tidy names and spellings, missing-value codes, duplicates"),
         shiny::actionButton("data_flip", "Transpose", class = "btn-sm btn-outline-secondary", icon = shiny::icon("rotate"),
                             title = "Flip rows and columns (for gene/protein lists with features in rows)"),
         shiny::actionButton("data_reshape", "Reshape", class = "btn-sm btn-outline-secondary", icon = shiny::icon("right-left"),
                             title = "Change layout between long and wide formats"),
         shiny::actionButton("data_stratify", "Make groups", class = "btn-sm btn-outline-secondary", icon = shiny::icon("layer-group"),
                             title = "Split a variable (e.g. a gene's expression or fold change) into groups such as high / low, and use them as the grouping"),
+        shiny::uiOutput("data_study_btn", inline = TRUE),
+        shiny::uiOutput("data_time_btn", inline = TRUE),
         shiny::actionButton("data_assistant", "Data assistant", class = "btn-sm btn-outline-secondary", icon = shiny::icon("wand-magic-sparkles"),
                             title = "Check column types, fix problem cells, choose an outcome and predictors"),
         shiny::actionButton("data_next", "Next: analyze \u2192", class = "btn-primary btn-sm ms-auto pw-next-cta")),
@@ -299,7 +302,7 @@ ui_analyze <- function() {
   bslib::nav_panel("3  Analyze", value = "analyze", icon = shiny::icon("magnifying-glass-chart"),
     bslib::layout_columns(col_widths = c(5, 7),
       shiny::div(
-        collapse_card("an_step1", "Step 1 — What do you want to find out?",
+        collapse_card("an_step1", "Step 1 \u2014 What do you want to find out?",
           actions = shiny::tags$button(type = "button", class = "btn btn-sm pw-gear-btn",
                                        `data-bs-toggle` = "collapse", `data-bs-target` = "#an_settings",
                                        `aria-expanded` = "false", `aria-controls` = "an_settings",
@@ -372,7 +375,7 @@ ui_analyze <- function() {
           shiny::conditionalPanel("input.goal == 'one_sample'",
             shiny::numericInput("mu", "Compare to this value (e.g. a normal reference value)", value = 0))
         ),
-        collapse_card("an_step2", "Step 2 — Analysis plan",
+        collapse_card("an_step2", "Step 2 \u2014 Analysis plan",
           shiny::uiOutput("advice_ui"),
           shiny::uiOutput("nest_level_ui"),
           shiny::tags$details(id = "pw-override-details", class = "pw-override-box mb-3",
@@ -395,10 +398,10 @@ ui_analyze <- function() {
   )
 }
 
-#' The graph-style panels of the Graph page (colours, points & lines, axes & titles, text & style,
-#' legend, significance), as accordion panels. prefix = input-name prefix: "g_" for the Graph page
-#' (unchanged ids), another prefix (e.g. "qpe_") for a module graph. module = TRUE leaves out the
-#' controls that only apply to the Graph page (log axis, axis break, bracket spacing...).
+# The graph-style panels of the Graph page (colours, points & lines, axes & titles, text & style,
+# legend, significance), as accordion panels. prefix = input-name prefix: "g_" for the Graph page
+# (unchanged ids), another prefix (e.g. "qpe_") for a module graph. module = TRUE leaves out the
+# controls that only apply to the Graph page (log axis, axis break, bracket spacing...).
 style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_size = 14, bars = TRUE, sig = TRUE, order = FALSE, x_limits = FALSE) {
   id <- function(x) paste0(prefix, x)
   js <- function(cond) gsub("input.g_", paste0("input.", prefix), cond, fixed = TRUE)
@@ -568,7 +571,7 @@ style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_siz
       if (!module) shiny::conditionalPanel(js("input.g_sig_custom"), shiny::uiOutput("sig_pairs_ui")),
       shiny::sliderInput(id("sig_size"), "Label size", 2, 10, 5, step = 0.5),
       shiny::sliderInput(id("sig_offset"), if (module) "Move stars down / up (% of the data range)" else "Move brackets down / up (% of the data range)", -40, 80, 0, step = 2, post = "%"),
-      if (!module) shiny::sliderInput(id("sig_spacing"), "Gap between stacked brackets", 0.4, 2.5, 1, step = 0.1, post = "×"),
+      if (!module) shiny::sliderInput(id("sig_spacing"), "Gap between stacked brackets", 0.4, 2.5, 1, step = 0.1, post = "\u00d7"),
       shiny::p(class = "small text-muted", "If a bracket overlaps a bar, box or violin, move it up; set Y max on 'Axes & titles' if it is cut off."),
       shiny::p(class = "small text-muted", "Stars: * p<0.05, ** p<0.01, *** p<0.001, **** p<0.0001")
     ),
@@ -608,9 +611,9 @@ style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_siz
   ))
 }
 
-#' Graph settings navigator: search box, Essentials view and a one-line rail of sections.
-#' Works on top of the accordion built by graph_controls() (client side, inst/www/app.js), so every
-#' input keeps its id. GRAPH_SECTIONS maps rail labels to accordion panel titles.
+# Graph settings navigator: search box, Essentials view and a one-line rail of sections.
+# Works on top of the accordion built by graph_controls() (client side, inst/www/app.js), so every
+# input keeps its id. GRAPH_SECTIONS maps rail labels to accordion panel titles.
 GRAPH_SECTIONS <- c(Essentials = "", Type = "Graph type", Order = "Group order", Colours = "Colours", Points = "Points & lines",
                     Axes = "Axes & titles", Text = "Text & style", Legend = "Legend", Significance = "Significance",
                     Annotate = "Annotations & inset", Export = "Size & export")
@@ -686,7 +689,7 @@ graph_controls <- function() {
         shiny::div(class = "pw-gopts",
           shiny::sliderInput("g_volcano_labels", "Label the top significant variables", 0, 40, 10, step = 1),
           shiny::textAreaInput("g_vol_label_vars", "Also label these variables (comma-separated)", "", rows = 2, placeholder = "e.g. Lactate, Citrate"),
-          shiny::sliderInput("g_vol_label_size", "Label size", 0.4, 2.5, 1, step = 0.1, post = "×"),
+          shiny::sliderInput("g_vol_label_size", "Label size", 0.4, 2.5, 1, step = 0.1, post = "\u00d7"),
           shiny::checkboxInput("g_vol_label_box", "Labels in white boxes", FALSE),
           shiny::checkboxInput("g_vol_lines", "Dashed threshold lines (and caption)", TRUE),
           shiny::p(class = "small text-muted mb-0", "Point colours: 'Colours' panel. Point size and opacity: 'Points & lines'. Y min / max on 'Axes & titles'. The thresholds and the test are set on the Analyze page."))),
@@ -699,8 +702,8 @@ graph_controls <- function() {
             shiny::radioButtons("g_hm_col_order", "Order of samples (columns)",
               c("Cluster all samples" = "cluster", "Group by the grouping column, cluster within each group" = "group_cluster",
                 "Group by the grouping column, keep table order" = "group", "Table order (no clustering)" = "none")),
-            shiny::selectInput("g_hm_dist", "Distance", c("Euclidean" = "euclidean", "Correlation (1 − r)" = "correlation")),
-            shiny::numericInput("g_hm_zlim", "Cap the colour scale at ± (z-score; 0 = no cap)", 0, min = 0, max = 10, step = 0.5)),
+            shiny::selectInput("g_hm_dist", "Distance", c("Euclidean" = "euclidean", "Correlation (1 \u2212 r)" = "correlation")),
+            shiny::numericInput("g_hm_zlim", "Cap the colour scale at \u00b1 (z-score; 0 = no cap)", 0, min = 0, max = 10, step = 0.5)),
           shiny::conditionalPanel("input.g_graph_type == 'corr_heatmap'",
             shiny::radioButtons("g_hm_cor", "Correlation", c("Pearson" = "pearson", "Spearman" = "spearman"), inline = TRUE),
             shiny::checkboxInput("g_hm_cluster", "Order variables by clustering", TRUE),
@@ -1007,6 +1010,11 @@ ui_composer <- function() {
   bslib::nav_panel("5  Figure", value = "composer", icon = shiny::icon("table-cells-large"),
     bslib::layout_sidebar(class = "pw-graph-layout", height = "calc(100vh - 120px)", fillable = FALSE,
       sidebar = bslib::sidebar(width = 340, title = "Compose figure",
+        shiny::fileInput("cmp_upload_img", "Add an image (PNG, JPG, TIFF): a plot from other software, a photo, a gel or a micrograph",
+                         accept = c(".png", ".jpg", ".jpeg", ".tif", ".tiff"), multiple = TRUE, buttonLabel = "Upload\u2026"),
+        shiny::strong("Panels"),
+        shiny::uiOutput("composer_list"),
+        shiny::hr(),
         shiny::selectInput("cmp_layout", "Layout", COMPOSER_LAYOUTS, selected = "auto", width = "100%"),
         shiny::selectInput("cmp_tags", "Panel labels", COMPOSER_TAGS, selected = "A", width = "100%"),
         shiny::checkboxInput("cmp_unify_font", "Unify font & base size across panels", FALSE),
@@ -1029,11 +1037,6 @@ ui_composer <- function() {
         shiny::div(class = "d-flex gap-2 mb-2",
           shiny::downloadButton("dl_composer", "Export figure", class = "btn-primary btn-sm flex-grow-1"),
           shiny::actionButton("cmp_clear", "Clear", class = "btn-outline-secondary btn-sm")),
-        shiny::hr(),
-        shiny::fileInput("cmp_upload_img", "Upload external plot / image (PNG, JPG, TIFF)",
-                         accept = c(".png", ".jpg", ".jpeg", ".tif", ".tiff"), multiple = TRUE),
-        shiny::strong("Pinned & uploaded panels"),
-        shiny::uiOutput("composer_list")
       ),
       shiny::uiOutput("composer_canvas")
     )

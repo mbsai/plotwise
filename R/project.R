@@ -26,7 +26,7 @@ STYLE_KEYS <- c(
   "width", "height", "dpi"
 )
 
-#' Export a graph spec's visual style settings as pretty JSON
+# Export a graph spec's visual style settings as pretty JSON
 export_style_json <- function(spec) {
   if (is.null(spec) || !is.list(spec)) spec <- list()
   keep <- intersect(names(spec), STYLE_KEYS)
@@ -45,7 +45,7 @@ export_style_json <- function(spec) {
   jsonlite::toJSON(payload, auto_unbox = TRUE, null = "null", na = "null", pretty = TRUE, digits = NA)
 }
 
-#' Import a saved .json style theme (accepts file path or raw JSON text)
+# Import a saved .json style theme (accepts file path or raw JSON text)
 import_style_json <- function(path) {
   txt <- if (length(path) == 1 && is.character(path) && file.exists(path)) {
     paste(readLines(path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -97,8 +97,19 @@ serialize_table_meta <- function(tbl) {
     example = tbl$example,
     level_order = if (length(tbl$level_order)) as.list(as.character(tbl$level_order)) else NULL,
     col_classes = unname(classes),
-    prep_log = pl
+    prep_log = pl,
+    study = if (is.list(tbl$study) && is.data.frame(tbl$study$roles)) list(
+      roles = lapply(seq_len(nrow(tbl$study$roles)), function(i) as.list(tbl$study$roles[i, , drop = FALSE])),
+      unit_name = tbl$study$unit_name, sub_name = tbl$study$sub_name, unit_restart = isTRUE(tbl$study$unit_restart)) else NULL
   )
+}
+
+# The study description back from a project's JSON (NULL if there is none).
+restore_study <- function(m) {
+  if (is.null(m) || !length(m$roles)) return(NULL)
+  g <- function(row, k) { v <- row[[k]]; if (is.null(v) || (is.list(v) && !length(v))) NA_character_ else as.character(unlist(v))[1] }
+  roles <- study_roles_df(vapply(m$roles, g, "", "column"), vapply(m$roles, g, "", "role"), vapply(m$roles, g, "", "kind"), vapply(m$roles, g, "", "partner"))
+  new_study(roles, unit_name = m$unit_name, sub_name = m$sub_name, unit_restart = isTRUE(m$unit_restart))
 }
 
 write_exact_table_csv <- function(df, path) {
@@ -141,6 +152,7 @@ read_typed_table <- function(csv_path, meta) {
   if (!is.null(meta$example)) out$example <- meta$example
   if (!is.null(meta$level_order)) out$level_order <- as.character(unlist(meta$level_order, use.names = FALSE))
   if (!is.null(pl)) out$prep_log <- pl
+  if (!is.null(meta$study)) out$study <- restore_study(meta$study)
   out
 }
 
@@ -181,7 +193,7 @@ restore_opts_from_json <- function(opts) {
 
 # ---- Public Save & Load -----------------------------------------------------------------
 
-#' Save current Plotwise workspace into a portable .plotwise zip archive
+# Save current Plotwise workspace into a portable .plotwise zip archive
 save_plotwise_project <- function(file, state) {
   tmp <- tempfile("pw_proj_")
   dir.create(tmp, recursive = TRUE)
@@ -222,6 +234,14 @@ save_plotwise_project <- function(file, state) {
         pmeta$csv <- rel
         pmeta$tbl_meta <- serialize_table_meta(pn$tbl)
         pmeta$restorable <- TRUE
+      } else if (identical(pmeta$source, "upload") && !is.null(pn$image$path) && file.exists(pn$image$path)) {
+        rel <- sprintf("panels/panel_%d.%s", i, tolower(tools::file_ext(pn$image$path)) %||% "png")
+        dir.create(dirname(file.path(tmp, rel)), showWarnings = FALSE, recursive = TRUE)
+        file.copy(pn$image$path, file.path(tmp, rel), overwrite = TRUE)
+        files <- c(files, rel)
+        pmeta$image <- rel
+        pmeta$crop <- as.numeric(pn$image$crop %||% c(0, 0, 0, 0))
+        pmeta$restorable <- TRUE
       }
       panels_meta[[i]] <- pmeta
     }
@@ -257,7 +277,7 @@ save_plotwise_project <- function(file, state) {
   invisible(target)
 }
 
-#' Load a .plotwise zip archive back into Plotwise workspace state
+# Load a .plotwise zip archive back into Plotwise workspace state
 load_plotwise_project <- function(file) {
   if (!file.exists(file)) stop("Project file does not exist.", call. = FALSE)
   ents <- tryCatch(zip::zip_list(file)$filename, error = function(e) NULL)
@@ -331,6 +351,11 @@ load_plotwise_project <- function(file) {
         } else {
           skipped <- skipped + 1L
         }
+      } else if (isTRUE(pm$restorable) && !is.null(pm$image) && file.exists(file.path(tmp, pm$image))) {
+        keep <- tempfile(pattern = "pw_cmp_", fileext = paste0(".", tools::file_ext(pm$image)))   # the unzip folder is temporary
+        file.copy(file.path(tmp, pm$image), keep)
+        pn <- tryCatch(composer_image_panel(keep, pm$label, pm$id, crop = as.numeric(unlist(pm$crop %||% c(0, 0, 0, 0)))), error = function(e) NULL)
+        if (!is.null(pn)) panels[[length(panels) + 1L]] <- pn else skipped <- skipped + 1L
       } else {
         skipped <- skipped + 1L
       }

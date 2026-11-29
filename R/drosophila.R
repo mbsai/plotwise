@@ -22,7 +22,7 @@ DROSO_EXAMPLES <- c(
   "Rough-eye degeneration score (0-4 per fly)"           = "eye_score"
 )
 
-#' Return a bundled synthetic teaching dataset for a Drosophila workflow
+# Return a bundled synthetic teaching dataset for a Drosophila workflow
 drosophila_example <- function(id = "lifespan") {
   switch(id,
     lifespan = {
@@ -490,7 +490,7 @@ droso_expand_lifespan <- function(df) {
   list(indiv = ind, time_col = t_col, format = if (!is.null(d_col)) "tally" else "individual")
 }
 
-#' K-sample weighted log-rank test (Mantel-Cox, Gehan-Breslow, Tarone-Ware, Harrington-Fleming late)
+# K-sample weighted log-rank test (Mantel-Cox, Gehan-Breslow, Tarone-Ware, Harrington-Fleming late)
 droso_weighted_logrank <- function(time, event, group,
                                    weight = c("logrank", "gehan", "tarone_ware", "fleming_late")) {
   weight <- match.arg(weight)
@@ -542,7 +542,7 @@ droso_weighted_logrank <- function(time, event, group,
   list(chisq = stat, df = df, p = stats::pchisq(stat, df = df, lower.tail = FALSE))
 }
 
-#' Exact unconditional Boschloo (1970) 2x2 test
+# Exact unconditional Boschloo (1970) 2x2 test
 droso_boschloo_2x2 <- function(a, b, c, d) {
   n1 <- a + b; n2 <- c + d
   if (n1 <= 0L || n2 <= 0L) return(1)
@@ -597,7 +597,7 @@ droso_boschloo_2x2 <- function(a, b, c, d) {
   min(1, max(opt$objective, max(vals)))
 }
 
-#' Note for an age estimate (A50, S50) that lies outside the ages actually tested
+# Note for an age estimate (A50, S50) that lies outside the ages actually tested
 droso_age_note <- function(est, ages) {
   r <- range(ages, na.rm = TRUE)
   if (!is.finite(est)) "Not estimable (no decline/rise across ages)"
@@ -606,7 +606,7 @@ droso_age_note <- function(est, ages) {
   else "Within tested ages"
 }
 
-#' Fit Gompertz mortality model mu(t) = a * exp(b * t) by maximum likelihood
+# Fit Gompertz mortality model mu(t) = a * exp(b * t) by maximum likelihood
 droso_fit_gompertz <- function(time, event) {
   gomp_ll <- function(par) {
     la <- par[1]; b <- par[2]
@@ -865,7 +865,7 @@ plot_droso_lifespan <- function(res, view = c("km", "mortality", "max_lifespan")
 
 # 2. Sleep & Circadian Rhythms (TriKinetics DAM) -------------------------------
 
-#' Parse standard 42-column TriKinetics DAM monitor file into binned long table
+# Parse standard 42-column TriKinetics DAM monitor file into binned long table
 parse_dam_monitor_file <- function(path_or_lines, ch_map = NULL) {
   lines <- if (length(path_or_lines) == 1L && file.exists(path_or_lines)) readLines(path_or_lines, warn = FALSE) else path_or_lines
   lines <- lines[nzchar(trimws(lines))]
@@ -913,7 +913,7 @@ parse_dam_monitor_file <- function(path_or_lines, ch_map = NULL) {
   out
 }
 
-#' Sokolove-Bushell (1978) chi-square periodogram
+# Sokolove-Bushell (1978) chi-square periodogram
 droso_chisq_periodogram <- function(x, bin_min, p_min = 16, p_max = 32, step_h = 0.5, alpha = 0.05) {
   x <- as.numeric(x)
   x <- x[is.finite(x)]
@@ -946,7 +946,7 @@ droso_chisq_periodogram <- function(x, bin_min, p_min = 16, p_max = 32, step_h =
   data.frame(Period_h = per_h, Power = q_vec, Threshold = th_vec, stringsAsFactors = FALSE)
 }
 
-#' Lomb (1976) / Scargle (1982) / Ruf (1999) normalized periodogram
+# Lomb (1976) / Scargle (1982) / Ruf (1999) normalized periodogram
 droso_lomb_scargle <- function(t_h, x, p_min = 16, p_max = 32, step_h = 0.25, alpha = 0.05) {
   ok <- is.finite(t_h) & is.finite(x)
   t_h <- t_h[ok]; x <- x[ok]
@@ -1399,7 +1399,7 @@ run_droso_cafe <- function(df, ul_per_mm = 5 / 32, alpha = 0.05) {
   lv <- unique(exp_d$Group); exp_d$Group <- factor(exp_d$Group, levels = lv)
   # Vial-level mean daily intake and cumulative intake
   exp_d <- exp_d[order(exp_d$Group, exp_d$Vial, exp_d$Day), , drop = FALSE]
-  exp_d$Cum_uL_per_Fly <- ave(exp_d$uL_per_Fly, paste(exp_d$Group, exp_d$Vial), FUN = cumsum)
+  exp_d$Cum_uL_per_Fly <- stats::ave(exp_d$uL_per_Fly, paste(exp_d$Group, exp_d$Vial), FUN = cumsum)
 
   vial_sm <- stats::aggregate(uL_per_Fly ~ Group + Vial, data = exp_d, FUN = mean)
   vial_cum <- stats::aggregate(uL_per_Fly ~ Group + Vial, data = exp_d, FUN = sum)
@@ -1770,8 +1770,8 @@ run_droso_dev <- function(df, alpha = 0.05) {
   d <- d[order(d$Group, d$Vial, d$Hours_AEL), , drop = FALSE]
 
   key <- paste(d$Group, d$Vial)
-  d$Cum_Pup  <- ave(d$Pupariated, key, FUN = cumsum)
-  d$Cum_Ecl  <- ave(d$Eclosed_Total, key, FUN = cumsum)
+  d$Cum_Pup  <- stats::ave(d$Pupariated, key, FUN = cumsum)
+  d$Cum_Ecl  <- stats::ave(d$Eclosed_Total, key, FUN = cumsum)
   d$Pct_Pup  <- pmin(100, 100 * d$Cum_Pup / d$Initial_Eggs)
   d$Pct_Ecl  <- pmin(100, 100 * d$Cum_Ecl / d$Initial_Eggs)
 
@@ -1912,7 +1912,7 @@ run_droso_fecundity <- function(df, alpha = 0.05) {
   vial_tbl$Group <- factor(vial_tbl$Group, levels = lv)
 
   # Add running cumulative per vial for plotting
-  d$Cum_Eggs_per_Female <- ave(seq_len(nrow(d)), paste(d$Group, d$Vial), FUN = function(ii) {
+  d$Cum_Eggs_per_Female <- stats::ave(seq_len(nrow(d)), paste(d$Group, d$Vial), FUN = function(ii) {
     if (length(ii) < 2L) return(d$Eggs_per_Female[ii])
     dy <- d$Day[ii]; eg <- d$Eggs_per_Female[ii]
     c(eg[1L], eg[1L] + cumsum(diff(dy) * 0.5 * (eg[-1L] + eg[-length(eg)])))

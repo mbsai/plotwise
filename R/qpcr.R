@@ -15,7 +15,7 @@ QPCR_COLUMNS <- list(
   Sample   = c("sample", "sample name", "samplename", "sample_name", "sample id", "biological replicate", "name"),
   Group    = c("group", "condition", "treatment", "biological group", "biogroup", "biological set name", "biological set"),
   Gene     = c("gene", "target", "target name", "targetname", "detector", "detector name", "assay", "gene name", "gene symbol"),
-  Cq       = c("cq", "ct", "cp", "c(t)", "crt", "cq value", "ct value", "cт"),
+  Cq       = c("cq", "ct", "cp", "c(t)", "crt", "cq value", "ct value", "c\u0442"),
   Type     = c("type", "task", "content", "sample type", "role", "well type"),
   Quantity = c("quantity", "qty", "starting quantity (sq)", "starting quantity", "sq", "copies", "concentration", "conc", "copy number"),
   Run      = c("run", "plate", "plate id", "run id", "run name", "plate name", "experiment"),
@@ -31,7 +31,7 @@ QPCR_REF_HINTS <- c("ACTB", "GAPDH", "B2M", "HPRT1", "HPRT", "RPL13A", "RPLP0", 
 gmean <- function(x) { x <- x[is.finite(x) & x > 0]; if (length(x)) exp(mean(log(x))) else NA_real_ }
 sd_or_na <- function(x) if (sum(is.finite(x)) >= 2) stats::sd(x, na.rm = TRUE) else NA_real_
 
-#' Map instrument-specific types/contents (QuantStudio "Task", CFX "Content", ...) to Plotwise types.
+# Map instrument-specific types/contents (QuantStudio "Task", CFX "Content", ...) to Plotwise types.
 qpcr_type <- function(x) {
   t <- tolower(trimws(as.character(x))); t[is.na(t) | t == ""] <- "unknown"
   out <- rep("Unknown", length(t))
@@ -44,16 +44,16 @@ qpcr_type <- function(x) {
   out
 }
 
-#' "Undetermined", "N/A", blanks, commas as decimal mark -> numeric Cq (NA = no amplification)
+# "Undetermined", "N/A", blanks, commas as decimal mark -> numeric Cq (NA = no amplification)
 qpcr_cq <- function(x) {
   v <- suppressWarnings(as.numeric(gsub(",", ".", trimws(as.character(x)), fixed = TRUE)))
   v[!is.finite(v) | v <= 0] <- NA_real_
   v
 }
 
-#' Group names from sample names that end in a replicate number: "E6_Parent_2" -> "E6_Parent",
-#' "Ctrl-rep3" -> "Ctrl", "WT 1" -> "WT". Returns NULL unless this gives at least two groups and
-#' merges some samples (otherwise the names do not follow that pattern).
+# Group names from sample names that end in a replicate number: "E6_Parent_2" -> "E6_Parent",
+# "Ctrl-rep3" -> "Ctrl", "WT 1" -> "WT". Returns NULL unless this gives at least two groups and
+# merges some samples (otherwise the names do not follow that pattern).
 qpcr_group_from_names <- function(x) {
   x <- trimws(as.character(x)); ok <- x != ""
   # a separator is required before the replicate number ("WT1" or strain "E6" are left alone)
@@ -63,9 +63,9 @@ qpcr_group_from_names <- function(x) {
   base
 }
 
-#' Bio-Rad CFX plate setups sometimes have the gene typed as the Sample and the sample as the
-#' Biological Set Name, with the Target column left empty. Recognise that layout: the "sample"
-#' column then holds a handful of names, each measured in several biological sets.
+# Bio-Rad CFX plate setups sometimes have the gene typed as the Sample and the sample as the
+# Biological Set Name, with the Target column left empty. Recognise that layout: the "sample"
+# column then holds a handful of names, each measured in several biological sets.
 qpcr_gene_in_sample_layout <- function(out) {
   if (is.null(out$Sample) || is.null(out$Group)) return(FALSE)
   g <- if (is.null(out$Gene)) rep("", length(out$Sample)) else trimws(as.character(out$Gene))
@@ -77,8 +77,8 @@ qpcr_gene_in_sample_layout <- function(out) {
   length(per) >= 2 && all(per >= 2)
 }
 
-#' Rename recognised instrument columns to the standard names; fill optional ones.
-#' Layout repairs are described in attr(result, "layout_notes").
+# Rename recognised instrument columns to the standard names; fill optional ones.
+# Layout repairs are described in attr(result, "layout_notes").
 qpcr_standardise <- function(d) {
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   low <- tolower(trimws(names(d)))
@@ -122,8 +122,8 @@ qpcr_standardise <- function(d) {
   res
 }
 
-#' Plain description of the replicate structure, for the panel next to the "same sample name" choice.
-#' Returns list(text, n_bio (named, per group), wells (median wells per sample and gene), warn).
+# Plain description of the replicate structure, for the panel next to the "same sample name" choice.
+# Returns list(text, n_bio (named, per group), wells (median wells per sample and gene), warn).
 qpcr_replicate_summary <- function(d) {
   u <- d[d$Type == "Unknown" & d$Group != "" & d$Sample != "", , drop = FALSE]
   if (!nrow(u)) return(NULL)
@@ -135,10 +135,10 @@ qpcr_replicate_summary <- function(d) {
   list(text = txt, n_bio = nb, wells = w, multi_sample = all(nb >= 2))
 }
 
-#' Wells that share a sample name, read as separate biological samples instead of technical
-#' replicates: the k-th well (in well order) of a sample becomes replicate k of that sample,
-#' for every gene, so "parent" becomes "parent #1", "parent #2", ... This assumes the same plate
-#' layout for every gene (replicate k of each gene comes from the same culture / cDNA).
+# Wells that share a sample name, read as separate biological samples instead of technical
+# replicates: the k-th well (in well order) of a sample becomes replicate k of that sample,
+# for every gene, so "parent" becomes "parent #1", "parent #2", ... This assumes the same plate
+# layout for every gene (replicate k of each gene comes from the same culture / cDNA).
 qpcr_wells_as_bio <- function(d) {
   u <- d$Type == "Unknown" & d$Sample != ""
   if (!any(u)) return(d)
@@ -150,8 +150,8 @@ qpcr_wells_as_bio <- function(d) {
   d
 }
 
-#' Is it unclear whether wells are technical or biological replicates? (every group has a single
-#' sample name, with several wells per sample and gene)
+# Is it unclear whether wells are technical or biological replicates? (every group has a single
+# sample name, with several wells per sample and gene)
 qpcr_replicates_ambiguous <- function(d) {
   u <- d[d$Type == "Unknown" & d$Group != "", ]
   if (!nrow(u)) return(FALSE)
@@ -159,7 +159,7 @@ qpcr_replicates_ambiguous <- function(d) {
   all(nb == 1) && stats::median(table(paste(u$Run, u$Sample, u$Gene))) >= 2
 }
 
-#' Problems that stop the analysis (errors) or deserve a look (notes), before running.
+# Problems that stop the analysis (errors) or deserve a look (notes), before running.
 qpcr_validate <- function(d) {
   err <- character(); note <- character()
   u <- d[d$Type == "Unknown", ]
@@ -186,12 +186,12 @@ qpcr_validate <- function(d) {
 }
 
 # Standard curves ------------------------------------------------------------------------
-#' Fit Cq ~ log10(quantity) for one gene's dilution series. Efficiency E = 10^(-1/slope),
-#' %E = 100 (E - 1) (MIQE 2.0, PCR efficiency); 95% CI from the slope CI. Per-level detection
-#' rate and CV of back-calculated quantities give provisional LOD and LLOQ (Forootan 2017:
-#' LOD = lowest level detected in >= 95% of replicates; LOQ = lowest level with CV <= 35%).
-#' With in_range = TRUE the efficiency is refitted on the quantifiable (linear) range only,
-#' as MIQE 2.0 asks ("limited to those within the linear range between the LLOQ and ULOQ").
+# Fit Cq ~ log10(quantity) for one gene's dilution series. Efficiency E = 10^(-1/slope),
+# %E = 100 (E - 1) (MIQE 2.0, PCR efficiency); 95% CI from the slope CI. Per-level detection
+# rate and CV of back-calculated quantities give provisional LOD and LLOQ (Forootan 2017:
+# LOD = lowest level detected in >= 95% of replicates; LOQ = lowest level with CV <= 35%).
+# With in_range = TRUE the efficiency is refitted on the quantifiable (linear) range only,
+# as MIQE 2.0 asks ("limited to those within the linear range between the LLOQ and ULOQ").
 qpcr_curve <- function(s, in_range = TRUE, cv_max = 0.35, conf = 0.95) {
   s <- s[is.finite(s$Quantity) & s$Quantity > 0, , drop = FALSE]
   lev <- sort(unique(s$Quantity))
@@ -231,10 +231,10 @@ qpcr_curve <- function(s, in_range = TRUE, cv_max = 0.35, conf = 0.95) {
        lod = lod, lloq = lloq, uloq = uloq, range_fit = in_range && length(rng) >= 3, conf = conf)
 }
 
-#' Quantity (and prediction interval) for a mean Cq of k replicate wells, by inverse
-#' prediction from the standard curve (Draper & Smith 1998, ch. 3.2). The PI accounts for
-#' scatter of individual measurements, so it is the right measure of precision for a
-#' reported quantity (MIQE 2.0).
+# Quantity (and prediction interval) for a mean Cq of k replicate wells, by inverse
+# prediction from the standard curve (Draper & Smith 1998, ch. 3.2). The PI accounts for
+# scatter of individual measurements, so it is the right measure of precision for a
+# reported quantity (MIQE 2.0).
 qpcr_interp <- function(cv, cq, k = 1) {
   x0 <- (cq - cv$intercept) / cv$slope
   se <- (cv$sigma / abs(cv$slope)) * sqrt(1 / k + 1 / cv$n_points + (cq - cv$ybar)^2 / (cv$slope^2 * cv$Sxx))
@@ -242,7 +242,7 @@ qpcr_interp <- function(cv, cq, k = 1) {
   data.frame(quantity = 10^x0, pi_lo = 10^(x0 - tq * se), pi_hi = 10^(x0 + tq * se))
 }
 
-#' Confidence and prediction bands for the standard-curve plot
+# Confidence and prediction bands for the standard-curve plot
 qpcr_curve_bands <- function(cv, n = 60) {
   xs <- seq(min(log10(cv$all$Quantity)), max(log10(cv$all$Quantity)), length.out = n)
   nd <- data.frame(Quantity = 10^xs)
@@ -252,15 +252,15 @@ qpcr_curve_bands <- function(cv, n = 60) {
 }
 
 # Reference genes ------------------------------------------------------------------------
-#' geNorm M (Vandesompele et al. 2002): for each reference gene, the mean SD of its log2
-#' ratios with every other reference gene. L = samples x genes matrix of log2 quantities.
+# geNorm M (Vandesompele et al. 2002): for each reference gene, the mean SD of its log2
+# ratios with every other reference gene. L = samples x genes matrix of log2 quantities.
 genorm_m <- function(L) {
   k <- ncol(L); V <- matrix(NA_real_, k, k, dimnames = list(colnames(L), colnames(L)))
   for (j in seq_len(k)) for (i in seq_len(k)) if (i != j) V[j, i] <- stats::sd(L[, j] - L[, i])
   rowMeans(V, na.rm = TRUE)
 }
 
-#' geNorm stepwise ranking (least stable removed first) and pairwise variation V n/n+1
+# geNorm stepwise ranking (least stable removed first) and pairwise variation V n/n+1
 genorm_rank <- function(L) {
   genes <- colnames(L); removed <- character(); steps <- list()
   cur <- L
@@ -288,7 +288,7 @@ qpcr_guess_refs <- function(genes) {
 
 qpcr_note <- function(level, text) data.frame(level = level, text = text, stringsAsFactors = FALSE)
 
-#' Run the whole MIQE 2.0 pipeline. d = standardised well table (qpcr_standardise()).
+# Run the whole MIQE 2.0 pipeline. d = standardised well table (qpcr_standardise()).
 run_qpcr <- function(d, opts = list()) {
   o <- utils::modifyList(QPCR_DEFAULTS, opts[!vapply(opts, is.null, TRUE)])
   v <- qpcr_validate(d)
@@ -330,7 +330,7 @@ run_qpcr <- function(d, opts = list()) {
       if (cv$pct < 90) add("warning", sprintf("%s: efficiency %.1f%% is below 90%%. Consider re-optimising primers, annealing temperature or Mg2+ concentration.", e$Gene, cv$pct))
       if (cv$orders < 4) add("info", sprintf("%s: the standard curve spans %.1f orders of magnitude; MIQE 2.0 recommends 4 to 5.", e$Gene, cv$orders))
       if (cv$min_reps < 3) add("info", sprintf("%s: some dilution levels have fewer than 3 replicate wells; MIQE 2.0 recommends at least 3.", e$Gene))
-      if (cv$r2 < 0.98) add("warning", sprintf("%s: standard curve R² = %.3f (below 0.98).", e$Gene, cv$r2))
+      if (cv$r2 < 0.98) add("warning", sprintf("%s: standard curve R\u00b2 = %.3f (below 0.98).", e$Gene, cv$r2))
     }
   }
   Emap <- stats::setNames(eff$E, eff$Gene)
@@ -562,11 +562,11 @@ run_qpcr <- function(d, opts = list()) {
 
 
 # Analysis plan --------------------------------------------------------------------------------
-#' Look at what the data contain and decide, step by step, what can be done and how it should be
-#' presented. Each step: status ("ideal", "ok", "limited", "missing"), what was found, what Plotwise
-#' will do, and how to present/report it. Follows MIQE 2.0, with the accepted fallbacks when an
-#' element was not measured (100% efficiency = 2^-ddCq, Livak & Schmittgen 2001; efficiencies from
-#' elsewhere = Pfaffl 2001; one reference gene; no statistics with n = 1).
+# Look at what the data contain and decide, step by step, what can be done and how it should be
+# presented. Each step: status ("ideal", "ok", "limited", "missing"), what was found, what Plotwise
+# will do, and how to present/report it. Follows MIQE 2.0, with the accepted fallbacks when an
+# element was not measured (100% efficiency = 2^-ddCq, Livak & Schmittgen 2001; efficiencies from
+# elsewhere = Pfaffl 2001; one reference gene; no statistics with n = 1).
 qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
   step <- function(Step, Status, Found, Plan, Present) data.frame(Step = Step, Status = Status, Found = Found, Plan = Plan, Present = Present, stringsAsFactors = FALSE)
   u <- d[d$Type == "Unknown" & d$Group != "", ]
@@ -578,17 +578,17 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
     st <- d[d$Type == "Standard" & d$Gene == g, ]
     cv <- if (nrow(st)) tryCatch(qpcr_curve(st, in_range), error = function(e) NULL) else NULL
     if (is.null(cv)) "none" else if (cv$pct < 90 || cv$pct > 110 || cv$r2 < 0.98) "curve_poor" else "curve" }, "")
-  if (all(src == "curve")) out[[1]] <- step("PCR efficiency", "ideal", "Standard curves for every gene, efficiencies 90–110%.",
-      "Efficiency from each curve (with 95% CI); Cq converted to efficiency-corrected quantities.", "Report each efficiency with its 95% CI, R², slope and the dilution range.")
+  if (all(src == "curve")) out[[1]] <- step("PCR efficiency", "ideal", "Standard curves for every gene, efficiencies 90\u2013110%.",
+      "Efficiency from each curve (with 95% CI); Cq converted to efficiency-corrected quantities.", "Report each efficiency with its 95% CI, R\u00b2, slope and the dilution range.")
   else if (all(src %in% c("curve", "curve_poor", "entered"))) out[[1]] <- step("PCR efficiency", "ok",
       sprintf("%s.", paste(c(if (any(src == "curve")) sprintf("Standard curves: %s", paste(genes[src == "curve"], collapse = ", ")),
-                             if (any(src == "curve_poor")) sprintf("curves outside 90–110%% or R² < 0.98: %s", paste(genes[src == "curve_poor"], collapse = ", ")),
+                             if (any(src == "curve_poor")) sprintf("curves outside 90\u2013110%% or R\u00b2 < 0.98: %s", paste(genes[src == "curve_poor"], collapse = ", ")),
                              if (any(src == "entered")) sprintf("efficiencies entered: %s", paste(genes[src == "entered"], collapse = ", "))), collapse = "; ")),
       "Efficiency-corrected quantities with the available efficiencies (Pfaffl model for entered values).",
-      "State where each efficiency came from (curve in this run, earlier validation, LinRegPCR, publication). Explain any efficiency outside 90–110%.")
+      "State where each efficiency came from (curve in this run, earlier validation, LinRegPCR, publication). Explain any efficiency outside 90\u2013110%.")
   else if (all(src == "none")) out[[1]] <- step("PCR efficiency", "limited", "No standard curves and no efficiencies entered.",
-      "100% efficiency is assumed for every gene, i.e. the 2^−ΔΔCq method (Livak & Schmittgen 2001). Enter efficiencies under 'PCR efficiencies' if you have them from a validation run or the literature.",
-      "Say that efficiencies were not measured and 100% was assumed (2^−ΔΔCq). Label the axis 'Relative expression (2^−ΔΔCq)'. Give per-sample ΔCq values as supplementary data. MIQE 2.0 discourages this shortcut, so treat small fold changes (< 2-fold) with caution.")
+      "100% efficiency is assumed for every gene, i.e. the 2^\u2212\u0394\u0394Cq method (Livak & Schmittgen 2001). Enter efficiencies under 'PCR efficiencies' if you have them from a validation run or the literature.",
+      "Say that efficiencies were not measured and 100% was assumed (2^\u2212\u0394\u0394Cq). Label the axis 'Relative expression (2^\u2212\u0394\u0394Cq)'. Give per-sample \u0394Cq values as supplementary data. MIQE 2.0 discourages this shortcut, so treat small fold changes (< 2-fold) with caution.")
   else out[[1]] <- step("PCR efficiency", "limited", sprintf("Efficiency known for %s; not for %s.", paste(genes[src != "none"], collapse = ", "), paste(genes[src == "none"], collapse = ", ")),
       "Known efficiencies are used; 100% is assumed for the others.", "Report which genes used measured and which assumed efficiencies.")
   # 2. reference genes
@@ -597,7 +597,7 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
   out[[2]] <- if (length(refs) >= 2 && length(moved)) step("Reference genes", "limited",
       sprintf("%d reference genes: %s. Their Cq differs between groups by up to %.1f cycles (%s).", length(refs), paste(refs, collapse = ", "), max(shift), paste(sprintf("%s %.1f", moved, shift[moved]), collapse = ", ")),
       "Normalise to their geometric mean, and report how much the normalisation factor differs between groups (tested when there are 2+ samples per group).",
-      "Show the reference genes' Cq per group (supplement). If equal RNA went into each RT, a shift means the references respond to the treatment: validate other reference genes, or report the targets also per µg RNA, and interpret fold changes smaller than the shift with caution.")
+      "Show the reference genes' Cq per group (supplement). If equal RNA went into each RT, a shift means the references respond to the treatment: validate other reference genes, or report the targets also per \u00b5g RNA, and interpret fold changes smaller than the shift with caution.")
     else if (length(refs) >= 2) step("Reference genes", "ideal", sprintf("%d reference genes: %s.", length(refs), paste(refs, collapse = ", ")),
       "Normalise to their geometric mean; check stability (geNorm M, CV) and that the normalisation factor does not change with the treatment.",
       "Name the reference genes, how they were validated (geNorm M/CV in this data set or a cited validation), and the normalisation method.")
@@ -606,7 +606,7 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
       "Justify the single reference gene (cite a validation in the same sample type and treatment). Report the reference gene's Cq per group (e.g. in the supplement) to show it is unaffected.")
     else step("Reference genes", "limited", "No reference gene selected.",
       if (any(d$Type == "Standard")) "Quantities are not normalised. Genes with a standard curve are also reported as absolute quantities (per reaction)." else "Quantities are not normalised; differences in RNA input or RT efficiency will appear as expression changes.",
-      "State how input was standardised instead (equal RNA mass per RT, equal cells, per µg or per volume) and report quantities in those units. Without normalisation, interpret only large differences.")
+      "State how input was standardised instead (equal RNA mass per RT, equal cells, per \u00b5g or per volume) and report quantities in those units. Without normalisation, interpret only large differences.")
   # 3. biological replicates
   nb <- tapply(u$Sample, u$Group, function(x) length(unique(x)))
   out[[3]] <- if (min(nb) >= 3) step("Biological replicates", "ideal", paste(sprintf("%s: %d", names(nb), nb), collapse = ", "),
@@ -634,7 +634,7 @@ qpcr_assess <- function(d, refs = NULL, eff_manual = list(), in_range = TRUE) {
   # 6. plates
   runs <- unique(u$Run); has_irc <- any(d$Type == "IRC")
   gene_runs <- tapply(u$Run, u$Gene, function(r) length(unique(r)))
-  out[[6]] <- if (length(runs) == 1) step("Plates", "ok", "All samples on one plate.", "No inter-run calibration needed.", "—")
+  out[[6]] <- if (length(runs) == 1) step("Plates", "ok", "All samples on one plate.", "No inter-run calibration needed.", "\u2014")
     else if (has_irc) step("Plates", "ok", sprintf("%d plates with an inter-run calibrator.", length(runs)), "Plates are aligned with the calibrator (Hellemans et al. 2007).", "Report the calibrator and the between-plate variation (reproducibility).")
     else if (all(gene_runs == 1)) step("Plates", "ok", sprintf("%d plates; each gene was run on a single plate (sample maximisation).", length(runs)), "No calibration needed for comparisons within a gene.", "Mention the plate layout.")
     else step("Plates", "limited", sprintf("%d plates without an inter-run calibrator.", length(runs)), "Plate differences cannot be removed; they add to (or bias) group differences.",
@@ -663,7 +663,7 @@ qpcr_sentences <- function(res) {
   }, "")
 }
 
-#' Methods paragraph for a manuscript, assembled from what was actually done.
+# Methods paragraph for a manuscript, assembled from what was actually done.
 qpcr_methods_text <- function(res) {
   e <- res$efficiency; curves <- res$curves
   ddcq <- identical(res$mode$eff, "assumed")
@@ -673,7 +673,7 @@ qpcr_methods_text <- function(res) {
     lv <- vapply(curves[e$Gene], function(cv) cv$n_levels, 0)
     sprintf("PCR efficiencies were estimated from %s-point dilution series of [describe the standard, e.g. purified PCR product, plasmid or pooled cDNA] measured in [n] replicate wells (efficiency = 10^(-1/slope) - 1); only dilution levels within the quantifiable range were used. Efficiencies (95%% CI) were: %s.",
             paste(unique(lv), collapse = "/"),
-            paste(sprintf("%s %.1f%% (%.1f to %.1f%%; R² = %.3f)", e$Gene, e$Efficiency, e$CI_lo, e$CI_hi, e$R2), collapse = "; "))
+            paste(sprintf("%s %.1f%% (%.1f to %.1f%%; R\u00b2 = %.3f)", e$Gene, e$Efficiency, e$CI_lo, e$CI_hi, e$R2), collapse = "; "))
   } else {
     sprintf("PCR efficiencies were %s.", paste(sprintf("%s %.1f%% (%s)", e$Gene, e$Efficiency,
       c("Standard curve" = "standard curve", "Entered by you" = "[state the source]", "Assumed (100%)" = "assumed, not measured")[e$Source]), collapse = "; "))
@@ -756,8 +756,8 @@ MIQE2_ITEMS <- data.frame(stringsAsFactors = FALSE,
     "Specificity (when measuring rare mutations, pathogen sequences etc.)")
 )
 
-#' Pre-fill the checklist: items Plotwise can document from the analysis get a draft answer
-#' (to be checked by the author); the rest are for the author to complete.
+# Pre-fill the checklist: items Plotwise can document from the analysis get a draft answer
+# (to be checked by the author); the rest are for the author to complete.
 miqe_checklist <- function(res) {
   ck <- MIQE2_ITEMS; ck$Provided <- ""; ck$`Description / location` <- ""; ck$`Filled by` <- ""
   set <- function(item, provided, text) {
@@ -812,15 +812,15 @@ miqe_checklist <- function(res) {
 qpcr_spec <- function(spec = list()) utils::modifyList(utils::modifyList(default_spec("column"),
   list(legend_pos = "none", base_size = 12, palette = "Colour-blind safe (Okabe-Ito)")), spec)
 
-#' Bar fill opacity in qPCR graphs: patterns opaque, outline-only empty, filled a little stronger
-#' than on the Graph page (bars stand alone, without a box behind them)
+# Bar fill opacity in qPCR graphs: patterns opaque, outline-only empty, filled a little stronger
+# than on the Graph page (bars stand alone, without a box behind them)
 qpcr_bar_alpha <- function(spec) if (identical(spec$fill_style, "pattern")) 1 else if (identical(spec$fill_style, "outline")) 0 else min(1, (spec$bar_alpha %||% 0.35) + 0.3)
-#' Per-group patterns (Graph-style "Patterns"), in group order
+# Per-group patterns (Graph-style "Patterns"), in group order
 qpcr_pattern_map <- function(spec, groups) {
   pt <- if (!is.null(spec$pattern_names)) unname(spec$pattern_names[groups]) else (spec$patterns %||% character())[seq_along(groups)]
   stats::setNames(ifelse(!is.na(pt) & pt %in% PATTERNS, pt, rep_len(PATTERN_CYCLE, length(groups))), groups)
 }
-#' Y limits from "Y min / Y max" (NULL = automatic); on a log axis only positive values make sense
+# Y limits from "Y min / Y max" (NULL = automatic); on a log axis only positive values make sense
 qpcr_ylim <- function(spec, log) {
   lo <- spec$y_min %||% NA; hi <- spec$y_max %||% NA
   if (log) { if (is.finite(lo) && lo <= 0) lo <- NA; if (is.finite(hi) && hi <= 0) hi <- NA; if (all(is.na(c(lo, hi)))) NULL else c(lo, hi) }
@@ -835,13 +835,13 @@ log2_breaks <- function(lims) {
 log2_labels <- function(x) ifelse(x >= 1, format(x, trim = TRUE, drop0trailing = TRUE), paste0("1/", format(1 / x, trim = TRUE, drop0trailing = TRUE)))
 
 qpcr_ylab <- function(res, what = "Relative expression") {
-  sprintf("%s%s (%s = 1)", what, if (identical(res$mode$eff, "assumed")) ", 2^−ΔΔCq" else "", res$control)
+  sprintf("%s%s (%s = 1)", what, if (identical(res$mode$eff, "assumed")) ", 2^\u2212\u0394\u0394Cq" else "", res$control)
 }
 
-#' Main figure. style = "dots" (every biological replicate + geometric mean) or "bars" (bar = geometric
-#' mean, with the replicates as points); error = "ci" (95% CI), "sd" (geometric SD) or "none"; axis =
-#' "log2" (bars start at 1 = control) or "linear" (bars start at 0). Error bars are never SEM of
-#' technical replicates, and are omitted automatically when a group has a single replicate.
+# Main figure. style = "dots" (every biological replicate + geometric mean) or "bars" (bar = geometric
+# mean, with the replicates as points); error = "ci" (95% CI), "sd" (geometric SD) or "none"; axis =
+# "log2" (bars start at 1 = control) or "linear" (bars start at 0). Error bars are never SEM of
+# technical replicates, and are omitted automatically when a group has a single replicate.
 qpcr_plot_expression <- function(res, spec = list(), genes = NULL, show_stars = TRUE, style = "dots", error = "ci", axis = "log2", show_points = TRUE) {
   spec <- qpcr_spec(spec)
   genes <- genes %||% res$targets
@@ -904,8 +904,8 @@ qpcr_plot_expression <- function(res, spec = list(), genes = NULL, show_stars = 
   p
 }
 
-#' Fold change vs control for every target gene on a log2 axis: points or bars starting at 1,
-#' with 95% CIs (omitted when there were too few replicates for a CI).
+# Fold change vs control for every target gene on a log2 axis: points or bars starting at 1,
+# with 95% CIs (omitted when there were too few replicates for a CI).
 qpcr_plot_foldchange <- function(res, spec = list(), genes = NULL, style = "points") {
   spec <- qpcr_spec(utils::modifyList(list(legend_pos = "right"), spec))
   st <- res$stats
@@ -930,13 +930,13 @@ qpcr_plot_foldchange <- function(res, spec = list(), genes = NULL, style = "poin
                                         else stats::setNames(cols[seq_len(k)], levels(st$Group))) +
     ggplot2::scale_x_continuous(breaks = seq_along(gl), labels = gl, expand = ggplot2::expansion(add = 0.5)) +
     ggplot2::scale_y_continuous(transform = "log2", breaks = log2_breaks, labels = log2_labels, limits = qpcr_ylim(spec, TRUE), oob = scales::oob_keep) +
-    ggplot2::labs(x = NULL, y = spec$y_title %||% sprintf("Fold change vs %s%s%s", res$control, if (identical(res$mode$eff, "assumed")) " (2^−ΔΔCq)" else "",
+    ggplot2::labs(x = NULL, y = spec$y_title %||% sprintf("Fold change vs %s%s%s", res$control, if (identical(res$mode$eff, "assumed")) " (2^\u2212\u0394\u0394Cq)" else "",
                                                         if (any(is.finite(st$FC_lo))) " (95% CI)" else ""), colour = NULL, fill = NULL)
   apply_theme(p, spec) + ggplot2::theme(axis.text.x = ggplot2::element_text(face = "italic"))
 }
 
-#' Absolute quantities (genes with a standard curve): each biological replicate's quantity per
-#' reaction (log10 axis) with the geometric mean.
+# Absolute quantities (genes with a standard curve): each biological replicate's quantity per
+# reaction (log10 axis) with the geometric mean.
 qpcr_plot_absolute <- function(res, spec = list(), genes = NULL) {
   if (is.null(res$absolute)) stop("No standard curves, so no absolute quantities.", call. = FALSE)
   spec <- qpcr_spec(spec)
@@ -956,7 +956,7 @@ qpcr_plot_absolute <- function(res, spec = list(), genes = NULL) {
   apply_theme(p, spec) + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold.italic", size = spec$base_size))
 }
 
-#' Standard curves: points, fit, 95% confidence band (dark) and prediction band (light)
+# Standard curves: points, fit, 95% confidence band (dark) and prediction band (light)
 qpcr_plot_curves <- function(res, spec = list(), genes = NULL) {
   spec <- qpcr_spec(spec)
   genes <- genes %||% names(res$curves)
@@ -965,7 +965,7 @@ qpcr_plot_curves <- function(res, spec = list(), genes = NULL) {
     data.frame(Gene = g, Quantity = a$Quantity, Cq = a$Cq, Used = ifelse(a$Quantity %in% cv$levels$Quantity[cv$levels$used], "Used for the fit", "Outside quantifiable range")) }))
   bands <- do.call(rbind, lapply(genes, function(g) cbind(Gene = g, qpcr_curve_bands(res$curves[[g]]))))
   lab <- do.call(rbind, lapply(genes, function(g) { cv <- res$curves[[g]]
-    data.frame(Gene = g, label = sprintf("Cq = %.2f log10(Q) + %.2f\nE = %.1f%% (95%% CI %.1f–%.1f)\nR² = %.4f",
+    data.frame(Gene = g, label = sprintf("Cq = %.2f log10(Q) + %.2f\nE = %.1f%% (95%% CI %.1f\u2013%.1f)\nR\u00b2 = %.4f",
                                          cv$slope, cv$intercept, cv$pct, cv$pct_lo, cv$pct_hi, cv$r2)) }))
   p <- ggplot2::ggplot() +
     ggplot2::geom_ribbon(data = bands, ggplot2::aes(x = Quantity, ymin = pi_lo, ymax = pi_hi), fill = "#2457C5", alpha = 0.10) +
@@ -982,7 +982,7 @@ qpcr_plot_curves <- function(res, spec = list(), genes = NULL) {
     ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold.italic"))
 }
 
-#' geNorm M per reference gene with the 0.5 / 1.0 guide lines
+# geNorm M per reference gene with the 0.5 / 1.0 guide lines
 qpcr_plot_refs <- function(res, spec = list()) {
   ri <- res$ref_info; if (is.null(ri)) stop("Reference-gene stability needs at least two reference genes.", call. = FALSE)
   spec <- qpcr_spec(spec)
@@ -1013,10 +1013,10 @@ qpcr_plot_refs <- function(res, spec = list()) {
 }
 
 # Example ----------------------------------------------------------------------------------
-#' Simulated teaching data set built to show every MIQE 2.0 element: heat-shock response in
-#' a cell line, 3 groups x 4 biological replicates x 3 technical replicates, two target genes,
-#' three candidate reference genes (one slightly heat-responsive), ten-fold standard curves,
-#' NTC and no-RT controls, and two plates joined by an inter-run calibrator.
+# Simulated teaching data set built to show every MIQE 2.0 element: heat-shock response in
+# a cell line, 3 groups x 4 biological replicates x 3 technical replicates, two target genes,
+# three candidate reference genes (one slightly heat-responsive), ten-fold standard curves,
+# NTC and no-RT controls, and two plates joined by an inter-run calibrator.
 qpcr_example <- function() {
   old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = globalenv()))
@@ -1061,6 +1061,6 @@ qpcr_example <- function() {
 
 QPCR_EXAMPLE_INFO <- list(
   label = "Heat-shock response in a human cell line (simulated teaching data)",
-  what = "HSPA1A and DNAJB1 after 1 h and 4 h at 42 °C vs 37 °C; 4 biological × 3 technical replicates; ACTB, GAPDH and RPL13A as candidate reference genes; standard curves, NTC and no-RT controls; two plates linked by an inter-run calibrator.",
+  what = "HSPA1A and DNAJB1 after 1 h and 4 h at 42 \u00b0C vs 37 \u00b0C; 4 biological \u00d7 3 technical replicates; ACTB, GAPDH and RPL13A as candidate reference genes; standard curves, NTC and no-RT controls; two plates linked by an inter-run calibrator.",
   source = "Simulated by Plotwise with realistic efficiencies, Poisson sampling at low copy numbers and plate-specific threshold offsets. Not real measurements: use it to learn the workflow, not as evidence."
 )

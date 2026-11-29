@@ -20,11 +20,26 @@
 DESIGN_DEFAULT <- list(value = "unit", unit_name = "unit", sub_name = "measurement", declared = FALSE)
 NESTED_MIN_UNITS <- 3L     # fewer units than this in a group: descriptive output only
 
-#' The table's design, with defaults filled in
+# The table's design, with defaults filled in
 table_design <- function(tbl) utils::modifyList(DESIGN_DEFAULT, tbl$design %||% list())
 
-#' Record what one value represents. For a Column table declared as sub-sampled, the table is
-#' converted to the nested layout (the user then fills in which unit each value came from).
+#' Declare what one value is
+#'
+#' Records the experimental unit: whether each value comes from a different, independently
+#' treated unit (`"unit"`) or several values come from the same unit (`"subsample"`). A column
+#' table declared as sub-sampled is converted to a nested table (Group, Unit, Value), whose Unit
+#' column then has to be filled in. [run_analysis()] refuses to treat declared sub-samples as
+#' independent unless a reason is given in `opts$override_reason`.
+#'
+#' @param tbl A `pw_table`.
+#' @param value `"unit"` or `"subsample"`.
+#' @param unit_name What one unit is (for example `"mouse"`, `"culture"`).
+#' @param sub_name What the repeated values within a unit are (for example `"cell"`, `"well"`).
+#' @return The table with its `design` set.
+#' @examples
+#' tb <- declare_design(example_table("plantgrowth"), "unit", unit_name = "plant")
+#' tb$design
+#' @export
 declare_design <- function(tbl, value = c("unit", "subsample"), unit_name = NULL, sub_name = NULL) {
   value <- match.arg(value)
   d <- table_design(tbl)
@@ -37,7 +52,7 @@ declare_design <- function(tbl, value = c("unit", "subsample"), unit_name = NULL
   tbl
 }
 
-#' Nested table -> long data.frame(group, unit, value, .row, .col). Blank rows dropped.
+# Nested table -> long data.frame(group, unit, value, .row, .col). Blank rows dropped.
 nested_long <- function(tbl) {
   d <- tbl$data
   if (ncol(d) < 3) stop("A nested table needs three columns: Group, Unit and Value.", call. = FALSE)
@@ -50,8 +65,8 @@ nested_long <- function(tbl) {
   out
 }
 
-#' Column table (one column per group) -> nested table. The Unit column is filled from
-#' `units` if given (a vector as long as the number of rows), otherwise left for the user.
+# Column table (one column per group) -> nested table. The Unit column is filled from
+# `units` if given (a vector as long as the number of rows), otherwise left for the user.
 column_to_nested <- function(tbl, units = NULL) {
   d <- tbl$data
   rows <- list()
@@ -65,7 +80,20 @@ column_to_nested <- function(tbl, units = NULL) {
   list(type = "nested", paired = FALSE, data = out, design = utils::modifyList(table_design(tbl), list(value = "subsample")))
 }
 
-#' One row per unit (and group): the mean of its sub-samples, how many there were, and their SD.
+#' One value per experimental unit
+#'
+#' Averages the sub-samples of each unit in a nested table, the default way Plotwise avoids
+#' pseudoreplication. The number of sub-samples and their SD are kept for reporting.
+#'
+#' @param x A nested `pw_table`, or a data frame with columns `group`, `unit` and `value`.
+#' @param fun The summary of each unit's values (default [mean()]).
+#' @return A data frame with `group`, `unit`, `value`, `n_sub` and `sd_sub`, one row per unit.
+#' @examples
+#' cells <- data.frame(Genotype = rep(c("WT", "KO"), each = 6),
+#'                     Mouse = rep(paste("Mouse", 1:6), each = 2),
+#'                     Length = c(51, 48, 55, 47, 50, 52, 41, 44, 40, 45, 43, 39))
+#' aggregate_to_units(pw_table(cells, "nested", unit = "mouse", subsample = "cell"))
+#' @export
 aggregate_to_units <- function(x, fun = mean) {
   l <- if (is.data.frame(x)) x else nested_long(x)
   key <- interaction(l$group, l$unit, drop = TRUE, lex.order = TRUE)
@@ -79,8 +107,8 @@ aggregate_to_units <- function(x, fun = mean) {
   out[order(out$group, out$unit), , drop = FALSE]
 }
 
-#' How units relate to groups: "independent" (each unit in one group), "crossed" (each unit in
-#' every group: paired / repeated measures) or "partial" (some units in several groups).
+# How units relate to groups: "independent" (each unit in one group), "crossed" (each unit in
+# every group: paired / repeated measures) or "partial" (some units in several groups).
 nested_structure <- function(x) {
   l <- if (is.data.frame(x)) x else nested_long(x)
   per_unit <- tapply(as.character(l$group), l$unit, function(g) length(unique(g)))
@@ -88,19 +116,19 @@ nested_structure <- function(x) {
   if (all(per_unit == 1)) "independent" else if (all(per_unit == k)) "crossed" else "partial"
 }
 
-#' Units per group and sub-samples per group (for reporting: n = 4 animals (37 cells))
+# Units per group and sub-samples per group (for reporting: n = 4 animals (37 cells))
 nested_counts <- function(tbl) {
   l <- nested_long(tbl); a <- aggregate_to_units(l)
   data.frame(Group = levels(l$group),
              Units = as.integer(table(factor(a$group, levels = levels(l$group)))),
              `Sub-samples` = as.integer(table(l$group)),
              `Sub-samples per unit (range)` = vapply(levels(l$group), function(g) { n <- a$n_sub[a$group == g]
-               if (!length(n)) "" else if (min(n) == max(n)) as.character(n[1]) else sprintf("%d–%d", min(n), max(n)) }, ""),
+               if (!length(n)) "" else if (min(n) == max(n)) as.character(n[1]) else sprintf("%d\u2013%d", min(n), max(n)) }, ""),
              check.names = FALSE, row.names = NULL)
 }
 
-#' Unit means as an ordinary Column table. Independent units: one column per group.
-#' Crossed units: one row per unit (paired = TRUE), keeping only units measured in every group.
+# Unit means as an ordinary Column table. Independent units: one column per group.
+# Crossed units: one row per unit (paired = TRUE), keeping only units measured in every group.
 units_to_column <- function(tbl) {
   l <- nested_long(tbl); a <- aggregate_to_units(l); st <- nested_structure(l)
   lv <- levels(l$group)
@@ -120,24 +148,24 @@ units_to_column <- function(tbl) {
   out
 }
 
-#' Unpaired tests have a paired / repeated-measures counterpart for units measured in every group
+# Unpaired tests have a paired / repeated-measures counterpart for units measured in every group
 PAIRED_EQUIVALENT <- c(welch_t = "paired_t", student_t = "paired_t", mann_whitney = "wilcoxon_paired",
                        anova = "rm_anova", welch_anova = "rm_anova", anova_dunnett = "rm_anova", kruskal = "friedman")
 
-#' "1 cell", "2 cells", "3 wells", "4 colonies"
+# "1 cell", "2 cells", "3 wells", "4 colonies"
 PLURAL_IRREGULAR <- c(mouse = "mice", person = "people", child = "children", fish = "fish", sheep = "sheep", deer = "deer",
                       leaf = "leaves", calf = "calves", tooth = "teeth", foot = "feet", goose = "geese", louse = "lice", ox = "oxen",
                       series = "series", species = "species", nucleus = "nuclei", larva = "larvae", embryo = "embryos")
 plural_word <- function(n, w) if (n == 1) w else if (tolower(w) %in% names(PLURAL_IRREGULAR)) PLURAL_IRREGULAR[[tolower(w)]] else if (grepl(" ", w)) sub("(\\S+)$", plural_word(2, sub(".* ", "", w)), w) else if (grepl("(s|x|ch|sh)$", w)) paste0(w, "es") else if (grepl("[^aeiou]y$", w)) sub("y$", "ies", w) else paste0(w, "s")
 
-#' Plain-language n: "4 animals (37 cells)"
+# Plain-language n: "4 animals (37 cells)"
 n_units_phrase <- function(units, subs, design)
   sprintf("%d %s (%d %s)", units, plural_word(units, design$unit_name), subs, plural_word(subs, design$sub_name))
 
-#' Run an analysis on a nested table.
-#'   opts$level = "unit" (default: tests on unit means), "mixed" (or test = "mixed_model"),
-#'   or "subsample" (override: the test treats every sub-sample as independent; needs
-#'   opts$override_reason).
+# Run an analysis on a nested table.
+#   opts$level = "unit" (default: tests on unit means), "mixed" (or test = "mixed_model"),
+#   or "subsample" (override: the test treats every sub-sample as independent; needs
+#   opts$override_reason).
 run_nested <- function(tbl, test, opts = list()) {
   alpha <- opts$alpha %||% 0.05
   design <- table_design(tbl)
@@ -198,7 +226,7 @@ run_nested <- function(tbl, test, opts = list()) {
   res
 }
 
-#' Sentence for the write-up: what n means
+# Sentence for the write-up: what n means
 nested_report_n <- function(counts, design, paired = FALSE) {
   sprintf("Each value analysed was the mean of the %s from one %s%s (%s).", plural_word(2, design$sub_name), design$unit_name,
           if (paired) sprintf(", and the same %s were measured in every group", plural_word(2, design$unit_name)) else "",
@@ -206,7 +234,7 @@ nested_report_n <- function(counts, design, paired = FALSE) {
                         counts$`Sub-samples`, vapply(counts$`Sub-samples`, plural_word, "", design$sub_name)), collapse = "; "))
 }
 
-#' Descriptive table of unit means: "n" becomes "n (lots)" plus the number of sub-samples
+# Descriptive table of unit means: "n" becomes "n (lots)" plus the number of sub-samples
 nested_relabel_desc <- function(desc, counts, design) {
   if (is.null(desc) || !all(c("Group", "n") %in% names(desc))) return(desc)
   i <- match(desc$Group, counts$Group)
@@ -215,19 +243,19 @@ nested_relabel_desc <- function(desc, counts, design) {
   desc
 }
 
-#' Extra result tabs: units per group, and the value of every unit
+# Extra result tabs: units per group, and the value of every unit
 nested_tables <- function(a, counts, design) {
   um <- data.frame(Group = a$group, Unit = a$unit, Mean = a$value, `Sub-samples` = a$n_sub, `SD within unit` = a$sd_sub, check.names = FALSE)
   names(um)[2] <- tools::toTitleCase(design$unit_name); names(um)[4] <- tools::toTitleCase(plural_word(2, design$sub_name))
   stats::setNames(list(counts, um), c("Units and sub-samples", sprintf("%s means", tools::toTitleCase(design$unit_name))))
 }
 
-#' The override is always stated in the write-up, before the result
+# The override is always stated in the write-up, before the result
 override_report <- function(n_values, n_units, design, reason)
   sprintf("[Caution: this analysis treats all %d %s as independent observations, although they come from %d %s (pseudoreplication; reason given: \"%s\"). The p value and confidence interval are therefore likely too optimistic.]",
           n_values, plural_word(n_values, design$sub_name), n_units, plural_word(n_units, design$unit_name), reason)
 
-#' Descriptives for nested data: per group, unit means summarised over units, plus counts
+# Descriptives for nested data: per group, unit means summarised over units, plus counts
 nested_describe <- function(tbl, alpha = 0.05) {
   design <- table_design(tbl)
   a <- aggregate_to_units(tbl); counts <- nested_counts(tbl)
@@ -238,13 +266,13 @@ nested_describe <- function(tbl, alpha = 0.05) {
   s <- sprintf("%s: mean %s (SD between %ss %s), n = %s.", desc$Group, fmt_num(desc$`Mean of unit means`), design$unit_name,
                fmt_num(desc$`SD between units`), mapply(function(u, s) n_units_phrase(u, s, design), desc$Units, desc$`Sub-samples`))
   new_result("describe", descriptives = desc, summary = s,
-             report = paste(sprintf("%s: %s ± %s (mean ± SD of %s means, n = %s)", desc$Group, fmt_num(desc$`Mean of unit means`),
+             report = paste(sprintf("%s: %s \u00b1 %s (mean \u00b1 SD of %s means, n = %s)", desc$Group, fmt_num(desc$`Mean of unit means`),
                                     fmt_num(desc$`SD between units`), design$unit_name, mapply(function(u, s) n_units_phrase(u, s, design), desc$Units, desc$`Sub-samples`)), collapse = "; "))
 }
 
-#' Linear mixed model: value ~ group with a random intercept per unit (REML, nlme). When the
-#' same units appear in several groups and have sub-samples, the unit-by-group intercept is
-#' added (random = ~ 1 | unit/group). Denominator degrees of freedom: nlme's containment method.
+# Linear mixed model: value ~ group with a random intercept per unit (REML, nlme). When the
+# same units appear in several groups and have sub-samples, the unit-by-group intercept is
+# added (random = ~ 1 | unit/group). Denominator degrees of freedom: nlme's containment method.
 mixed_fit <- function(l) {
   st <- nested_structure(l)
   has_sub <- any(table(interaction(l$group, l$unit, drop = TRUE)) > 1)
@@ -271,7 +299,7 @@ run_mixed <- function(tbl, alpha = 0.05, opts = list()) {
   if (length(lv) == 2) {
     est <- tt[2, "Value"]; se <- tt[2, "Std.Error"]; dfx <- tt[2, "DF"]; tq <- stats::qt(1 - alpha / 2, dfx)
     main$Difference <- est; main$`CI lower` <- est - tq * se; main$`CI upper` <- est + tq * se
-    diff_txt <- sprintf("The estimated difference (%s − %s) is %s (95%% CI %s to %s).", lv[2], lv[1], fmt_num(est), fmt_num(est - tq * se), fmt_num(est + tq * se))
+    diff_txt <- sprintf("The estimated difference (%s \u2212 %s) is %s (95%% CI %s to %s).", lv[2], lv[1], fmt_num(est), fmt_num(est - tq * se), fmt_num(est + tq * se))
   } else if (identical(opts$posthoc, "none")) {
     diff_txt <- "Global F test only (pairwise comparisons were turned off)."
   } else {

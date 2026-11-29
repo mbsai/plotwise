@@ -12,27 +12,27 @@
 ic_key <- function(d, cols) do.call(paste, c(lapply(d[cols], function(v) as.character(v)), sep = "\r"))
 ic_plural <- function(n, word, words = paste0(word, "s")) sprintf("%s %s", format(n, big.mark = ","), if (n == 1) word else words)
 
-#' Columns that look like groups: text/factor columns with 2-10 distinct values
+# Columns that look like groups: text/factor columns with 2-10 distinct values
 ic_group_cols <- function(d, exclude = character()) {
   nm <- setdiff(names(d), exclude)
   nm[vapply(nm, function(c) { v <- d[[c]]; (is.character(v) || is.factor(v)) && length(unique(stats::na.omit(as.character(v)))) %in% 2:10 }, TRUE)]
 }
 
-#' Numeric values of some columns, missing values dropped (for "values kept" checks)
+# Numeric values of some columns, missing values dropped (for "values kept" checks)
 ic_values <- function(d, cols) {
   cols <- intersect(cols, names(d)); if (!length(cols)) return(numeric())
   v <- suppressWarnings(as.numeric(unlist(lapply(d[cols], function(x) if (is.numeric(x)) x else as.numeric(as.character(x))), use.names = FALSE)))
   sort(v[!is.na(v)])
 }
 
-#' Compare a table before and after a transformation.
-#'
-#' kind: "clean" (any cell-level change), "long" (wide to long), "wide" (long to wide).
-#' id_cols: columns that identify the experimental unit (animal, patient, sample), if known.
-#' value_cols / values_to: for "long", the stacked columns and the new value column.
-#' values_from / names_from: for "wide", the spread value column and the column giving new names.
-#' Returns list(table = data.frame(Check, Before, After, Status, Note), notes, status), where Status
-#' is "ok", "info" or "warn" and status is the worst of them.
+# Compare a table before and after a transformation.
+#
+# kind: "clean" (any cell-level change), "long" (wide to long), "wide" (long to wide).
+# id_cols: columns that identify the experimental unit (animal, patient, sample), if known.
+# value_cols / values_to: for "long", the stacked columns and the new value column.
+# values_from / names_from: for "wide", the spread value column and the column giving new names.
+# Returns list(table = data.frame(Check, Before, After, Status, Note), notes, status), where Status
+# is "ok", "info" or "warn" and status is the worst of them.
 transform_check <- function(before, after, kind = c("clean", "long", "wide"), id_cols = NULL,
                             value_cols = NULL, values_to = NULL, values_from = NULL, names_from = NULL, names_to = NULL) {
   kind <- match.arg(kind)
@@ -74,7 +74,7 @@ transform_check <- function(before, after, kind = c("clean", "long", "wide"), id
     key <- intersect(c(ids, names_to), names(after))
     if (length(key) >= 2) {
       dup <- sum(duplicated(ic_key(after, key)))
-      add(sprintf("Duplicate %s keys", paste(key, collapse = " × ")), "", dup, if (dup) "warn" else "ok",
+      add(sprintf("Duplicate %s keys", paste(key, collapse = " \u00d7 ")), "", dup, if (dup) "warn" else "ok",
           if (dup) "Some unit has two values for the same condition" else "One value per unit and condition")
     }
   } else if (kind == "wide" && !is.null(values_from) && values_from %in% names(before)) {
@@ -128,11 +128,11 @@ transform_check <- function(before, after, kind = c("clean", "long", "wide"), id
   list(table = tab, notes = notes, status = status)
 }
 
-#' One-line summary of a transform_check() result
+# One-line summary of a transform_check() result
 transform_check_summary <- function(chk) {
   w <- chk$table[chk$table$Status == "warn", , drop = FALSE]
   if (!nrow(w)) return("Checks passed: no units or measured values were lost or changed unexpectedly.")
-  paste("Check before using these data:", paste(sprintf("%s (%s)", w$Check, ifelse(nzchar(w$Note), w$Note, paste(w$Before, "→", w$After))), collapse = "; "))
+  paste("Check before using these data:", paste(sprintf("%s (%s)", w$Check, ifelse(nzchar(w$Note), w$Note, paste(w$Before, "\u2192", w$After))), collapse = "; "))
 }
 
 # ---- requests that are analysis decisions, not cleaning ------------------------------------
@@ -183,20 +183,20 @@ DECISION_TOPICS <- list(
     where = "none", refs = c("wasserstein2016"))
 )
 
-#' Decision topics whose keywords match a free-text query (case-insensitive substring match)
+# Decision topics whose keywords match a free-text query (case-insensitive substring match)
 decision_topics_match <- function(query) {
   q <- tolower(trimws(query %||% ""))
   if (nchar(q) < 3) return(character())
   names(Filter(function(t) any(vapply(t$keywords, function(k) grepl(k, q, fixed = TRUE) || grepl(q, k, fixed = TRUE), TRUE)), DECISION_TOPICS))
 }
 
-#' Plain-text where-to-go label for a decision topic
+# Plain-text where-to-go label for a decision topic
 decision_where_label <- function(where) switch(where,
   advisor = "Open the advisor (Analyze page)", design = "Declare the experimental unit (Data page)",
   qpcr = "Open the qPCR module", batch = "Open Batch correction", sensitivity = "Run an analysis, then 'Check robustness'", "")
 
-#' Quick Jump choices for the decision topics (ids "dec:<key>"); the label carries keywords so
-#' typing "outlier", "impute" or "normalise" finds them.
+# Quick Jump choices for the decision topics (ids "dec:<key>"); the label carries keywords so
+# typing "outlier", "impute" or "normalise" finds them.
 decision_choices <- function() {
   stats::setNames(paste0("dec:", names(DECISION_TOPICS)),
                   vapply(DECISION_TOPICS, function(t) sprintf("%s: needs a decision (%s)", t$title, paste(utils::head(t$keywords, 3), collapse = ", ")), ""))

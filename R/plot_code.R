@@ -263,7 +263,7 @@ pc_bracket_lines <- function(br_df, spec) {
   )
 }
 
-#' Generate a standalone ggplot2 R script reproducing the active graph
+# Generate a standalone ggplot2 R script reproducing the active graph
 plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png") {
   spec <- merge_spec(default_spec(tbl$type), spec)
   cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
@@ -936,7 +936,11 @@ plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png")
     )
     plot_lines <- paste0("p <- ggplot(sub_df, aes(group, value))", add_extra(layers))
   } else if (gt == "bland_altman") {
-    ba <- bland_altman_compute(tbl, 0.95)
+    tb <- tbl; tb$paired <- TRUE                                   # same pairs as plot_bland_altman()
+    long <- column_long(tb); g <- split(long$value, long$group)
+    if (length(g) < 2) stop("Bland-Altman plot needs at least two columns.", call. = FALSE)
+    bc <- ba_compute(g[[1]], g[[2]], 0.05)
+    ba <- list(df = data.frame(mean = bc$m, diff = bc$d), bias = bc$bias, loa_lo = bc$loa_lo, loa_hi = bc$loa_hi, nm = names(g)[1:2])
     setup <- c(pc_embed_df("df", ba$df),
                sprintf("bias <- %s; loa_lo <- %s; loa_hi <- %s", pc_q(ba$bias), pc_q(ba$loa_lo), pc_q(ba$loa_hi)))
     layers <- c(

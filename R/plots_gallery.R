@@ -2,7 +2,7 @@
 # Implemented exclusively with base R + ggplot2 (>= 3.5) + existing Plotwise imports.
 # Zero additional CRAN packages required.
 
-#' Deterministic horizontal beeswarm packing offsets within each group
+# Deterministic horizontal beeswarm packing offsets within each group
 pw_beeswarm_offsets <- function(y, width = 0.28, nbins = 28L, log_y = FALSE) {
   n <- length(y)
   if (n <= 1L) return(numeric(n))
@@ -40,7 +40,7 @@ pw_beeswarm_offsets <- function(y, width = 0.28, nbins = 28L, log_y = FALSE) {
   out
 }
 
-#' Ridgeline (joy) stacked kernel density plot across groups
+# Ridgeline (joy) stacked kernel density plot across groups
 plot_ridgeline <- function(tbl, spec, result = NULL) {
   long <- column_long(tbl)
   lv <- levels(long$group)
@@ -147,7 +147,7 @@ plot_ridgeline <- function(tbl, spec, result = NULL) {
   x_scale(p, spec)
 }
 
-#' Beeswarm plot (non-overlapping packed points + centre and error bar)
+# Beeswarm plot (non-overlapping packed points + centre and error bar)
 plot_beeswarm <- function(tbl, spec, result = NULL) {
   long <- column_long(tbl)
   lv <- levels(long$group)
@@ -204,7 +204,7 @@ plot_beeswarm <- function(tbl, spec, result = NULL) {
   y_scale(p, spec)
 }
 
-#' Lollipop plot (baseline stem + prominent endpoint + optional error bar / value labels)
+# Lollipop plot (baseline stem + prominent endpoint + optional error bar / value labels)
 plot_lollipop <- function(tbl, spec, result = NULL) {
   long <- column_long(tbl)
   lv <- levels(long$group)
@@ -279,7 +279,7 @@ plot_lollipop <- function(tbl, spec, result = NULL) {
   y_scale(p, spec, from_zero = isTRUE(spec$y_from_zero))
 }
 
-#' Empirical Cumulative Distribution Function (ECDF) plot
+# Empirical Cumulative Distribution Function (ECDF) plot
 plot_ecdf <- function(tbl, spec, result = NULL) {
   long <- column_long(tbl)
   lv <- levels(long$group)
@@ -301,7 +301,7 @@ plot_ecdf <- function(tbl, spec, result = NULL) {
   x_scale(p, spec)
 }
 
-#' Horizontal paired dumbbell plot comparing first two columns per subject/row
+# Horizontal paired dumbbell plot comparing first two columns per subject/row
 plot_dumbbell <- function(tbl, spec, result = NULL) {
   d <- tbl$data
   if (ncol(d) < 2L) stop("Dumbbell plots compare two paired columns (put Baseline in column 1 and Follow-up in column 2).", call. = FALSE)
@@ -369,7 +369,7 @@ plot_dumbbell <- function(tbl, spec, result = NULL) {
   x_scale(p, spec)
 }
 
-#' Ordered waterfall plot (individual subject change or % change from baseline)
+# Ordered waterfall plot (individual subject change or % change from baseline)
 plot_waterfall <- function(tbl, spec, result = NULL) {
   d <- tbl$data
   mode <- spec$waterfall_mode %||% "pct"
@@ -436,7 +436,7 @@ plot_waterfall <- function(tbl, spec, result = NULL) {
   y_scale(p, spec, from_zero = FALSE)
 }
 
-#' 2D kernel density contours + scatter overlay for XY data
+# 2D kernel density contours + scatter overlay for XY data
 plot_density_2d <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -476,7 +476,7 @@ plot_density_2d <- function(tbl, spec) {
   x_scale(y_scale(p, spec), spec)
 }
 
-#' Smooth LOESS curve + confidence band for XY data
+# Smooth LOESS curve + confidence band for XY data
 plot_loess <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -506,7 +506,7 @@ plot_loess <- function(tbl, spec) {
   x_scale(y_scale(p, spec), spec)
 }
 
-#' Shaded area curve for XY series
+# Shaded area curve for XY series
 plot_area <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -540,7 +540,7 @@ plot_area <- function(tbl, spec) {
   x_scale(y_scale(p, spec, from_zero = base_y == 0), spec)
 }
 
-#' Prominent local maxima finder for spectra / chromatograms
+# Prominent local maxima finder for spectra / chromatograms
 detect_spectrum_peaks <- function(x, y, max_peaks = 5L, min_prom = 0.05) {
   ok <- is.finite(x) & is.finite(y)
   x <- x[ok]; y <- y[ok]
@@ -572,7 +572,7 @@ detect_spectrum_peaks <- function(x, y, max_peaks = 5L, min_prom = 0.05) {
   utils::head(out, max(1L, as.integer(max_peaks %||% 5L)))
 }
 
-#' Spectral / chromatogram continuous trace with automatic peak detection and callouts
+# Spectral / chromatogram continuous trace with automatic peak detection and callouts
 plot_spectrum <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -654,7 +654,7 @@ plot_spectrum <- function(tbl, spec) {
   x_scale(y_scale(p, spec), spec)
 }
 
-#' Dual Y-axis overlay (e.g., FPLC chromatogram: UV absorbance left + Buffer-B gradient right)
+# Dual Y-axis overlay (e.g., FPLC chromatogram: UV absorbance left + Buffer-B gradient right)
 plot_dual_y <- function(tbl, spec) {
   d <- tbl$data
   x <- suppressWarnings(as.numeric(d[[1]]))
@@ -755,7 +755,7 @@ plot_dual_y <- function(tbl, spec) {
   p
 }
 
-#' Split polyline at exact Y threshold crossings so each segment carries one colour band
+# Split polyline at exact Y threshold crossings so each segment carries one colour band
 split_threshold_segments <- function(x, y, breaks) {
   ok <- is.finite(x) & is.finite(y)
   x <- x[ok]; y <- y[ok]
@@ -787,7 +787,7 @@ split_threshold_segments <- function(x, y, breaks) {
   do.call(rbind, segs)
 }
 
-#' Threshold-coloured continuous curve (AlphaFold pLDDT style or custom Y-value bands)
+# Threshold-coloured continuous curve (AlphaFold pLDDT style or custom Y-value bands)
 plot_threshold_line <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -838,7 +838,7 @@ plot_threshold_line <- function(tbl, spec) {
   x_scale(y_scale(p, spec), spec)
 }
 
-#' Nonlinear / sigmoidal XY curve fitting (Boltzmann Tm, MM, Hill, exponential, quadratic, 4PL)
+# Nonlinear / sigmoidal XY curve fitting (Boltzmann Tm, MM, Hill, exponential, quadratic, 4PL)
 plot_curve_fit <- function(tbl, spec) {
   l <- xy_long(tbl)
   lv <- levels(l$series)
@@ -968,7 +968,7 @@ plot_curve_fit <- function(tbl, spec) {
   x_scale(y_scale(p, spec), spec)
 }
 
-#' Cell summary heatmap for two-factor grouped data
+# Cell summary heatmap for two-factor grouped data
 plot_grouped_heatmap <- function(tbl, spec) {
   l <- grouped_long(tbl)
   nm <- attr(l, "names_ab")
@@ -1015,7 +1015,7 @@ plot_grouped_heatmap <- function(tbl, spec) {
   )
 }
 
-#' Balloon / bubble matrix plot for R x C contingency counts
+# Balloon / bubble matrix plot for R x C contingency counts
 plot_balloon <- function(tbl, spec) {
   m <- contingency_matrix(tbl)
   d <- data.frame(
@@ -1044,7 +1044,7 @@ plot_balloon <- function(tbl, spec) {
   )
 }
 
-#' Proportional Mosaic / Marimekko plot for R x C contingency tables
+# Proportional Mosaic / Marimekko plot for R x C contingency tables
 plot_mosaic <- function(tbl, spec) {
   m <- contingency_matrix(tbl)
   tot <- sum(m)
@@ -1113,7 +1113,7 @@ plot_mosaic <- function(tbl, spec) {
   )
 }
 
-#' Parallel coordinates profile plot for multivariable numeric panels
+# Parallel coordinates profile plot for multivariable numeric panels
 plot_parallel <- function(tbl, spec) {
   s <- multivariable_split(tbl)
   X <- s$numeric
@@ -1168,7 +1168,7 @@ plot_parallel <- function(tbl, spec) {
   y_scale(p, spec)
 }
 
-#' Radar / spider multi-axis profile plot (pure ggplot2 Cartesian polygons)
+# Radar / spider multi-axis profile plot (pure ggplot2 Cartesian polygons)
 plot_radar <- function(tbl, spec) {
   s <- multivariable_split(tbl)
   X <- s$numeric
@@ -1245,7 +1245,7 @@ plot_radar <- function(tbl, spec) {
 
 # Start-page Visual Plot Gallery catalogue & templates ----------------------------------
 
-#' Categorised catalogue of all publication plots for the Start-page Plot Gallery
+# Categorised catalogue of all publication plots for the Start-page Plot Gallery
 plot_gallery_start_meta <- function() {
   entry <- function(graph, type, label, desc, keywords = "", example = NULL,
                     test = NULL, goal = NULL, paired = FALSE, is_new = FALSE) {
@@ -1294,7 +1294,7 @@ plot_gallery_start_meta <- function() {
       entry("grouped_bar", "grouped", "Grouped bars", "Dodged summary bars across two factors", "grouped two factor bar chart", "toothgrowth", "twoway_anova", "twoway"),
       entry("grouped_box", "grouped", "Grouped boxes", "Two-factor boxplots side by side", "grouped two factor boxplot", "toothgrowth", "twoway_anova", "twoway"),
       entry("grouped_violin", "grouped", "Grouped violins", "Dodged density violins across two factors", "grouped two factor violin distribution", "toothgrowth", "twoway_anova", "twoway", is_new = TRUE),
-      entry("grouped_heatmap", "grouped", "Factor × factor tile heatmap", "Cell means and sample sizes as shaded tiles", "grouped heatmap matrix table summary", "toothgrowth", "twoway_anova", "twoway", is_new = TRUE),
+      entry("grouped_heatmap", "grouped", "Factor \u00d7 factor tile heatmap", "Cell means and sample sizes as shaded tiles", "grouped heatmap matrix table summary", "toothgrowth", "twoway_anova", "twoway", is_new = TRUE),
       entry("interaction", "grouped", "Interaction profile", "Cell means joined to reveal factor interplay", "interaction profile two way", "toothgrowth", "twoway_anova", "twoway"),
       entry("rm_spaghetti", "grouped", "Trajectories (spaghetti)", "Individual repeated profiles + group mean", "spaghetti repeated longitudinal mixed", "chick_mixed", "twoway_rm", "twoway"),
       entry("superplot", "nested", "SuperPlot (sub-samples + units)", "Small technical replicates + bold unit means", "superplot nested biological replicates animal cell", "oxide", "mixed_model", "compare")
@@ -1313,7 +1313,7 @@ plot_gallery_start_meta <- function() {
     ),
     "Survival & time-to-event" = list(
       entry("km", "survival", "Kaplan-Meier survival", "Step curves + number-at-risk table & censoring", "kaplan meier survival logrank censor at risk", "lung", "km_logrank", "km"),
-      entry("cum_incidence", "survival", "Cumulative incidence", "1 − survival event curve over follow-up", "cumulative incidence cif event risk", "lung", "km_logrank", "km"),
+      entry("cum_incidence", "survival", "Cumulative incidence", "1 \u2212 survival event curve over follow-up", "cumulative incidence cif event risk", "lung", "km_logrank", "km"),
       entry("rmst", "survival", "RMST shaded curve", "Restricted mean survival area up to tau", "rmst restricted mean survival tau", "aml", "rmst", "rmst"),
       entry("reverse_km", "survival", "Follow-up (reverse KM)", "Median observation / censoring follow-up curve", "reverse km follow up median censoring", "lung", "reverse_km", "km")
     ),
@@ -1327,7 +1327,7 @@ plot_gallery_start_meta <- function() {
       entry("prop_ci", "contingency", "Proportions + Wilson CI", "Outcome percentage trend with 95% intervals", "proportion wilson trend ci", "esoph_trend", "cochran_armitage", "trend")
     ),
     "Diagnostic tests, models & multivariable" = list(
-      entry("roc", "column", "ROC curve (biomarker)", "Sensitivity vs 1−specificity + Youden cut-off", "roc auc diagnostic biomarker cutoff", "pima", "roc", "roc"),
+      entry("roc", "column", "ROC curve (biomarker)", "Sensitivity vs 1\u2212specificity + Youden cut-off", "roc auc diagnostic biomarker cutoff", "pima", "roc", "roc"),
       entry("alluvial", "dataset", "Alluvial / Sankey (stages)", "Subjects flowing through 2+ categorical stages (e.g. stage at baseline \u2192 follow-up \u2192 outcome)", "alluvial sankey river flow stages transition categorical", "birthwt_reg", NULL, NULL, is_new = TRUE),
       entry("roc_compare", "dataset", "Compare two ROCs", "Overlay paired ROC curves with DeLong test", "roc compare delong two markers", "birthwt_reg", "roc_compare", "roc_compare"),
       entry("forest", "dataset", "Forest plot (OR / HR / beta)", "Adjusted regression effects with 95% CI", "forest plot regression odds hazard linear ratio", "birthwt_reg", "multi_linreg", "regression_multi"),
@@ -1337,7 +1337,7 @@ plot_gallery_start_meta <- function() {
       entry("pca_biplot", "multivariable", "PCA biplot", "Sample scores overlaid with variable vectors", "pca biplot loadings arrows vectors", "iris", "pca", "pca"),
       entry("pca_scree", "multivariable", "Scree plot", "Variance & cumulative variance across PCs", "scree variance explained eigenvalues", "iris", "pca", "pca"),
       entry("pca_loadings", "multivariable", "PC1 variable loadings", "Diverging bars of top feature contributions", "pca loadings contributions top variables", "iris", "pca", "pca"),
-      entry("volcano", "multivariable", "Volcano plot (omics)", "Log2 fold change vs −log10(p) with repelled labels", "volcano omics differential fdr fold change", "metabolites", "volcano", "volcano"),
+      entry("volcano", "multivariable", "Volcano plot (omics)", "Log2 fold change vs \u2212log10(p) with repelled labels", "volcano omics differential fdr fold change", "metabolites", "volcano", "volcano"),
       entry("heatmap", "multivariable", "Clustered heatmap", "Dendrogram-clustered rows/columns with group bar", "heatmap cluster dendrogram z-score gene", "metabolites", NULL, "pca"),
       entry("corr_heatmap", "multivariable", "Correlation matrix heatmap", "Triangular or full Pearson/Spearman r grid", "correlation matrix heatmap pearson spearman", "iris", "cronbach_alpha", "pca"),
       entry("parallel", "multivariable", "Parallel coordinates", "Multi-variable sample profiles + group means", "parallel coordinates profile multivariable zscore", "iris", NULL, "pca", is_new = TRUE),
@@ -1346,14 +1346,14 @@ plot_gallery_start_meta <- function() {
   )
 }
 
-#' Flat lookup table keyed by "<type>:<graph>" for Start-page plot picking
+# Flat lookup table keyed by "<type>:<graph>" for Start-page plot picking
 plot_gallery_start_lookup <- function() {
   groups <- plot_gallery_start_meta()
   flat <- unlist(groups, recursive = FALSE, use.names = FALSE)
   stats::setNames(flat, vapply(flat, `[[`, "", "key"))
 }
 
-#' Tailored pre-labelled blank starter table for any plot gallery item
+# Tailored pre-labelled blank starter table for any plot gallery item
 template_for_plot <- function(graph, type = "column") {
   n10 <- rep(NA_real_, 10)
   n12 <- rep(NA_real_, 12)
@@ -1416,11 +1416,11 @@ template_for_plot <- function(graph, type = "column") {
 }
 
 # ---- Sankey / alluvial flows --------------------------------------------------------------------
-#' Alluvial (Sankey-style) plot of 2+ categorical stages. `d` holds one factor per stage (in
-#' order) and `w` the weight of each row (1 per subject, or a count). Each stage is a stacked bar of
-#' its categories; ribbons between neighbouring stages are sized by the number moving from one
-#' category to the next. Ribbons are coloured by the category on the first stage (colour_by =
-#' "first"), the last stage ("last") or the stage they leave ("source").
+# Alluvial (Sankey-style) plot of 2+ categorical stages. `d` holds one factor per stage (in
+# order) and `w` the weight of each row (1 per subject, or a count). Each stage is a stacked bar of
+# its categories; ribbons between neighbouring stages are sized by the number moving from one
+# category to the next. Ribbons are coloured by the category on the first stage (colour_by =
+# "first"), the last stage ("last") or the stage they leave ("source").
 alluvial_layout <- function(d, w, key = NULL, gap = 0.03, bar_w = 0.18) {
   # key: colour of each row (e.g. its first-stage category); flows are split by key so every
   # ribbon keeps one colour along the whole path
@@ -1447,7 +1447,7 @@ alluvial_layout <- function(d, w, key = NULL, gap = 0.03, bar_w = 0.18) {
   list(bars = do.call(rbind, bars), flows = do.call(rbind, flows), bar_w = bar_w, total = tot)
 }
 
-#' Ribbon polygons (sigmoid edges) for alluvial flows
+# Ribbon polygons (sigmoid edges) for alluvial flows
 alluvial_ribbons <- function(fl, bar_w, n = 30) {
   if (is.null(fl) || !nrow(fl)) return(NULL)
   t <- seq(0, 1, length.out = n); sm <- t * t * (3 - 2 * t)
@@ -1487,7 +1487,7 @@ plot_alluvial_df <- function(d, w, spec, stage_names = names(d), colour_by = "fi
   p
 }
 
-#' Sankey of a contingency table: rows -> columns, flows sized by the counts
+# Sankey of a contingency table: rows -> columns, flows sized by the counts
 plot_sankey_contingency <- function(tbl, spec) {
   m <- contingency_matrix(tbl)
   df <- expand.grid(Row = rownames(m), Column = colnames(m), stringsAsFactors = FALSE); df$n <- as.vector(m)
@@ -1497,7 +1497,7 @@ plot_sankey_contingency <- function(tbl, spec) {
   plot_alluvial_df(d, df$n, utils::modifyList(spec, list(alluvial_unit = "counts")), stage_names = stage, colour_by = spec$alluvial_colour %||% "first")
 }
 
-#' Alluvial of a dataset table: one row per subject, chosen categorical columns as stages
+# Alluvial of a dataset table: one row per subject, chosen categorical columns as stages
 alluvial_candidate_cols <- function(d) names(d)[vapply(d, function(v) { u <- length(unique(stats::na.omit(v))); u >= 2 && u <= 12 && (!is.numeric(v) || u <= 6) }, TRUE)]
 plot_alluvial_dataset <- function(tbl, spec) {
   d <- tbl$data; cols <- intersect(spec$alluvial_cols %||% character(), names(d))

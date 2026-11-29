@@ -26,14 +26,14 @@ run_roc <- function(tbl, alpha, opts = list()) {
                  auc, ci[1], min(1, ci[3]), auc_words(auc), o$names[1], o$names[2]),
          "AUC is the chance that a randomly chosen patient has a more abnormal value than a randomly chosen control: 0.5 = coin toss, 1.0 = perfect separation.",
          sprintf("%s values indicate %s.", if (higher) "Higher" else "Lower", o$names[2]))
-  rep <- sprintf("The ROC analysis showed an AUC of %.2f (95%% CI %.2f–%.2f, %s) for discriminating %s from %s.",
+  rep <- sprintf("The ROC analysis showed an AUC of %.2f (95%% CI %.2f\u2013%.2f, %s) for discriminating %s from %s.",
                  auc, ci[1], min(1, ci[3]), p_phrase(p), o$names[2], o$names[1])
   extra <- list(tables = list(), best = NULL, include_cutoff = inc_cut)
   if (inc_cut) {
     best <- pROC::coords(r, "best", best.method = "youden", ret = c("threshold", "sensitivity", "specificity"), transpose = FALSE)[1, ]
     allc <- pROC::coords(r, "all", ret = c("threshold", "sensitivity", "specificity"), transpose = FALSE)
     allc <- allc[is.finite(allc$threshold), ]
-    thr <- data.frame(Cutoff = paste(if (higher) "≥" else "≤", fmt_num(allc$threshold)),
+    thr <- data.frame(Cutoff = paste(if (higher) "\u2265" else "\u2264", fmt_num(allc$threshold)),
                       `Sensitivity %` = 100 * allc$sensitivity, `Specificity %` = 100 * allc$specificity,
                       `Likelihood ratio (+)` = ifelse(allc$specificity < 1, allc$sensitivity / (1 - allc$specificity), NA),
                       check.names = FALSE)
@@ -42,11 +42,11 @@ run_roc <- function(tbl, alpha, opts = list()) {
     main$`Specificity %` <- 100 * best$specificity
     s <- c(s,
            sprintf("Best cut-off (Youden index): %s %s gives sensitivity %.0f%% and specificity %.0f%%.",
-                   if (higher) "≥" else "≤", fmt_num(best$threshold), 100 * best$sensitivity, 100 * best$specificity),
+                   if (higher) "\u2265" else "\u2264", fmt_num(best$threshold), 100 * best$sensitivity, 100 * best$specificity),
            sig_sentence(p, alpha),
            "Choose the cut-off by clinical purpose: high sensitivity to rule a disease out (screening), high specificity to rule it in (confirmation). See the cut-off table.")
     rep <- paste(rep, sprintf("At the optimal cut-off of %s %s (Youden index), sensitivity was %.0f%% and specificity %.0f%%.",
-                              if (higher) "≥" else "≤", fmt_num(best$threshold), 100 * best$sensitivity, 100 * best$specificity))
+                              if (higher) "\u2265" else "\u2264", fmt_num(best$threshold), 100 * best$sensitivity, 100 * best$specificity))
     extra$tables <- list(`Cut-off table` = thr)
     extra$best <- best
   } else {
@@ -73,11 +73,11 @@ plot_roc <- function(tbl, spec, result) {
                                colour = col, shape = 21, fill = "white", stroke = 1.2)
   }
   p <- p + ggplot2::annotate("text", x = 98, y = 6, hjust = 1, size = spec$base_size / 3.4, family = spec$font_family,
-                             label = sprintf("AUC = %.3f (95%% CI %.3f–%.3f)", auc, ci[1], min(1, ci[3]))) +
+                             label = sprintf("AUC = %.3f (95%% CI %.3f\u2013%.3f)", auc, ci[1], min(1, ci[3]))) +
     ggplot2::scale_x_continuous(limits = c(0, 100), expand = ggplot2::expansion(mult = 0.01)) +
     ggplot2::scale_y_continuous(limits = c(0, 100), expand = ggplot2::expansion(mult = 0.01)) +
     ggplot2::coord_equal() +
-    ggplot2::labs(x = spec$x_title %||% "100% − Specificity%", y = spec$y_title %||% "Sensitivity%",
+    ggplot2::labs(x = spec$x_title %||% "100% \u2212 Specificity%", y = spec$y_title %||% "Sensitivity%",
                   caption = if (show_cut) "Open circle = best cut-off (Youden)" else NULL)
   p
 }
@@ -125,7 +125,7 @@ run_roc_compare <- function(tbl, opts = list(), alpha = 0.05) {
     Comparison = sprintf("%s \u2212 %s", v2, v1),
     `n (complete)` = rc$n_used,
     `AUC 1` = a1, `AUC 2` = a2,
-    `AUC difference (2 − 1)` = diff_auc, `CI lower` = dci[1], `CI upper` = dci[2],
+    "AUC difference (2 \u2212 1)" = diff_auc, `CI lower` = dci[1], `CI upper` = dci[2],
     `z (DeLong)` = z, `p value` = p, check.names = FALSE
   )
   indiv <- data.frame(
@@ -144,11 +144,11 @@ run_roc_compare <- function(tbl, opts = list(), alpha = 0.05) {
             v2, v1, diff_auc, dci[1], dci[2], z, p_phrase(p)),
     "Paired DeLong's test accounts for both markers being measured on the same subjects (correlated ROC curves; DeLong et al. 1988)."
   )
-  rep <- sprintf("Paired ROC comparison for %s = '%s' (n = %d) showed AUC = %.3f (95%% CI [%.3f, %.3f]) for %s and %.3f (95%% CI [%.3f, %.3f]) for %s; ΔAUC = %.3f (95%% CI [%.3f, %.3f], DeLong z = %.2f, %s).",
+  rep <- sprintf("Paired ROC comparison for %s = '%s' (n = %d) showed AUC = %.3f (95%% CI [%.3f, %.3f]) for %s and %.3f (95%% CI [%.3f, %.3f]) for %s; \u0394AUC = %.3f (95%% CI [%.3f, %.3f], DeLong z = %.2f, %s).",
                  rc$y, rc$event, rc$n_used, a1, ci1[1], min(1, ci1[3]), v1, a2, ci2[1], min(1, ci2[3]), v2,
                  diff_auc, dci[1], dci[2], z, p_phrase(p))
   new_result("roc_compare", main = main, p = p, summary = s, report = rep,
-             effect = list(name = "ΔAUC", value = diff_auc, size = ""),
+             effect = list(name = "\u0394AUC", value = diff_auc, size = ""),
              extra = list(tables = list(`Individual ROC curves` = indiv), rc = rc, dt = dt))
 }
 
@@ -158,7 +158,7 @@ plot_roc_compare <- function(tbl, spec, result = NULL) {
   mk_df <- function(r, nm) {
     a <- as.numeric(pROC::auc(r)); ci <- as.numeric(pROC::ci.auc(r, method = "delong"))
     d <- data.frame(fpr = 100 * (1 - r$specificities), tpr = 100 * r$sensitivities,
-                    Marker = sprintf("%s (AUC = %.3f, 95%% CI %.3f–%.3f)", nm, a, ci[1], min(1, ci[3])))
+                    Marker = sprintf("%s (AUC = %.3f, 95%% CI %.3f\u2013%.3f)", nm, a, ci[1], min(1, ci[3])))
     d[order(d$fpr, d$tpr), ]
   }
   df1 <- mk_df(rc$r1, rc$vars[1]); df2 <- mk_df(rc$r2, rc$vars[2])
@@ -175,6 +175,6 @@ plot_roc_compare <- function(tbl, spec, result = NULL) {
     ggplot2::scale_x_continuous(limits = c(0, 100), expand = ggplot2::expansion(mult = 0.01)) +
     ggplot2::scale_y_continuous(limits = c(0, 100), expand = ggplot2::expansion(mult = 0.01)) +
     ggplot2::coord_equal() +
-    ggplot2::labs(x = spec$x_title %||% "100% − Specificity%", y = spec$y_title %||% "Sensitivity%",
+    ggplot2::labs(x = spec$x_title %||% "100% \u2212 Specificity%", y = spec$y_title %||% "Sensitivity%",
                   caption = sprintf("Outcome: %s = '%s' (n = %d).", rc$y, rc$event, rc$n_used))
 }

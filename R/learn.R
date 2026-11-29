@@ -30,8 +30,8 @@ LESSONS <- list(
     title = "SD, SEM or 95% CI: which error bar?", icon = "arrows-up-down",
     idea = "SD describes how variable the measurements are; SEM and the 95% CI describe how precisely you know the mean.",
     body = c("The standard deviation (SD) tells you how spread out the individual values are. It does not get smaller when you collect more data; it settles at the true variability.",
-             "The standard error of the mean (SEM = SD / √n) tells you how precisely the mean is estimated. It shrinks as n grows, so it always looks smaller than the SD.",
-             "The 95% confidence interval (roughly mean ± 2 SEM for moderate n, wider for small n) is the most useful way to show precision. Always say in the legend which one you plotted."),
+             "The standard error of the mean (SEM = SD / \u221an) tells you how precisely the mean is estimated. It shrinks as n grows, so it always looks smaller than the SD.",
+             "The 95% confidence interval (roughly mean \u00b1 2 SEM for moderate n, wider for small n) is the most useful way to show precision. Always say in the legend which one you plotted."),
     demo_note = "The same data with three different error bars. Increase n: the SD stays about the same, the SEM and CI shrink.",
     controls = list(ctl_slider("n", "Sample size n", 3, 100, 8)),
     mistake = "Plotting SEM because it looks tidier, without saying so, so that readers think the data vary less than they do.",
@@ -128,7 +128,7 @@ LESSONS <- list(
     plotwise = "Plotwise recommends an overall test followed by adjusted pairwise comparisons, and uses the false discovery rate for volcano analyses. The '?' next to each bundle explains why the two parts go together.",
     quiz = list(q = "You run 20 independent tests where nothing truly differs. About how many will have p < 0.05?",
                 options = c("None", "About 1", "About 5"), correct = "About 1",
-                explain = "20 × 0.05 = 1. The chance that at least one is 'significant' is about 64%."),
+                explain = "20 \u00d7 0.05 = 1. The chance that at least one is 'significant' is about 64%."),
     refs = c("benjamini1995", "holm", "motulsky_ib"),
     try = list(label = "Open a three-group example (ANOVA + Tukey)", example = "plantgrowth")),
 
@@ -138,7 +138,7 @@ LESSONS <- list(
     body = c("Power depends on the size of the effect, the variability, the sample size and the significance level. Small studies have low power: they often miss real effects.",
              "Small studies that do find p < 0.05 tend to overestimate the effect, because only the lucky, exaggerated results cross the threshold. This contributes to findings that fail to replicate.",
              "Decide the smallest effect that would matter, estimate the variability from pilot data or the literature, and calculate n for about 80% power before collecting data."),
-    demo_note = "Power of a two-sided t test (α = 0.05) as n per group increases, for the chosen effect size.",
+    demo_note = "Power of a two-sided t test (\u03b1 = 0.05) as n per group increases, for the chosen effect size.",
     controls = list(ctl_slider("d", "Effect size you want to detect (Cohen's d)", 0.2, 2, 0.8, 0.1),
                     ctl_slider("n", "n per group", 2, 100, 10)),
     mistake = "Choosing n = 3 per group because that is what the lab always does, then concluding 'no effect' from p > 0.05.",
@@ -157,8 +157,8 @@ LESSONS <- list(
              "Dot plots (with mean or median), box plots and violin plots show the distribution. With small samples, show every point.",
              "When there are several measurements per unit, a SuperPlot shows each measurement coloured by its unit and the unit means used for the statistics."),
     demo_note = "Four data sets with exactly the same mean and SD (n = 12 each). The bar graph cannot tell them apart; the dot plot can.",
-    controls = list(ctl_select("view", "Graph", c("Bar ± SD" = "bar", "Every point" = "dots"))),
-    mistake = "Showing a bar ± SEM for n = 4 per group.",
+    controls = list(ctl_select("view", "Graph", c("Bar \u00b1 SD" = "bar", "Every point" = "dots"))),
+    mistake = "Showing a bar \u00b1 SEM for n = 4 per group.",
     plotwise = "Plotwise's default graphs show every data point, offer box, violin and SuperPlots, and add significance brackets from the analysis you ran.",
     quiz = list(q = "Why can a bar graph of means mislead?",
                 options = c("It hides how the individual values are distributed", "Bars are hard to colour", "Means cannot be shown as bars"),
@@ -168,7 +168,7 @@ LESSONS <- list(
     try = list(label = "Open an example and choose a graph type", example = "plantgrowth"))
 )
 
-#' Run an expression with a fixed seed and restore the user's random-number state afterwards
+# Run an expression with a fixed seed and restore the user's random-number state afterwards
 learn_with_seed <- function(seed, expr) {
   had <- exists(".Random.seed", envir = globalenv())
   old <- if (had) get(".Random.seed", envir = globalenv()) else NULL
@@ -180,13 +180,13 @@ learn_with_seed <- function(seed, expr) {
 learn_theme <- function() ggplot2::theme_classic(base_size = 13) +
   ggplot2::theme(plot.title = ggplot2::element_text(face = "bold", size = 13), legend.position = "bottom")
 
-#' Default parameter values for a lesson's demo
+# Default parameter values for a lesson's demo
 learn_defaults <- function(id) {
   ctl <- LESSONS[[id]]$controls
   stats::setNames(lapply(ctl, function(c) if (c$kind == "slider") c$value else unname(c$selected)), vapply(ctl, `[[`, "", "id"))
 }
 
-#' Run a lesson's demo. Returns list(plot = ggplot, text = character()).
+# Run a lesson's demo. Returns list(plot = ggplot, text = character()).
 learn_demo <- function(id, p = list(), seed = 1) {
   p <- utils::modifyList(learn_defaults(id), p)
   learn_with_seed(seed, switch(id,
@@ -229,7 +229,7 @@ demo_spread <- function(p) {
     ggplot2::geom_point(data = bars, ggplot2::aes(Type, (lo + hi) / 2), size = 3.5) +
     ggplot2::scale_colour_manual(values = c("#0072B2", "#D55E00", "#009E73")) +
     ggplot2::labs(x = NULL, y = "Measurement", title = sprintf("The same %d values, three error bars", n)) + learn_theme()
-  list(plot = pl, text = sprintf("SD = %.1f (true value 10)  •  SEM = %.1f  •  95%% CI = %.1f to %.1f  (mean %.1f)", s, se, m - h, m + h, m))
+  list(plot = pl, text = sprintf("SD = %.1f (true value 10)  \u2022  SEM = %.1f  \u2022  95%% CI = %.1f to %.1f  (mean %.1f)", s, se, m - h, m + h, m))
 }
 
 # fast two-sample Welch p values for many simulated experiments (rows = experiments)
@@ -272,7 +272,7 @@ demo_paired <- function(p, n = 10, effect = 5) {
   d <- data.frame(id = factor(rep(seq_len(n), 2)), time = factor(rep(c("Before", "After"), each = n), levels = c("Before", "After")), y = c(before, after))
   pl <- ggplot2::ggplot(d, ggplot2::aes(time, y, group = id)) + ggplot2::geom_line(colour = "grey60") + ggplot2::geom_point(size = 2.5, colour = "#0072B2") +
     ggplot2::labs(x = NULL, y = "Measurement", title = sprintf("%d subjects measured twice (true change = +%d)", n, effect)) + learn_theme()
-  list(plot = pl, text = c(sprintf("Unpaired (Welch) t test: p = %s  •  Paired t test: p = %s", format.pval(pu, digits = 2, eps = 1e-4), format.pval(pp, digits = 2, eps = 1e-4)),
+  list(plot = pl, text = c(sprintf("Unpaired (Welch) t test: p = %s  \u2022  Paired t test: p = %s", format.pval(pu, digits = 2, eps = 1e-4), format.pval(pp, digits = 2, eps = 1e-4)),
                            sprintf("Correlation in this sample: %.2f (small samples vary around the slider value). The paired test uses each subject as their own control.", stats::cor(before, after))))
 }
 
@@ -288,8 +288,8 @@ demo_normality <- function(p, shift = 0.6) {
     ggplot2::geom_point(colour = "#0072B2", size = 2) +
     ggplot2::labs(x = "Expected if normal", y = "Observed residuals", title = "Q-Q plot: points on the line = normal") + learn_theme()
   list(plot = pl, text = c(sprintf("Shapiro-Wilk p = %s (small p = evidence against normality)", format.pval(sw, digits = 2, eps = 1e-4)),
-                           sprintf("Welch t test p = %s  •  Mann-Whitney p = %s%s", format.pval(pt, digits = 2, eps = 1e-4), format.pval(pm, digits = 2, eps = 1e-4),
-                                   if (p$dist == "skewed" && is.finite(plog)) sprintf("  •  t test on log values p = %s", format.pval(plog, digits = 2, eps = 1e-4)) else "")))
+                           sprintf("Welch t test p = %s  \u2022  Mann-Whitney p = %s%s", format.pval(pt, digits = 2, eps = 1e-4), format.pval(pm, digits = 2, eps = 1e-4),
+                                   if (p$dist == "skewed" && is.finite(plog)) sprintf("  \u2022  t test on log values p = %s", format.pval(plog, digits = 2, eps = 1e-4)) else "")))
 }
 
 demo_multiple <- function(p, alpha = 0.05) {
@@ -300,7 +300,7 @@ demo_multiple <- function(p, alpha = 0.05) {
     ggplot2::geom_vline(xintercept = k, linetype = "dotted") + ggplot2::geom_hline(yintercept = alpha, linetype = "dashed", colour = "grey50") +
     ggplot2::scale_colour_manual(values = c("No correction" = "#D55E00", "Bonferroni / Holm" = "#0072B2")) +
     ggplot2::scale_y_continuous(labels = function(x) paste0(100 * x, "%"), limits = c(0, 1)) +
-    ggplot2::labs(x = "Number of comparisons", y = "Chance of ≥ 1 false positive", colour = NULL, title = "When nothing truly differs") + learn_theme()
+    ggplot2::labs(x = "Number of comparisons", y = "Chance of \u2265 1 false positive", colour = NULL, title = "When nothing truly differs") + learn_theme()
   list(plot = pl, text = c(sprintf("With %d comparisons and no correction: %s chance of at least one false positive; about %.1f expected.", k, pct(1 - (1 - alpha)^k), k * alpha),
                            sprintf("With Bonferroni/Holm: at most %s.", pct(1 - (1 - alpha / k)^k))))
 }
@@ -327,7 +327,7 @@ demo_graphs <- function(p, n = 12) {
   base <- ggplot2::ggplot(d, ggplot2::aes(Set, y)) + ggplot2::labs(x = NULL, y = "Measurement") + learn_theme()
   pl <- if (p$view == "bar") base + ggplot2::stat_summary(fun = mean, geom = "col", fill = "#9DB4E3", width = 0.6) +
       ggplot2::stat_summary(fun.data = function(y) data.frame(y = mean(y), ymin = mean(y) - stats::sd(y), ymax = mean(y) + stats::sd(y)), geom = "errorbar", width = 0.25) +
-      ggplot2::labs(title = "Bar ± SD: all four look identical")
+      ggplot2::labs(title = "Bar \u00b1 SD: all four look identical")
     else base + ggplot2::geom_jitter(width = 0.12, height = 0, size = 2.4, colour = "#0072B2") +
       ggplot2::stat_summary(fun = mean, geom = "crossbar", width = 0.45, linewidth = 0.4) + ggplot2::labs(title = "Every point: four different stories")
   list(plot = pl, text = "Each data set has mean 50 and SD 10 exactly.")

@@ -57,3 +57,30 @@ test_that("heatmap samples can be grouped by the grouping column", {
   expect_s3_class(build_plot(t, s), "patchwork")
   expect_match(paste(plot_script(t, s), collapse = "\n"), "ggplot", fixed = TRUE)
 })
+
+test_that("the exported R script for a Bland-Altman graph runs and matches the analysis", {
+  tb <- example_table("plantgrowth"); tb$data <- tb$data[, 1:2]; tb$paired <- TRUE
+  sp <- default_spec("column"); sp$graph_type <- "bland_altman"
+  td <- tempfile("pw_ba_"); dir.create(td); old <- setwd(td); on.exit({ setwd(old); unlink(td, recursive = TRUE) }, add = TRUE)
+  writeLines(plot_script(tb, sp), "script.R")
+  e <- new.env(); sys.source("script.R", e)                       # the script saves its graph here (temporary folder)
+  expect_s3_class(e$p, "ggplot")
+  bc <- ba_compute(tb$data[[1]], tb$data[[2]], 0.05)
+  expect_equal(e$bias, bc$bias); expect_equal(e$loa_hi, bc$loa_hi)
+})
+
+test_that("cleaning helpers match what janitor and tidyr would do", {
+  d <- data.frame(a = c(1, NA, NA), b = c(NA, NA, NA), c = c("x", "x", NA), e = c(" A  b ", "c", NA), stringsAsFactors = FALSE)
+  expect_equal(names(pw_remove_empty(d)), c("a", "c", "e")); expect_equal(nrow(pw_remove_empty(d)), 2)
+  expect_equal(pw_constant_cols(d), c("a", "b", "c"))
+  expect_equal(pw_squish(d$e), c("A b", "c", NA))
+  expect_equal(pw_fill_down(c("g1", NA, NA, "g2", NA)), c("g1", "g1", "g1", "g2", "g2"))
+  expect_equal(pw_excel_date(44927), as.Date("2023-01-01"))
+  vc <- pw_value_counts(c("a", "b", "a", NA)); expect_equal(vc$n[vc$Value %in% "a"], 2); expect_equal(sum(vc$percent), 1)
+  dp <- pw_dupes(data.frame(k = c(1, 1, 2), v = c("x", "y", "z")), "k"); expect_equal(nrow(dp), 2); expect_equal(dp$dupe_count, c(2L, 2L))
+  if (requireNamespace("janitor", quietly = TRUE)) {
+    expect_equal(pw_constant_cols(d), setdiff(names(d), names(janitor::remove_constant(d, na.rm = TRUE, quiet = TRUE))))
+    expect_equal(pw_excel_date(c(1, 60, 61, 45000)), suppressWarnings(janitor::excel_numeric_to_date(c(1, 60, 61, 45000))))   # janitor warns that 29 Feb 1900 does not exist
+  }
+  if (requireNamespace("stringr", quietly = TRUE)) expect_equal(pw_squish(c("  x \t y\n", "z")), stringr::str_squish(c("  x \t y\n", "z")))
+})

@@ -21,7 +21,7 @@ COMPOSER_TAGS <- c(
   "None"          = "none"
 )
 
-#' Read a raster image file (PNG, JPEG, TIFF, or ImageMagick-supported)
+# Read a raster image file (PNG, JPEG, TIFF, or ImageMagick-supported)
 read_raster_image <- function(path) {
   if (exists("read_plot_raster", mode = "function")) {
     img <- read_plot_raster(path)
@@ -33,9 +33,39 @@ read_raster_image <- function(path) {
   stop("Unsupported or unreadable image format.", call. = FALSE)
 }
 
-#' Wrap an external raster image as a ggplot panel preserving native aspect ratio
-external_image_plot <- function(path, title = "") {
-  img <- read_raster_image(path)
+# Cropping uploaded images. `crop` = fractions cut from each edge: c(left, right, top, bottom),
+# each 0 to 0.45. Works on numeric image arrays (png/jpeg/tiff) and on raster matrices (magick).
+CROP_MAX <- 0.45
+crop_raster <- function(img, crop = c(0, 0, 0, 0)) {
+  crop <- pmin(CROP_MAX, pmax(0, suppressWarnings(as.numeric(crop %||% c(0, 0, 0, 0)))))
+  if (length(crop) != 4 || anyNA(crop) || all(crop == 0)) return(img)
+  h <- dim(img)[1]; w <- dim(img)[2]
+  r1 <- floor(h * crop[3]) + 1L; r2 <- h - floor(h * crop[4])
+  c1 <- floor(w * crop[1]) + 1L; c2 <- w - floor(w * crop[2])
+  if (r2 < r1 || c2 < c1) return(img)
+  if (length(dim(img)) == 3L) img[r1:r2, c1:c2, , drop = FALSE] else img[r1:r2, c1:c2, drop = FALSE]
+}
+
+# Margins to trim so only the content remains: rows and columns at the edges that are (almost)
+# white or fully transparent. Returns c(left, right, top, bottom) fractions, as crop_raster() takes.
+image_trim_bounds <- function(img, tol = 0.03) {
+  h <- dim(img)[1]; w <- dim(img)[2]
+  blank <- if (length(dim(img)) == 3L) {
+    nc <- dim(img)[3]; white <- matrix(TRUE, h, w)
+    for (k in seq_len(min(3L, nc))) white <- white & img[, , k] >= 1 - tol
+    if (nc %in% c(2L, 4L)) white | img[, , nc] <= tol else white
+  } else if (inherits(img, "raster") || is.character(img)) {
+    m <- grDevices::col2rgb(as.vector(as.matrix(img)), alpha = TRUE) / 255
+    matrix(colSums(m[1:3, , drop = FALSE] >= 1 - tol) == 3 | m[4, ] <= tol, nrow = h, ncol = w)
+  } else matrix(img >= 1 - tol, nrow = h, ncol = w)
+  rows <- which(rowSums(!blank) > 0); cols <- which(colSums(!blank) > 0)
+  if (!length(rows) || !length(cols)) return(c(0, 0, 0, 0))
+  pmin(CROP_MAX, c((min(cols) - 1) / w, (w - max(cols)) / w, (min(rows) - 1) / h, (h - max(rows)) / h))
+}
+
+# Wrap an external raster image as a ggplot panel preserving native aspect ratio (after cropping)
+external_image_plot <- function(path, title = "", crop = c(0, 0, 0, 0)) {
+  img <- crop_raster(read_raster_image(path), crop)
   dm <- dim(img)
   asp <- if (!is.null(dm) && length(dm) >= 2L && dm[2] > 0) dm[1] / dm[2] else 1
   rg <- grid::rasterGrob(img, interpolate = TRUE)
@@ -51,14 +81,17 @@ external_image_plot <- function(path, title = "") {
   p
 }
 
-#' Create a composer panel directly from an external image file (PNG, JPG, TIFF)
-composer_image_panel <- function(path, label = NULL, id = NULL) {
+# Create a composer panel directly from an external image file (PNG, JPG, TIFF). The file and the
+# crop are kept with the panel, so the crop can be changed later and the image saved in projects.
+composer_image_panel <- function(path, label = NULL, id = NULL, crop = c(0, 0, 0, 0)) {
   lbl <- if (!is.null(label) && nzchar(trimws(label))) trimws(label) else basename(path)
-  p <- external_image_plot(path)
-  composer_panel(id = id, label = lbl, plot = p, source = "upload")
+  p <- external_image_plot(path, crop = crop)
+  pn <- composer_panel(id = id, label = lbl, plot = p, source = "upload")
+  pn$image <- list(path = path, crop = as.numeric(crop))
+  pn
 }
 
-#' Construct a pinned composer panel item
+# Construct a pinned composer panel item
 composer_panel <- function(id, label, plot, source = "main", tbl = NULL, spec = NULL,
                            result_test = NULL, result_opts = NULL) {
   if (is.null(plot) || (!inherits(plot, "ggplot") && !inherits(plot, "patchwork"))) {
@@ -76,7 +109,7 @@ composer_panel <- function(id, label, plot, source = "main", tbl = NULL, spec = 
   )
 }
 
-#' Assemble pinned panels into a single multi-panel patchwork figure
+# Assemble pinned panels into a single multi-panel patchwork figure
 compose_figure <- function(panels, layout = "auto", tag_levels = "A", unify_font = FALSE,
                            base_size = 11, font_family = "sans", title = "",
                            subtitle = "", caption = "", collect_guides = FALSE) {

@@ -14,7 +14,7 @@ META_ROW_NAMES <- c("class", "label", "labels", "group", "groups", "condition", 
                     "order", "injection order", "run order", "time", "visit", "day", "subject", "sex", "factor")
 SAMPLE_HEADERS <- c("samples", "sample", "sample name", "sample id", "name", "id", "sampleid", "filename", "file")
 
-#' Read one run file as character cells (keeps the layout exactly as written)
+# Read one run file as character cells (keeps the layout exactly as written)
 read_cells <- function(path, name) {
   ext <- tolower(tools::file_ext(name))
   if (ext %in% c("xlsx", "xls"))
@@ -25,7 +25,7 @@ read_cells <- function(path, name) {
                     na.strings = c("", "NA"), check.names = FALSE, stringsAsFactors = FALSE, encoding = "UTF-8")
 }
 
-#' One run file -> data frame with one row per sample. Returns list(data, layout).
+# One run file -> data frame with one row per sample. Returns list(data, layout).
 read_run_table <- function(path, name) {
   x <- read_cells(path, name)
   x <- x[rowSums(!is.na(x) & trimws(as.matrix(x)) != "") > 0, colSums(!is.na(x) & trimws(as.matrix(x)) != "") > 0, drop = FALSE]
@@ -46,11 +46,11 @@ read_run_table <- function(path, name) {
   list(data = as.data.frame(d, check.names = FALSE), layout = "One row per sample")
 }
 
-#' Key used to match variable names across files
+# Key used to match variable names across files
 name_key <- function(x) tolower(gsub("[_ .]+$", "", gsub("\\s+", " ", trimws(x))))
 
-#' Stack run tables. tables = list of data frames (one row per sample), labels = one batch / run
-#' name per table. Returns list(data, files (one row per file), notes, renamed (name matches)).
+# Stack run tables. tables = list of data frames (one row per sample), labels = one batch / run
+# name per table. Returns list(data, files (one row per file), notes, renamed (name matches)).
 combine_runs <- function(tables, labels, run_col = "Batch") {
   stopifnot(length(tables) == length(labels))
   notes <- character(); add <- function(...) notes <<- c(notes, sprintf(...))
@@ -115,15 +115,15 @@ combine_runs <- function(tables, labels, run_col = "Batch") {
   list(data = d, files = files, notes = notes, renamed = renamed)
 }
 
-#' Read and combine several run files. paths/names as from a multiple fileInput.
+# Read and combine several run files. paths/names as from a multiple fileInput.
 read_runs <- function(paths, names, run_col = "Batch") {
   rt <- lapply(seq_along(paths), function(i) { r <- read_run_table(paths[i], names[i]); structure(r$data, layout = r$layout) })
   combine_runs(rt, tools::file_path_sans_ext(basename(names)), run_col)
 }
 
-#' Samples whose overall signal is far from the rest of their batch (e.g. a failed or diluted
-#' injection): the median of log10 values per sample, compared with the median of its batch.
-#' Returns data.frame(Sample, Batch, `Signal vs batch (fold)`) for samples beyond `fold`.
+# Samples whose overall signal is far from the rest of their batch (e.g. a failed or diluted
+# injection): the median of log10 values per sample, compared with the median of its batch.
+# Returns data.frame(Sample, Batch, `Signal vs batch (fold)`) for samples beyond `fold`.
 sample_signal_outliers <- function(X, batch, samples, fold = 5) {
   X <- as.matrix(X); X[!is.finite(X) | X <= 0] <- NA
   if (!ncol(X) || all(is.na(X))) return(data.frame(Sample = character(), Batch = character(), `Signal vs batch (fold)` = numeric(), check.names = FALSE))
@@ -133,9 +133,9 @@ sample_signal_outliers <- function(X, batch, samples, fold = 5) {
   data.frame(Sample = samples[bad], Batch = as.character(batch)[bad], `Signal vs batch (fold)` = signif(f[bad], 2), check.names = FALSE)
 }
 
-#' Pairs of variables that are (nearly) the same measurement: the same value (within 2%) in at
-#' least 95% of samples, e.g. isobaric compounds the software reported under two names.
-#' Returns data.frame(A, B, `Same value in (%)`).
+# Pairs of variables that are (nearly) the same measurement: the same value (within 2%) in at
+# least 95% of samples, e.g. isobaric compounds the software reported under two names.
+# Returns data.frame(A, B, `Same value in (%)`).
 duplicate_variables <- function(X, tol = 0.02, share = 0.95) {
   X <- as.matrix(as.data.frame(X, check.names = FALSE)); nm <- colnames(X)
   out <- data.frame(A = character(), B = character(), `Same value in (%)` = numeric(), check.names = FALSE)
@@ -150,14 +150,14 @@ duplicate_variables <- function(X, tol = 0.02, share = 0.95) {
   out
 }
 
-#' qPCR: stack standardised well tables from several runs; a file without a Run column becomes
-#' its own run (named after the file), so inter-run calibration can align them.
-#' replicates says what the same sample name in different files means:
-#'   "technical"  the same sample (same cDNA) re-run: names kept, so its wells are averaged;
-#'   "biological" separate experiments (new cultures / animals): each file's samples get the file
-#'                name ("parent (run 2)"), so they count as separate biological replicates;
-#'   "different"  different samples or genes in each file: names kept (nothing is shared).
-#' Inter-run calibrators (Type IRC) always keep their name: they are the same sample by design.
+# qPCR: stack standardised well tables from several runs; a file without a Run column becomes
+# its own run (named after the file), so inter-run calibration can align them.
+# replicates says what the same sample name in different files means:
+#   "technical"  the same sample (same cDNA) re-run: names kept, so its wells are averaged;
+#   "biological" separate experiments (new cultures / animals): each file's samples get the file
+#                name ("parent (run 2)"), so they count as separate biological replicates;
+#   "different"  different samples or genes in each file: names kept (nothing is shared).
+# Inter-run calibrators (Type IRC) always keep their name: they are the same sample by design.
 combine_qpcr_runs <- function(tables, labels, replicates = c("technical", "biological", "different")) {
   replicates <- match.arg(replicates)
   out <- do.call(rbind, lapply(seq_along(tables), function(i) { t <- tables[[i]]
@@ -167,7 +167,7 @@ combine_qpcr_runs <- function(tables, labels, replicates = c("technical", "biolo
   rownames(out) <- NULL; out
 }
 
-#' Sample names (wells of type Unknown) that occur in more than one of the run tables
+# Sample names (wells of type Unknown) that occur in more than one of the run tables
 qpcr_shared_samples <- function(tables) {
   s <- lapply(tables, function(t) unique(t$Sample[t$Type == "Unknown" & t$Sample != ""]))
   tb <- table(unlist(s)); names(tb)[tb > 1]

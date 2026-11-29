@@ -17,8 +17,8 @@
 
 an_group <- function(v, control = NULL) { f <- factor(as.character(v)); if (!is.null(control) && nzchar(control %||% "") && control %in% levels(f)) f <- stats::relevel(f, control); f }
 
-#' One value per experimental unit. `unit` (optional) is a cage, litter, dish or clutch column; the
-#' mean of the animals in each unit is used, and every unit must belong to one group.
+# One value per experimental unit. `unit` (optional) is a cage, litter, dish or clutch column; the
+# mean of the animals in each unit is used, and every unit must belong to one group.
 an_unit_values <- function(value, group, id = NULL, unit = NULL) {
   d <- data.frame(Value = value, Group = as.character(group), ID = if (is.null(id)) seq_along(value) else as.character(id),
                   Unit = if (is.null(unit)) NA_character_ else as.character(unit), stringsAsFactors = FALSE)
@@ -36,7 +36,7 @@ an_unit_values <- function(value, group, id = NULL, unit = NULL) {
   list(data = d[, c("ID", "Group", "Value")], notes = notes, unit = FALSE)
 }
 
-#' Stop when one animal ID appears in more than one group (usually IDs reused across groups)
+# Stop when one animal ID appears in more than one group (usually IDs reused across groups)
 an_check_ids <- function(id, g) {
   k <- tapply(as.character(g), id, function(v) length(unique(stats::na.omit(v))))
   if (any(k > 1)) stop(sprintf("These IDs appear in more than one group: %s. Each animal needs its own ID (for example add the group to the ID).",
@@ -44,15 +44,15 @@ an_check_ids <- function(id, g) {
   invisible(TRUE)
 }
 
-#' Summary per group: n, mean, SD, SEM, 95% CI, median
+# Summary per group: n, mean, SD, SEM, 95% CI, median
 an_summary <- function(v, g) {
   do.call(rbind, lapply(levels(g), function(l) { x <- v[g == l & is.finite(v)]; n <- length(x); s <- if (n > 1) stats::sd(x) else NA
     h <- if (n > 1) stats::qt(0.975, n - 1) * s / sqrt(n) else NA
     data.frame(Group = l, n = n, Mean = mean(x), SD = s, SEM = s / sqrt(n), `95% CI low` = mean(x) - h, `95% CI high` = mean(x) + h, Median = stats::median(x), check.names = FALSE) }))
 }
 
-#' Welch comparison of groups: 2 groups -> Welch t (difference with 95% CI) + Mann-Whitney;
-#' 3+ groups -> Welch ANOVA + Kruskal-Wallis, then pairwise Welch t tests (vs control, or all pairs) with Holm.
+# Welch comparison of groups: 2 groups -> Welch t (difference with 95% CI) + Mann-Whitney;
+# 3+ groups -> Welch ANOVA + Kruskal-Wallis, then pairwise Welch t tests (vs control, or all pairs) with Holm.
 an_compare <- function(v, g, label = "Value", vs_control = TRUE) {
   ok <- is.finite(v) & !is.na(g); v <- v[ok]; g <- droplevels(g[ok]); lv <- levels(g); k <- length(lv)
   if (k < 2) stop("At least two groups are needed.", call. = FALSE)
@@ -73,13 +73,13 @@ an_compare <- function(v, g, label = "Value", vs_control = TRUE) {
                             p = oa$p.value, `p (rank-based)` = kw$p.value, check.names = FALSE), pairwise = pw, p = oa$p.value)
 }
 
-#' Trapezoid area under a curve (x sorted)
+# Trapezoid area under a curve (x sorted)
 an_auc <- function(x, y) { o <- order(x); x <- x[o]; y <- y[o]; ok <- is.finite(x) & is.finite(y); x <- x[ok]; y <- y[ok]
   if (length(x) < 2) return(NA_real_); sum(diff(x) * (utils::head(y, -1) + utils::tail(y, -1)) / 2) }
 
 an_cols <- function(n) OKABE_ITO[((seq_len(n) - 1) %% length(OKABE_ITO)) + 1]
 
-#' Points per unit with mean and 95% CI per group
+# Points per unit with mean and 95% CI per group
 an_dot_plot <- function(d, ylab, title = NULL, hline = NULL) {
   sm <- an_summary(d$Value, d$Group)
   p <- ggplot2::ggplot(d, ggplot2::aes(Group, Value, colour = Group))
@@ -91,7 +91,7 @@ an_dot_plot <- function(d, ylab, title = NULL, hline = NULL) {
       caption = "Points: one per experimental unit; bar: mean with 95% CI") + adv_theme()
 }
 
-#' Mean ± SEM over time per group, with thin lines per animal
+# Mean ± SEM over time per group, with thin lines per animal
 an_time_plot <- function(d, ylab, xlab = "Time", hline = NULL, title = NULL, log_y = FALSE, individual = TRUE) {
   sm <- stats::aggregate(Value ~ Group + Time, d, function(v) c(m = mean(v), se = stats::sd(v) / sqrt(length(v))))
   sm <- data.frame(Group = sm$Group, Time = sm$Time, m = sm$Value[, "m"], se = sm$Value[, "se"])
@@ -101,7 +101,7 @@ an_time_plot <- function(d, ylab, xlab = "Time", hline = NULL, title = NULL, log
   if (individual) p <- p + ggplot2::geom_line(data = d, ggplot2::aes(Time, Value, group = ID, colour = Group), alpha = 0.25, linewidth = 0.4)
   p <- p + ggplot2::geom_errorbar(data = sm, ggplot2::aes(Time, ymin = m - se, ymax = m + se, colour = Group), width = 0, linewidth = 0.6) +
     ggplot2::geom_line(data = sm, ggplot2::aes(Time, m, colour = Group), linewidth = 1) + ggplot2::geom_point(data = sm, ggplot2::aes(Time, m, colour = Group), size = 2.2) +
-    ggplot2::scale_colour_manual(values = cols, name = NULL) + ggplot2::labs(x = xlab, y = ylab, title = title, caption = "Thick lines: group mean ± SEM; thin lines: individual animals") + adv_theme()
+    ggplot2::scale_colour_manual(values = cols, name = NULL) + ggplot2::labs(x = xlab, y = ylab, title = title, caption = "Thick lines: group mean \u00b1 SEM; thin lines: individual animals") + adv_theme()
   if (log_y) p <- p + ggplot2::scale_y_log10()
   p
 }
@@ -143,10 +143,10 @@ run_an_bodyweight <- function(d, roles, o) {
     fit <- nlme::lme(Value ~ Group * TimeF, random = ~ 1 | ID, data = xm, method = "REML", na.action = stats::na.omit)
     an <- as.data.frame(stats::anova(fit)); an <- cbind(Term = rownames(an), an); rownames(an) <- NULL
     names(an) <- c("Term", "numDF", "denDF", "F", "p"); an <- an[an$Term != "(Intercept)", ]
-    an$Term <- c(Group = "Group", TimeF = "Time", `Group:TimeF` = "Group × time")[an$Term]
+    an$Term <- c(Group = "Group", TimeF = "Time", `Group:TimeF` = "Group \u00d7 time")[an$Term]
     tests <- list(`Mixed model (F tests)` = an)
-    pint <- an$p[an$Term == "Group × time"]
-    summ <- c(sprintf("Group × time interaction (do the groups change differently over time?): F = %.2f, p = %s.", an$F[an$Term == "Group × time"], adv_p(pint)),
+    pint <- an$p[an$Term == "Group \u00d7 time"]
+    summ <- c(sprintf("Group \u00d7 time interaction (do the groups change differently over time?): F = %.2f, p = %s.", an$F[an$Term == "Group \u00d7 time"], adv_p(pint)),
               sprintf("Mean change at the last time point (%s): %s.", max(x$Time), paste(sprintf("%s %.1f%%", sm$Group[sm$Time == max(sm$Time)], sm$`Mean change (%)`[sm$Time == max(sm$Time)]), collapse = "; ")))
     meth <- "Percentage change from baseline was analysed with a linear mixed model with group, time (as a factor) and their interaction as fixed effects and a random intercept for each animal (REML, nlme). The baseline time point was excluded because it is 0% by definition."
     notes <- c(notes, "The model assumes the same correlation between any two time points of one animal (random intercept). With many time points, consider the 'average change (AUC)' option or a model with an autoregressive correlation.")
@@ -171,7 +171,7 @@ run_an_tumour <- function(d, roles, o) {
   an_check_ids(id, g)
   x <- data.frame(ID = id, Group = g, Time = day, Value = vol)[is.finite(day) & is.finite(vol) & !is.na(g), ]
   lv <- levels(g); ctrl <- lv[1]; notes <- character()
-  if (is.null(roles$volume) || !nzchar(roles$volume %||% "")) notes <- c(notes, "Volume was calculated from calliper length (L, the longer side) and width (W) as L × W² / 2 (Tomayko & Reynolds 1989).")
+  if (is.null(roles$volume) || !nzchar(roles$volume %||% "")) notes <- c(notes, "Volume was calculated from calliper length (L, the longer side) and width (W) as L \u00d7 W\u00b2 / 2 (Tomayko & Reynolds 1989).")
   sm <- stats::aggregate(Value ~ Group + Time, x, function(v) c(n = length(v), Mean = mean(v), SD = stats::sd(v)))
   sm <- data.frame(Group = sm$Group, Day = sm$Time, n = sm$Value[, "n"], `Mean volume` = sm$Value[, "Mean"], SD = sm$Value[, "SD"], check.names = FALSE)
   # TGI on a day where every group still has data
@@ -212,14 +212,14 @@ run_an_tumour <- function(d, roles, o) {
             sprintf("Growth rate (log scale): %s; %s.", paste(sprintf("%s doubling time %.1f days", gr$Group, gr$`Doubling time (days)`), collapse = ", "),
                     paste(sprintf("%s p = %s", cmp$Comparison, adv_p(cmp$p)), collapse = "; ")),
             if (is.finite(plr)) sprintf("Time to reach %s: log-rank p = %s.", thr, adv_p(plr)))
-  notes <- c(notes, "TGI (tumour growth inhibition) = 100 × (1 − change in treated mean volume / change in control mean volume) from the first day. It uses group means, so it has no confidence interval; the growth-rate model gives the test.",
+  notes <- c(notes, "TGI (tumour growth inhibition) = 100 \u00d7 (1 \u2212 change in treated mean volume / change in control mean volume) from the first day. It uses group means, so it has no confidence interval; the growth-rate model gives the test.",
              "Animals removed at a humane end point stop contributing; the growth-rate model uses all measurements up to then, and time-to-end-point treats them as events.")
   adv_result("Tumour growth", summary = summ,
     tables = list(`Volume by day` = sm, `Growth inhibition (TGI)` = tgi, `Growth rate` = gr, `Growth rate vs control` = cmp, `Time to end point` = med),
     plots = list(`Growth curves` = an_time_plot(xx, "Tumour volume", "Day", individual = FALSE), `Individual tumours` = an_time_plot(xx, "Tumour volume (log scale)", "Day", log_y = TRUE),
                  `Time to end point` = kmp),
-    methods = paste("Tumour volumes were analysed on the log scale with a linear mixed model with day, group and their interaction as fixed effects and a random intercept and slope for each tumour (nlme); the day × group terms compare growth rates (Hather et al. 2014).",
-                    sprintf("Tumour growth inhibition was calculated on day %s as 100 × (1 − ΔT/ΔC) from group mean volumes.", tday),
+    methods = paste("Tumour volumes were analysed on the log scale with a linear mixed model with day, group and their interaction as fixed effects and a random intercept and slope for each tumour (nlme); the day \u00d7 group terms compare growth rates (Hather et al. 2014).",
+                    sprintf("Tumour growth inhibition was calculated on day %s as 100 \u00d7 (1 \u2212 \u0394T/\u0394C) from group mean volumes.", tday),
                     sprintf("Time for each tumour to reach %s was compared with Kaplan-Meier curves and the log-rank test.", thr), adv_software(c("nlme", "survival"))),
     refs = c("hather2014", "tomayko1989", "workman2010", "pinheiro_bates", "kaplan_meier", "mantel", "survival_pkg"), notes = notes)
 }
@@ -290,11 +290,11 @@ run_an_mwm <- function(d, roles, o) {
   per <- stats::aggregate(Value ~ ID + Group + Time, x, mean)
   per$TimeF <- factor(per$Time)
   fit <- nlme::lme(Value ~ Group * TimeF, random = ~ 1 | ID, data = per)
-  an <- as.data.frame(stats::anova(fit)); an <- cbind(Term = c(`(Intercept)` = "(Intercept)", Group = "Group", TimeF = "Day", `Group:TimeF` = "Group × day")[rownames(an)], an)
+  an <- as.data.frame(stats::anova(fit)); an <- cbind(Term = c(`(Intercept)` = "(Intercept)", Group = "Group", TimeF = "Day", `Group:TimeF` = "Group \u00d7 day")[rownames(an)], an)
   names(an) <- c("Term", "numDF", "denDF", "F", "p"); an <- an[an$Term != "(Intercept)", ]; rownames(an) <- NULL
   tabs <- list(`Acquisition (mixed model)` = an)
-  summ <- c(sprintf("Learning over days (day effect): p = %s; groups differ overall: p = %s; groups learn differently (group × day): p = %s.",
-                    adv_p(an$p[an$Term == "Day"]), adv_p(an$p[an$Term == "Group"]), adv_p(an$p[an$Term == "Group × day"])))
+  summ <- c(sprintf("Learning over days (day effect): p = %s; groups differ overall: p = %s; groups learn differently (group \u00d7 day): p = %s.",
+                    adv_p(an$p[an$Term == "Day"]), adv_p(an$p[an$Term == "Group"]), adv_p(an$p[an$Term == "Group \u00d7 day"])))
   plots <- list(Acquisition = an_time_plot(transform(per, Group = factor(Group, levels = levels(g))), "Escape latency (s)", "Training day"))
   refs <- c("vorhees2006", "pinheiro_bates", "nlme_pkg", "lazic2018")
   if (!is.null(roles$probe) && nzchar(roles$probe %||% "")) {
@@ -435,10 +435,10 @@ run_zf_locomotion <- function(d, roles, o) {
   per <- do.call(rbind, lapply(split(x, x$ID), function(z) { z <- z[order(z$Time), ]
     sw <- which(z$Phase[-1] == "Dark" & z$Phase[-nrow(z)] == "Light")
     data.frame(ID = z$ID[1], Group = as.character(z$Group[1]), Light = mean(z$Value[z$Phase == "Light"]), Dark = mean(z$Value[z$Phase == "Dark"]),
-               `Dark − light` = mean(z$Value[z$Phase == "Dark"]) - mean(z$Value[z$Phase == "Light"]),
+               "Dark \u2212 light" = mean(z$Value[z$Phase == "Dark"]) - mean(z$Value[z$Phase == "Light"]),
                `Response at light-off` = if (length(sw)) mean(z$Value[sw + 1] - z$Value[sw]) else NA, check.names = FALSE) }))
   unit <- if (!is.null(roles$unit) && nzchar(roles$unit %||% "")) as.character(d[[roles$unit]])[match(per$ID, id)] else NULL
-  ms <- c("Light", "Dark", "Dark − light", "Response at light-off")
+  ms <- c("Light", "Dark", "Dark \u2212 light", "Response at light-off")
   res <- lapply(ms, function(m) { uv <- an_unit_values(per[[m]], per$Group, per$ID, unit); u <- uv$data; u$Group <- factor(u$Group, levels = levels(g))
     if (sum(is.finite(u$Value)) < 4) return(NULL); list(u = u, cmp = an_compare(u$Value, u$Group, m), notes = uv$notes) })
   names(res) <- ms; res <- Filter(Negate(is.null), res)
@@ -451,10 +451,10 @@ run_zf_locomotion <- function(d, roles, o) {
     ggplot2::geom_ribbon(data = sm, ggplot2::aes(Time, ymin = m - se, ymax = m + se, fill = Group), alpha = 0.25) +
     ggplot2::geom_line(data = sm, ggplot2::aes(Time, m, colour = Group), linewidth = 0.9) +
     ggplot2::scale_colour_manual(values = an_cols(nlevels(g)), name = NULL) + ggplot2::scale_fill_manual(values = an_cols(nlevels(g)), name = NULL) +
-    ggplot2::labs(x = roles$time, y = "Distance per time bin", caption = "Grey: dark periods; line and band: group mean ± SEM") + adv_theme()
+    ggplot2::labs(x = roles$time, y = "Distance per time bin", caption = "Grey: dark periods; line and band: group mean \u00b1 SEM") + adv_theme()
   adv_result("Zebrafish larval locomotion (light-dark)", summary = sprintf("%s: p = %s.", ov$Outcome, adv_p(ov$p)),
     tables = list(`Per larva` = per, `Group comparisons` = ov, Pairwise = do.call(rbind, lapply(names(res), function(m) cbind(Measure = m, res[[m]]$cmp$pairwise)))),
-    plots = list(`Activity over time` = p, `Dark − light` = if (!is.null(res$`Dark − light`)) an_dot_plot(res$`Dark − light`$u, "Dark − light distance per bin", hline = 0)),
+    plots = list(`Activity over time` = p, "Dark \u2212 light" = if (!is.null(res$"Dark \u2212 light")) an_dot_plot(res$"Dark \u2212 light"$u, "Dark \u2212 light distance per bin", hline = 0)),
     methods = paste("For each larva, the mean distance per time bin was calculated in light and dark periods, with their difference and the change at each light-to-dark switch.", an_methods_compare(nlevels(g), if (is.null(unit)) "larva" else "plate or clutch"),
                     "The four measures are related and were not adjusted for multiplicity.", adv_software()),
     refs = c("macphail2009", "lazic2018", "welch", "holm"),
@@ -554,14 +554,14 @@ an_example <- function(id) learn_with_seed(2026, switch(id,
     for (gi in names(pr)) for (cl in 1:5) { n <- sample(25:40, 1); p <- stats::plogis(stats::qlogis(pr[[gi]]) + stats::rnorm(1, 0, 0.35))
       out[[length(out) + 1]] <- data.frame(Group = gi, Clutch = sprintf("Clutch %d", cl), Embryos = n, Malformed = stats::rbinom(1, n, p), check.names = FALSE) }
     do.call(rbind, out) },
-  locomotion = { out <- list(); eff <- c(Control = 1, `Drug 1 µM` = 0.75, `Drug 10 µM` = 0.45)
+  locomotion = { out <- list(); eff <- c(Control = 1, "Drug 1 \u00b5M" = 0.75, "Drug 10 \u00b5M" = 0.45)
     for (gi in names(eff)) for (l in 1:16) { lv <- stats::rlnorm(1, 0, 0.25); plate <- sprintf("Plate %d", (l - 1) %/% 8 + 1)
       for (t in 1:40) { dark <- ((t - 1) %/% 10) %% 2 == 1; first <- dark && ((t - 1) %% 10) == 0
         base <- if (dark) 30 * eff[[gi]] else 10; if (first) base <- base * 1.8
         out[[length(out) + 1]] <- data.frame(Larva = sprintf("%s%02d", LETTERS[match(gi, names(eff))], l), Plate = sprintf("%s-%s", LETTERS[match(gi, names(eff))], plate), Group = gi, `Time (min)` = t, Phase = if (dark) "dark" else "light",
           `Distance (mm)` = round(max(0, base * lv * exp(stats::rnorm(1, 0, 0.3))), 1), check.names = FALSE) } }
     do.call(rbind, out) },
-  morph = { out <- list(); mu <- c(Control = 150, `Drug 1 µM` = 138, `Drug 10 µM` = 122)
+  morph = { out <- list(); mu <- c(Control = 150, "Drug 1 \u00b5M" = 138, "Drug 10 \u00b5M" = 122)
     for (gi in names(mu)) for (cl in 1:4) { ce <- stats::rnorm(1, 0, 6); for (l in 1:6) { lv <- mu[[gi]] + ce + stats::rnorm(1, 0, 9)
       for (r in 1:2) out[[length(out) + 1]] <- data.frame(Larva = sprintf("%s-C%d-%d", LETTERS[match(gi, names(mu))], cl, l), Clutch = sprintf("%s-C%d", LETTERS[match(gi, names(mu))], cl), Group = gi,
         `Heart rate (bpm)` = round(lv + stats::rnorm(1, 0, 3)), check.names = FALSE) } }
@@ -578,7 +578,7 @@ adv_register("an_bodyweight", "Body weight over time", "mouse",
                  opt_num("endpoint", "Weight-loss humane end point (%)", 20, 1, 50, 1), an_ctrl_opt()),
   run = run_an_bodyweight, refs = c("workman2010", "pinheiro_bates"),
   example = function() list(data = an_example("bodyweight"), roles = list(id = "Mouse", group = "Group", time = "Day", weight = "Weight (g)"), opts = list(control = "Vehicle")),
-  help = "% change from baseline per animal, a mixed model for group × time (or the average change per animal), and a list of animals that reached the weight-loss end point.", icon = "weight-scale")
+  help = "% change from baseline per animal, a mixed model for group \u00d7 time (or the average change per animal), and a list of animals that reached the weight-loss end point.", icon = "weight-scale")
 adv_register("an_tumour", "Tumour growth (xenograft / syngeneic)", "mouse",
   roles = list(role("id", "Animal or tumour ID"), role("group", "Group", "cat"), role("day", "Day", "num"),
                role("volume", "Tumour volume (if already calculated)", "num", required = FALSE),
@@ -586,7 +586,7 @@ adv_register("an_tumour", "Tumour growth (xenograft / syngeneic)", "mouse",
   options = list(opt_num("endpoint", "End-point volume", 1500, 1), opt_num("tgi_day", "Day for TGI (blank = last day with all groups)", NA), an_ctrl_opt()),
   run = run_an_tumour, refs = c("hather2014", "tomayko1989", "workman2010"),
   example = function() list(data = an_example("tumour"), roles = list(id = "Mouse", group = "Group", day = "Day", length = "Length (mm)", width = "Width (mm)"), opts = list(control = "Vehicle")),
-  help = "Volume from calliper L × W² / 2, growth curves, tumour growth inhibition (TGI), growth rate and doubling time from a mixed model on log volume, and time to the end-point volume.", icon = "disease")
+  help = "Volume from calliper L \u00d7 W\u00b2 / 2, growth curves, tumour growth inhibition (TGI), growth rate and doubling time from a mixed model on log volume, and time to the end-point volume.", icon = "disease")
 adv_register("an_gtt", "Glucose / insulin tolerance test (GTT, ITT)", "mouse",
   roles = list(role("id", "Animal ID"), role("group", "Group", "cat"), role("time", "Time (min)", "num"), role("glucose", "Blood glucose", "num"),
                role("unit", "Cage or litter (only if the treatment was given per cage)", "cat", required = FALSE)),
@@ -594,7 +594,7 @@ adv_register("an_gtt", "Glucose / insulin tolerance test (GTT, ITT)", "mouse",
                  opt_select("auc", "Area under the curve", c("Total AUC" = "total", "Incremental AUC (above baseline)" = "incremental")), an_ctrl_opt()),
   run = run_an_gtt, refs = c("andrikopoulos2008"),
   example = function() list(data = an_example("gtt"), roles = list(id = "Mouse", group = "Group", time = "Time (min)", glucose = "Glucose (mmol/L)"), opts = list(control = "Chow")),
-  help = "AUC per animal (total or incremental), baseline glucose, curves with mean ± SEM, and group comparisons with the animal (or cage) as the unit.", icon = "droplet")
+  help = "AUC per animal (total or incremental), baseline glucose, curves with mean \u00b1 SEM, and group comparisons with the animal (or cage) as the unit.", icon = "droplet")
 adv_register("an_rotarod", "Rotarod (motor coordination)", "mouse",
   roles = list(role("id", "Animal ID"), role("group", "Group", "cat"), role("latency", "Latency to fall (s)", "num"), role("unit", "Cage or litter (only if treated per cage)", "cat", required = FALSE)),
   options = list(opt_num("cutoff", "Trial cut-off (s)", 300, 1), opt_select("summary", "Per animal", c("Mean of trials" = "mean", "Best trial" = "max")), an_ctrl_opt()),
@@ -606,7 +606,7 @@ adv_register("an_mwm", "Morris water maze", "mouse",
                role("probe", "Probe trial: % time in target quadrant (optional)", "num", required = FALSE)),
   options = list(an_ctrl_opt()), run = run_an_mwm, refs = c("vorhees2006"),
   example = function() list(data = an_example("mwm"), roles = list(id = "Mouse", group = "Group", day = "Day", latency = "Escape latency (s)", probe = "Probe % target"), opts = list(control = "Wild type")),
-  help = "Acquisition: daily mean latency per animal in a mixed model (group × day). Probe: % time in the target quadrant vs chance (25%) and between groups.", icon = "water")
+  help = "Acquisition: daily mean latency per animal in a mixed model (group \u00d7 day). Probe: % time in the target quadrant vs chance (25%) and between groups.", icon = "water")
 adv_register("an_maze", "Elevated plus maze / open field", "mouse",
   roles = list(role("id", "Animal ID"), role("group", "Group", "cat"),
                role("open_time", "EPM: time in open arms", "num", required = FALSE), role("closed_time", "EPM: time in closed arms", "num", required = FALSE),
@@ -637,7 +637,7 @@ adv_register("zf_locomotion", "Larval locomotion (light-dark test)", "zebrafish"
                role("unit", "Plate or clutch (if it is the unit)", "cat", required = FALSE)),
   options = list(an_ctrl_opt()), run = run_zf_locomotion, refs = c("macphail2009"),
   example = function() list(data = an_example("locomotion"), roles = list(id = "Larva", group = "Group", time = "Time (min)", phase = "Phase", distance = "Distance (mm)"), opts = list(control = "Control")),
-  help = "Mean activity in light and dark per larva, the dark − light difference and the response at light-off; activity trace with dark periods shaded.", icon = "circle-half-stroke")
+  help = "Mean activity in light and dark per larva, the dark \u2212 light difference and the response at light-off; activity trace with dark periods shaded.", icon = "circle-half-stroke")
 adv_register("zf_morph", "Heart rate, body length or other per-larva measure", "zebrafish",
   roles = list(role("group", "Group", "cat"), role("value", "Measurement", "num"), role("id", "Larva ID (if measured more than once)", "any", required = FALSE),
                role("unit", "Clutch or dish (recommended)", "cat", required = FALSE)),
@@ -649,7 +649,7 @@ adv_register("an_arrive", "ARRIVE 2.0 Essential 10 checklist", "arrive",
   run = run_an_arrive, refs = c("arrive2020"), needs_data = FALSE,
   help = "Fill in each of the ten essential items; Plotwise shows which are missing and collects the text into a draft methods paragraph.", icon = "clipboard-check")
 
-#' Every reference key the animal module can cite (for docs/REFERENCES.md)
+# Every reference key the animal module can cite (for docs/REFERENCES.md)
 ANIMAL_REFS_ALL <- c("arrive2020", "festing2002", "lazic2018", "workman2010", "tomayko1989", "hather2014", "andrikopoulos2008", "deacon2013", "vorhees2006",
                      "walf_frye2007", "seibenhener2015", "oecd236", "macphail2009", "pinheiro_bates", "nlme_pkg", "kaplan_meier", "mantel", "survival_pkg",
                      "venables2002", "wilson1927", "welch", "holm")

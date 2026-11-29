@@ -8,7 +8,7 @@
 ex_tbl <- function(type, data, paired = FALSE, replicates = FALSE)
   list(type = type, paired = paired, replicates = replicates, data = data)
 
-#' Long (group, value) -> one column per group, padded with NA
+# Long (group, value) -> one column per group, padded with NA
 wide_by <- function(value, group, levels = unique(as.character(group))) {
   sp <- split(value, factor(as.character(group), levels = levels))
   n <- max(lengths(sp))
@@ -126,14 +126,14 @@ EXAMPLES <- list(
     goal = "regression", graph = "curve_fit", for_tests = character()),
 
   # ---- Grouped ------------------------------------------------------------------------
-  toothgrowth = list(type = "grouped", label = "Guinea pig tooth growth: vitamin C source × dose", field = "Biology",
+  toothgrowth = list(type = "grouped", label = "Guinea pig tooth growth: vitamin C source \u00d7 dose", field = "Biology",
     what = "Length of odontoblasts (tooth-forming cells) in 60 guinea pigs given vitamin C as orange juice or ascorbic acid at three doses; 10 animals per combination.",
     source = "Crampton EW (1947) The growth of the odontoblast of the incisor teeth as a criterion of vitamin C intake of the guinea pig. J Nutr 33:491-504; Bliss CI (1952) The Statistics of Bioassay. Academic Press. R dataset: ToothGrowth.",
     build = function() { d <- datasets::ToothGrowth
       ex_tbl("grouped", data.frame(Supplement = c(OJ = "Orange juice", VC = "Ascorbic acid")[as.character(d$supp)],
-                                   `Dose (mg/day)` = format(d$dose), `Length (µm)` = d$len, check.names = FALSE)) },
+                                   `Dose (mg/day)` = format(d$dose), "Length (\u00b5m)" = d$len, check.names = FALSE)) },
     goal = "twoway", for_tests = c("twoway_anova", "twoway_log")),
-  warpbreaks = list(type = "grouped", label = "Yarn breaks: wool type × loom tension", field = "Materials",
+  warpbreaks = list(type = "grouped", label = "Yarn breaks: wool type \u00d7 loom tension", field = "Materials",
     what = "Number of warp breaks per loom for two types of wool woven at low, medium and high tension; 9 looms per combination.",
     source = "Tippett LHC (1950) Technological Applications of Statistics. Wiley, p. 106. R dataset: warpbreaks.",
     build = function() { d <- datasets::warpbreaks
@@ -257,16 +257,16 @@ EXAMPLES <- list(
 
 examples_for_type <- function(type) names(EXAMPLES)[vapply(EXAMPLES, function(e) e$type == type, TRUE)]
 
-#' Build an example table, remembering where it came from
-example_table <- function(id) {
+# Build an example table, remembering where it came from
+example_table_impl <- function(id) {
   e <- EXAMPLES[[id]]; tb <- e$build(); tb$example <- id
   if (is.null(tb$design) && !is.null(EXAMPLE_UNITS[[id]]))
     tb$design <- list(value = "unit", unit_name = EXAMPLE_UNITS[[id]], sub_name = "measurement", declared = TRUE)
   tb
 }
 
-#' What one value is in each example (from the dataset's documentation): every value comes
-#' from a different, independently treated unit, so the design is declared for the user.
+# What one value is in each example (from the dataset's documentation): every value comes
+# from a different, independently treated unit, so the design is declared for the user.
 EXAMPLE_UNITS <- list(plantgrowth = "plant", sleep = "patient", insectsprays = "plot", chickwts = "chick", chick_growth = "chick",
                       pima = "woman", trees = "tree", puromycin = "reaction", uvvis_spectrum = "wavelength scan point",
                       fplc_dual_y = "elution volume point", alphafold_plddt = "residue", boltzmann_melt = "temperature step",
@@ -274,7 +274,7 @@ EXAMPLE_UNITS <- list(plantgrowth = "plant", sleep = "patient", insectsprays = "
                       birthwt = "mother", esoph_trend = "participant", lung = "patient", aml = "patient", iris = "flower", crabs = "crab", metabolites = "sample",
                       birthwt_reg = "mother", lung_cox = "patient", quine_count = "student", housing_ord = "resident")
 
-#' Best example for an analysis (decision map); falls back to the first of the table type
+# Best example for an analysis (decision map); falls back to the first of the table type
 example_for_test <- function(test, type) {
   hit <- names(EXAMPLES)[vapply(EXAMPLES, function(e) test %in% e$for_tests && e$type == type, TRUE)]
   if (length(hit)) hit[1] else examples_for_type(type)[1]

@@ -50,8 +50,12 @@ test_that("cleaning shows up in the analysis record", {
   tb <- sample_table("column")
   tb$prep_log <- clean_step(messy(), list(step = "empty"))$log
   rec <- analysis_record(tb, "anova", list(alpha = 0.05), run_analysis(tb, "anova"))
-  expect_true(any(rec$trail$Step == "Data preparation" & grepl("janitor::remove_empty", rec$trail$Detail)))
-  expect_true("janitor" %in% rec$versions$Software)
+  expect_true(any(rec$trail$Step == "Data preparation" & grepl("Empty rows and columns removed", rec$trail$Detail)))
+  expect_false("janitor" %in% rec$versions$Software)             # base R since 0.3.0 (package conversion)
+  skip_if_not_installed("janitor")
+  tb$prep_log <- clean_step(messy(), list(step = "names", style = "snake"))$log
+  rec2 <- analysis_record(tb, "anova", list(alpha = 0.05), run_analysis(tb, "anova"))
+  expect_true("janitor" %in% rec2$versions$Software)
 })
 
 test_that("free text keeps line breaks; scripts survive ')---' and Windows line endings in the data", {

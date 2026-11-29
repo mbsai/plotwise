@@ -14,7 +14,7 @@ DROSO_EXTRA_EXAMPLES <- c(
   "Rough-eye degeneration score (0-4 per fly; simulated)"         = "eye_score"
 )
 
-#' Bundled simulated datasets for the metabolism and neurological workflows
+# Bundled simulated datasets for the metabolism and neurological workflows
 droso_extra_example <- function(id) {
   learn_with_seed(2026, switch(id,
     body_weight = {
@@ -79,7 +79,7 @@ droso_extra_example <- function(id) {
 # shared helpers -------------------------------------------------------------------------------
 droso_num <- function(df, col) if (is.null(col)) NULL else suppressWarnings(as.numeric(df[[col]]))
 
-#' Mean, SD, SEM and t-based 95% CI of replicate values, by group (and an optional facet)
+# Mean, SD, SEM and t-based 95% CI of replicate values, by group (and an optional facet)
 droso_ci_summary <- function(v, grp, facet = NULL) {
   key <- if (is.null(facet)) list(grp) else list(facet, grp)
   sp <- split(v, key, drop = TRUE, sep = "\r")
@@ -92,7 +92,7 @@ droso_ci_summary <- function(v, grp, facet = NULL) {
   }))
 }
 
-#' Group comparison per facet (sex, assay or metric), with the facet in the first column
+# Group comparison per facet (sex, assay or metric), with the facet in the first column
 droso_compare_by <- function(v, grp, facet, label) {
   fs <- if (is.null(facet)) "" else unique(facet)
   res <- lapply(fs, function(f) { i <- if (is.null(facet)) rep(TRUE, length(v)) else facet == f
@@ -101,7 +101,7 @@ droso_compare_by <- function(v, grp, facet, label) {
   list(tests = do.call(rbind, lapply(res, `[[`, "omnibus")), pairwise = do.call(rbind, lapply(res, `[[`, "pairwise")))
 }
 
-#' Replicate points with mean and 95% CI per group, optionally faceted
+# Replicate points with mean and 95% CI per group, optionally faceted
 droso_dot_ci_plot <- function(d, sm, sp, title, sub, ylab, facet = FALSE, hline = NULL) {
   lv <- levels(d$Group); cols <- group_cols(sp, lv); sm$Group <- factor(sm$Group, levels = lv)
   ps <- sp$point_size %||% 2.5; lw <- sp$line_width %||% 0.75
@@ -116,8 +116,8 @@ droso_dot_ci_plot <- function(d, sm, sp, title, sub, ylab, facet = FALSE, hline 
 }
 
 # 1. Body weight and water content ----------------------------------------------------------
-#' Wet (and dry) weight per fly from groups of flies weighed together; water content from
-#' wet and dry weight. The tube (or vial) is the experimental unit.
+# Wet (and dry) weight per fly from groups of flies weighed together; water content from
+# wet and dry weight. The tube (or vial) is the experimental unit.
 run_droso_weight <- function(df, metric = c("wet", "dry", "water"), alpha = 0.05) {
   metric <- match.arg(metric)
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Body-weight table needs at least 4 rows (one per tube).", call. = FALSE)
@@ -129,30 +129,30 @@ run_droso_weight <- function(df, metric = c("wet", "dry", "water"), alpha = 0.05
   if (is.null(c_grp) || is.null(c_wet)) stop("Body-weight table needs Group and Wet_mg (total weight of the flies in the tube) columns.", call. = FALSE)
   n <- if (is.null(c_n)) rep(1, nrow(df)) else droso_num(df, c_n)
   wet <- droso_num(df, c_wet) / n; dry <- if (is.null(c_dry)) NULL else droso_num(df, c_dry) / n
-  if (metric != "wet" && is.null(dry)) stop("Dry weight and water content need a Dry_mg column (weight after drying, e.g. 24 h at 60 °C).", call. = FALSE)
+  if (metric != "wet" && is.null(dry)) stop("Dry weight and water content need a Dry_mg column (weight after drying, e.g. 24 h at 60 \u00b0C).", call. = FALSE)
   val <- switch(metric, wet = wet * 1000, dry = dry * 1000, water = 100 * (wet - dry) / wet)   # ug per fly, or %
   grp <- as.character(df[[c_grp]]); sex <- if (is.null(c_sex)) NULL else as.character(df[[c_sex]])
   ok <- is.finite(val) & !is.na(grp) & grp != ""
   d <- data.frame(Group = factor(grp[ok], levels = unique(grp[ok])), Facet = if (is.null(sex)) "" else sex[ok], Value = val[ok], stringsAsFactors = FALSE)
-  lab <- c(wet = "Wet weight per fly (µg)", dry = "Dry weight per fly (µg)", water = "Water content (% of wet weight)")[[metric]]
+  lab <- c(wet = "Wet weight per fly (\u00b5g)", dry = "Dry weight per fly (\u00b5g)", water = "Water content (% of wet weight)")[[metric]]
   sm <- droso_ci_summary(d$Value, as.character(d$Group), if (is.null(sex)) NULL else d$Facet)
   cmp <- droso_compare_by(d$Value, d$Group, if (is.null(sex)) NULL else d$Facet, lab)
   refs <- c("tennessen2014", "musselman2011", "lazic2010", "welch", "holm")
   methods_txt <- sprintf("Flies were weighed in groups and %s was calculated per fly for each tube; the tube was the experimental unit (Lazic 2010).%s Groups were compared %swith Welch tests and Holm-adjusted pairwise Welch t tests (Tennessen et al. 2014; Musselman et al. 2011).",
-    tolower(lab), if (metric == "water") " Water content was (wet − dry) / wet × 100." else "",
+    tolower(lab), if (metric == "water") " Water content was (wet \u2212 dry) / wet \u00d7 100." else "",
     if (is.null(sex)) "" else "separately for each sex ")
   list(data = d, summary = sm, tests = cmp$tests, pairwise = cmp$pairwise, metric = metric, y_label = lab,
        faceted = !is.null(sex), facet_name = "Sex", refs = refs, methods_text = methods_txt)
 }
 
 plot_droso_weight <- function(res, spec = NULL) {
-  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Body weight", "Each point = one tube; bar = mean ± 95% CI",
+  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Body weight", "Each point = one tube; bar = mean \u00b1 95% CI",
                     res$y_label, facet = isTRUE(res$faceted))
 }
 
 # 2. Metabolites: glucose, trehalose, glycogen, TAG -----------------------------------------
-#' Metabolite amounts (from a colorimetric kit and its standard curve) normalised to protein or
-#' per fly, compared between groups separately for each assay.
+# Metabolite amounts (from a colorimetric kit and its standard curve) normalised to protein or
+# per fly, compared between groups separately for each assay.
 run_droso_metabolites <- function(df, norm = c("protein", "fly", "none"), alpha = 0.05) {
   norm <- match.arg(norm)
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Metabolite table needs at least 4 rows (one per sample).", call. = FALSE)
@@ -170,7 +170,7 @@ run_droso_metabolites <- function(df, norm = c("protein", "fly", "none"), alpha 
   assay <- if (is.null(c_as)) rep("Metabolite", nrow(df)) else as.character(df[[c_as]])
   grp <- as.character(df[[c_grp]]); ok <- is.finite(val) & den > 0 & !is.na(grp) & grp != ""
   d <- data.frame(Group = factor(grp[ok], levels = unique(grp[ok])), Facet = assay[ok], Value = val[ok], stringsAsFactors = FALSE)
-  lab <- c(protein = "Amount per protein (µg / µg)", fly = "Amount per fly (µg)", none = "Amount (µg)")[[norm]]
+  lab <- c(protein = "Amount per protein (\u00b5g / \u00b5g)", fly = "Amount per fly (\u00b5g)", none = "Amount (\u00b5g)")[[norm]]
   sm <- droso_ci_summary(d$Value, as.character(d$Group), d$Facet)
   cmp <- droso_compare_by(d$Value, d$Group, d$Facet, "Metabolite")
   refs <- c("tennessen2014", "musselman2011", "welch", "holm")
@@ -180,14 +180,14 @@ run_droso_metabolites <- function(df, norm = c("protein", "fly", "none"), alpha 
 }
 
 plot_droso_metabolites <- function(res, spec = NULL) {
-  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Metabolites", "Each point = one sample; bar = mean ± 95% CI",
+  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Metabolites", "Each point = one sample; bar = mean \u00b1 95% CI",
                     res$y_label, facet = length(unique(res$data$Facet)) > 1)
 }
 
 # 3. Y-maze spontaneous alternation ---------------------------------------------------------
-#' Alternation: a run of three consecutive arm entries into three different arms. % alternation
-#' = alternations / (entries - 2) x 100 per fly (Lewis et al. 2017). Flies with fewer entries
-#' than `min_entries` are excluded and counted (a Plotwise convention; set it to your protocol).
+# Alternation: a run of three consecutive arm entries into three different arms. % alternation
+# = alternations / (entries - 2) x 100 per fly (Lewis et al. 2017). Flies with fewer entries
+# than `min_entries` are excluded and counted (a Plotwise convention; set it to your protocol).
 run_droso_ymaze <- function(df, min_entries = 5, metric = c("alternation", "entries"), alpha = 0.05) {
   metric <- match.arg(metric)
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Y-maze table needs at least 4 rows (one per fly).", call. = FALSE)
@@ -216,19 +216,19 @@ run_droso_ymaze <- function(df, min_entries = 5, metric = c("alternation", "entr
   sm$Excluded_low_entries[is.na(sm$Excluded_low_entries)] <- 0
   cmp <- droso_group_compare(d$Value, d$Group, lab)
   refs <- c("lewis2017", "lazic2010", "welch", "holm")
-  methods_txt <- sprintf("Arm entries in a Y-maze were scored per fly; an alternation was three consecutive entries into three different arms, and %% alternation = alternations / (entries − 2) × 100 (Lewis et al. 2017). Flies with fewer than %d entries were excluded (%d fly/flies). %s were compared between groups with Welch tests and Holm-adjusted pairwise tests. Report total entries as well: differences in activity can affect alternation.",
+  methods_txt <- sprintf("Arm entries in a Y-maze were scored per fly; an alternation was three consecutive entries into three different arms, and %% alternation = alternations / (entries \u2212 2) \u00d7 100 (Lewis et al. 2017). Flies with fewer than %d entries were excluded (%d fly/flies). %s were compared between groups with Welch tests and Holm-adjusted pairwise tests. Report total entries as well: differences in activity can affect alternation.",
     min_entries, sum(!keep), if (metric == "alternation") "Alternation percentages" else "Total entries")
   list(data = d, summary = sm, tests = cmp$omnibus, pairwise = cmp$pairwise, y_label = lab, metric = metric, refs = refs, methods_text = methods_txt)
 }
 
 plot_droso_ymaze <- function(res, spec = NULL) {
   droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Y-maze spontaneous alternation",
-                    "Each point = one fly; bar = mean ± 95% CI", res$y_label)
+                    "Each point = one fly; bar = mean \u00b1 95% CI", res$y_label)
 }
 
 # 4. Open-field locomotion ------------------------------------------------------------------
-#' Video-tracking summaries per fly: distance, mean speed and time in the central zone
-#' (centrophobism / thigmotaxis; Martin 2004; Besson & Martin 2005).
+# Video-tracking summaries per fly: distance, mean speed and time in the central zone
+# (centrophobism / thigmotaxis; Martin 2004; Besson & Martin 2005).
 run_droso_openfield <- function(df, metric = c("distance", "speed", "centre"), alpha = 0.05) {
   metric <- match.arg(metric)
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Open-field table needs at least 4 rows (one per fly).", call. = FALSE)
@@ -255,12 +255,12 @@ run_droso_openfield <- function(df, metric = c("distance", "speed", "centre"), a
 }
 
 plot_droso_openfield <- function(res, spec = NULL) {
-  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Open-field locomotion", "Each point = one fly; bar = mean ± 95% CI", res$y_label)
+  droso_dot_ci_plot(res$data, res$summary, droso_base_spec(spec, box = TRUE), "Open-field locomotion", "Each point = one fly; bar = mean \u00b1 95% CI", res$y_label)
 }
 
 # 5. Bang sensitivity (mechanically induced seizures) ---------------------------------------
-#' Flies are vortexed; the share paralysed and the time to recover (censored at the end of the
-#' observation) are compared (Ganetzky & Wu 1982; Kuebler & Tanouye 2000).
+# Flies are vortexed; the share paralysed and the time to recover (censored at the end of the
+# observation) are compared (Ganetzky & Wu 1982; Kuebler & Tanouye 2000).
 run_droso_bang <- function(df, alpha = 0.05) {
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Bang-sensitivity table needs at least 4 rows (one per fly).", call. = FALSE)
   c_grp <- droso_pick_col(df, c("Group", "Genotype", "Line"))
@@ -306,9 +306,9 @@ plot_droso_bang <- function(res, spec = NULL) {
 }
 
 # 6. Rough-eye degeneration score -----------------------------------------------------------
-#' Ordinal severity scores per fly (e.g. 0 = normal to 4 = severe) compared with Kruskal-Wallis
-#' and Holm-adjusted Dunn tests; a continuous image score (e.g. Flynotyper, Iyer et al. 2016)
-#' is handled the same way.
+# Ordinal severity scores per fly (e.g. 0 = normal to 4 = severe) compared with Kruskal-Wallis
+# and Holm-adjusted Dunn tests; a continuous image score (e.g. Flynotyper, Iyer et al. 2016)
+# is handled the same way.
 run_droso_eye <- function(df, alpha = 0.05) {
   if (!is.data.frame(df) || nrow(df) < 4L) stop("Eye-score table needs at least 4 rows (one per fly).", call. = FALSE)
   c_grp <- droso_pick_col(df, c("Group", "Genotype", "Line"))

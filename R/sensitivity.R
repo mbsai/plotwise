@@ -2,7 +2,7 @@
 # Pure-R robustness checks running natural comparators alongside any primary result,
 # plus session-level run tracking so exploratory p-hacking is transparent in exports.
 
-#' Flag and drop within-group Tukey outliers (1.5 x IQR) for column / paired / linear tables
+# Flag and drop within-group Tukey outliers (1.5 x IQR) for column / paired / linear tables
 remove_tukey_outliers_tbl <- function(tbl, test) {
   if (is.null(tbl) || is.null(tbl$data)) return(list(tbl = tbl, n_removed = 0L))
   if (identical(tbl$type, "column") && test %in% c("paired_t", "wilcoxon_paired")) {
@@ -60,7 +60,7 @@ remove_tukey_outliers_tbl <- function(tbl, test) {
   list(tbl = tbl, n_removed = 0L)
 }
 
-#' One-click sensitivity comparison for the current result
+# One-click sensitivity comparison for the current result
 sensitivity_check <- function(tbl, res, opts = list()) {
   if (is.null(tbl) || is.null(res) || is.null(res$test) || is.na(res$p %||% NA_real_)) {
     return(list(available = FALSE, reason = "Run a hypothesis test with a numeric p value first."))
@@ -221,7 +221,7 @@ sensitivity_check <- function(tbl, res, opts = list()) {
   )
 }
 
-#' Summarise exploratory multiplicity across repeated runs on the active table
+# Summarise exploratory multiplicity across repeated runs on the active table
 multiplicity_summary <- function(run_history) {
   if (is.null(run_history) || !length(run_history)) {
     return(list(n_runs = 0L, n_distinct = 0L, tests = character(), warn = FALSE, label = ""))

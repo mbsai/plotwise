@@ -562,3 +562,13 @@ Shiny.addCustomMessageHandler('pwLgActive', function (key) {
     var a = document.querySelector('.pw-lg-item.active'); if (a) a.scrollIntoView({block: 'nearest'});
   }, 150);
 });
+
+// ---- Module tables: column menu (rename / insert / remove / stack), handled in R by mod_grid_edit()
+window.pwModColOp = function (hot, selection, op) {
+  var colIdx = pwSelectionCol(hot, selection);
+  var root = hot && hot.rootElement;
+  var w = root && root.closest ? (root.closest(".html-widget") || root) : root;
+  var id = w && w.id ? w.id : (root && root.id) || "";
+  if (!id || !window.Shiny || typeof Shiny.setInputValue !== "function") return;
+  Shiny.setInputValue("pw_modgrid_op", { grid: id, op: op, col: colIdx + 1, nonce: Date.now() }, { priority: "event" });
+};

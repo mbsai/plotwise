@@ -39,9 +39,9 @@ new_result <- function(test, ...) {
   utils::modifyList(r, list(...))
 }
 
-#' Run the selected analysis on a table.
-#' @param opts list: alpha, mu (one-sample hypothetical value), scale (PCA)
-run_analysis <- function(tbl, test, opts = list()) {
+# Run the selected analysis on a table.
+# @param opts list: alpha, mu (one-sample hypothetical value), scale (PCA)
+run_analysis_impl <- function(tbl, test, opts = list()) {
   alpha <- opts$alpha %||% 0.05
   if (identical(tbl$type, "nested")) {
     options(plotwise.data_dec = data_decimals(list(data = tbl$data[3])))
@@ -140,7 +140,7 @@ run_column <- function(tbl, test, opts, alpha) {
     s <- sprintf("%s: mean %s (SD %s), median %s, n = %d.", desc$Group, fmt_num(desc$Mean),
                  fmt_num(desc$SD), fmt_num(desc$Median), desc$n)
     return(new_result(test, descriptives = desc, main = NULL, summary = s,
-                      report = paste(sprintf("%s: %s ± %s (mean ± SD, n = %d)", desc$Group,
+                      report = paste(sprintf("%s: %s \u00b1 %s (mean \u00b1 SD, n = %d)", desc$Group,
                                              fmt_num(desc$Mean), fmt_num(desc$SD), desc$n), collapse = "; ")))
   }
 
@@ -190,7 +190,7 @@ run_column <- function(tbl, test, opts, alpha) {
       d <- (mean(b) - mean(a)) / sp
       diff <- mean(b) - mean(a)
       main <- data.frame(Comparison = sprintf("%s vs %s", nm[2], nm[1]),
-                         `Difference (B − A)` = diff, `CI lower` = tt$conf.int[1], `CI upper` = tt$conf.int[2],
+                         "Difference (B \u2212 A)" = diff, `CI lower` = tt$conf.int[1], `CI upper` = tt$conf.int[2],
                          t = unname(tt$statistic), df = unname(tt$parameter), `p value` = tt$p.value,
                          `Cohen's d` = d, check.names = FALSE)
       dir <- if (diff > 0) "higher" else "lower"
@@ -308,9 +308,9 @@ run_column <- function(tbl, test, opts, alpha) {
     }
     resid_p <- safe_shapiro(stats::residuals(fit))
     res <- anova_like_result(test, main, post, desc, p, alpha,
-                             sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, η² = %.2f.",
+                             sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, \u03b7\u00b2 = %.2f.",
                                      tab$Df[1], tab$Df[2], Fv, p_phrase(p), eta),
-                             list(name = "η² (eta squared)", value = eta, size = effect_label(eta, "eta")),
+                             list(name = "\u03b7\u00b2 (eta squared)", value = eta, size = effect_label(eta, "eta")),
                              post_name)
     res$extra$residual_normality_p <- resid_p
     res$extra$posthoc_mode <- ph_mode
@@ -335,9 +335,9 @@ run_column <- function(tbl, test, opts, alpha) {
     post <- if (do_ph) dunnett_posthoc(fit, long, ref_lvl, alpha) else NULL
     post_name <- if (do_ph) sprintf("Dunnett's comparisons vs '%s'", ref_lvl) else NULL
     res <- anova_like_result(test, main, post, desc, p, alpha,
-                             sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, η² = %.2f.",
+                             sprintf("One-way ANOVA: F(%d, %d) = %.2f, %s, \u03b7\u00b2 = %.2f.",
                                      tab$Df[1], tab$Df[2], Fv, p_phrase(p), eta),
-                             list(name = "η² (eta squared)", value = eta, size = effect_label(eta, "eta")),
+                             list(name = "\u03b7\u00b2 (eta squared)", value = eta, size = effect_label(eta, "eta")),
                              post_name)
     res$extra$control <- ref_lvl
     res$power_hint <- list(design = "anova", k = k, means = vapply(g, mean, numeric(1)),
@@ -365,7 +365,7 @@ run_column <- function(tbl, test, opts, alpha) {
     H <- unname(kt$statistic)
     eps <- max(0, (H - k + 1) / (N - k))
     main <- data.frame(Test = "Kruskal-Wallis", H = H, df = unname(kt$parameter), `p value` = kt$p.value,
-                       `η²[H]` = eps, check.names = FALSE)
+                       "\u03b7\u00b2[H]" = eps, check.names = FALSE)
     do_ph <- !identical(ph, "none")
     post <- if (do_ph) {
       dt <- rstatix::dunn_test(long, value ~ group, p.adjust.method = "holm")
@@ -374,7 +374,7 @@ run_column <- function(tbl, test, opts, alpha) {
     } else NULL
     return(anova_like_result(test, main, post, desc, kt$p.value, alpha,
                              sprintf("Kruskal-Wallis test: H(%d) = %.2f, %s.", as.integer(kt$parameter), H, p_phrase(kt$p.value)),
-                             list(name = "η²[H]", value = eps, size = effect_label(eps, "eta")),
+                             list(name = "\u03b7\u00b2[H]", value = eps, size = effect_label(eps, "eta")),
                              if (do_ph) "Dunn's comparisons (Holm-adjusted)" else NULL))
   }
   if (test == "rm_anova") {
@@ -383,7 +383,7 @@ run_column <- function(tbl, test, opts, alpha) {
     tab <- rstatix::get_anova_table(at, correction = "GG")
     p <- tab$p[1]
     main <- data.frame(Effect = "Treatment (within subjects)", DFn = tab$DFn[1], DFd = tab$DFd[1],
-                       F = tab$F[1], `p value` = p, `Generalised η²` = tab$ges[1], check.names = FALSE)
+                       F = tab$F[1], `p value` = p, "Generalised \u03b7\u00b2" = tab$ges[1], check.names = FALSE)
     do_ph <- !identical(ph, "none")
     post <- if (do_ph) {
       pw <- rstatix::pairwise_t_test(long, value ~ group, paired = TRUE, p.adjust.method = "holm")
@@ -393,7 +393,7 @@ run_column <- function(tbl, test, opts, alpha) {
     return(anova_like_result(test, main, post, desc, p, alpha,
                              sprintf("Repeated-measures ANOVA (Greenhouse-Geisser corrected): F(%s, %s) = %.2f, %s.",
                                      fmt_num(tab$DFn[1]), fmt_num(tab$DFd[1]), tab$F[1], p_phrase(p)),
-                             list(name = "Generalised η²", value = tab$ges[1], size = effect_label(tab$ges[1], "eta")),
+                             list(name = "Generalised \u03b7\u00b2", value = tab$ges[1], size = effect_label(tab$ges[1], "eta")),
                              if (do_ph) "Paired t tests (Holm-adjusted)" else NULL))
   }
   if (test == "friedman") {
@@ -410,7 +410,7 @@ run_column <- function(tbl, test, opts, alpha) {
                  check.names = FALSE)
     } else NULL
     return(anova_like_result(test, main, post, desc, ft$p.value, alpha,
-                             sprintf("Friedman test: χ²(%d) = %.2f, %s, Kendall's W = %.2f.",
+                             sprintf("Friedman test: \u03c7\u00b2(%d) = %.2f, %s, Kendall's W = %.2f.",
                                      as.integer(ft$parameter), ft$statistic, p_phrase(ft$p.value), W),
                              list(name = "Kendall's W", value = W, size = effect_label(W, "w")),
                              if (do_ph) "Wilcoxon signed-rank comparisons (Holm-adjusted)" else NULL))
@@ -418,11 +418,11 @@ run_column <- function(tbl, test, opts, alpha) {
   stop("Unknown test: ", test)
 }
 
-#' Dunnett many-to-one contrasts against a reference control level (shared by anova & anova_dunnett)
-#' Exact Dunnett many-to-one comparisons (multivariate t; Dunnett 1955) for an emmeans grid whose
-#' first level is the control. emmeans' default "dunnettx" is an approximation; "mvt" is exact up to
-#' numerical integration, which uses random draws, so a fixed seed keeps results reproducible
-#' (the user's own random-number state is restored afterwards).
+# Dunnett many-to-one contrasts against a reference control level (shared by anova & anova_dunnett)
+# Exact Dunnett many-to-one comparisons (multivariate t; Dunnett 1955) for an emmeans grid whose
+# first level is the control. emmeans' default "dunnettx" is an approximation; "mvt" is exact up to
+# numerical integration, which uses random draws, so a fixed seed keeps results reproducible
+# (the user's own random-number state is restored afterwards).
 pw_dunnett <- function(em, level = 0.95) {
   had <- exists(".Random.seed", envir = globalenv())
   old <- if (had) get(".Random.seed", envir = globalenv()) else NULL
@@ -443,7 +443,7 @@ dunnett_posthoc <- function(fit, long, ref_lvl, alpha) {
              p_adj = ct$p.value, check.names = FALSE, row.names = NULL)
 }
 
-#' Map TukeyHSD row names ("B-A") back to group levels, robust to '-' in names.
+# Map TukeyHSD row names ("B-A") back to group levels, robust to '-' in names.
 tukey_pairs <- function(rn, lv) {
   t(vapply(rn, function(r) {
     for (a in lv) for (b in lv) if (a != b && r == paste0(a, "-", b)) return(c(a, b))
@@ -506,17 +506,17 @@ run_xy <- function(tbl, test, alpha) {
                                `z` = if (test == "kendall") unname(ct$statistic) else NA,
                                `p value` = ct$p.value, check.names = FALSE)
       dirw <- if (r > 0) "positive (as X increases, Y tends to increase)" else "negative (as X increases, Y tends to decrease)"
-      sym <- switch(test, pearson = "r", spearman = "ρ", kendall = "τ")
+      sym <- switch(test, pearson = "r", spearman = "\u03c1", kendall = "\u03c4")
       s <- c(s, sprintf("%s: %s correlation, %s = %.2f%s, %s %s",
                         sr, dirw, sym, r, if (test == "kendall") "" else sprintf(" (%s)", effect_label(r, "r")),
                         p_phrase(ct$p.value), if (ct$p.value < alpha) "(significant)." else "(not significant)."))
-      if (test == "kendall") s <- c(s, "Kendall's τ_b measures the excess of concordant over discordant pairs (adjusted for ties); it is typically smaller in magnitude than Spearman ρ or Pearson r for the same relationship.")
+      if (test == "kendall") s <- c(s, "Kendall's \u03c4_b measures the excess of concordant over discordant pairs (adjusted for ties); it is typically smaller in magnitude than Spearman \u03c1 or Pearson r for the same relationship.")
       reps <- c(reps, if (test == "kendall")
-        sprintf("Kendall's rank correlation showed a %s association between %s and %s, τ_b = %.2f, z = %.2f, %s.",
+        sprintf("Kendall's rank correlation showed a %s association between %s and %s, \u03c4_b = %.2f, z = %.2f, %s.",
                 if (r > 0) "positive" else "negative", names(tbl$data)[1], sr, r, unname(ct$statistic), p_phrase(ct$p.value))
         else sprintf("There was a %s %s correlation between %s and %s, %s(%d) = %.2f, %s.",
                      effect_label(r, "r"), if (r > 0) "positive" else "negative", names(tbl$data)[1], sr,
-                     if (test == "pearson") "r" else "rₛ", nrow(d) - 2, r, p_phrase(ct$p.value)))
+                     if (test == "pearson") "r" else "r\u209b", nrow(d) - 2, r, p_phrase(ct$p.value)))
       if (is.na(p1)) p1 <- ct$p.value
     } else {
       fit <- stats::lm(y ~ x, data = d)
@@ -525,13 +525,13 @@ run_xy <- function(tbl, test, alpha) {
       rows[[sr]] <- data.frame(`Y series` = sr, n = nrow(d), Slope = stats::coef(fit)[2],
                                `Slope CI lower` = ci[2, 1], `Slope CI upper` = ci[2, 2],
                                Intercept = stats::coef(fit)[1], `R squared` = sm$r.squared,
-                               `p value (slope ≠ 0)` = p, check.names = FALSE, row.names = NULL)
-      s <- c(s, sprintf("%s: Y = %s × X %s %s. Each 1-unit increase in X changes Y by %s (95%% CI %s to %s). R² = %.2f, so X explains %.0f%% of the variation in Y. Slope %s %s",
-                        sr, fmt_num(stats::coef(fit)[2]), if (stats::coef(fit)[1] < 0) "−" else "+",
+                               "p value (slope \u2260 0)" = p, check.names = FALSE, row.names = NULL)
+      s <- c(s, sprintf("%s: Y = %s \u00d7 X %s %s. Each 1-unit increase in X changes Y by %s (95%% CI %s to %s). R\u00b2 = %.2f, so X explains %.0f%% of the variation in Y. Slope %s %s",
+                        sr, fmt_num(stats::coef(fit)[2]), if (stats::coef(fit)[1] < 0) "\u2212" else "+",
                         fmt_num(abs(stats::coef(fit)[1])), fmt_num(stats::coef(fit)[2]), fmt_num(ci[2, 1]),
                         fmt_num(ci[2, 2]), sm$r.squared, 100 * sm$r.squared, p_phrase(p),
                         if (p < alpha) "(significantly different from zero)." else "(not significantly different from zero)."))
-      reps <- c(reps, sprintf("Simple linear regression showed that %s %s predicted %s, b = %s, 95%% CI [%s, %s], R² = %.2f, F(1, %d) = %.2f, %s.",
+      reps <- c(reps, sprintf("Simple linear regression showed that %s %s predicted %s, b = %s, 95%% CI [%s, %s], R\u00b2 = %.2f, F(1, %d) = %.2f, %s.",
                               names(tbl$data)[1], if (p < alpha) "significantly" else "did not significantly", sr,
                               fmt_num(stats::coef(fit)[2]), fmt_num(ci[2, 1]), fmt_num(ci[2, 2]), sm$r.squared,
                               as.integer(sm$fstatistic[3]), sm$fstatistic[1], p_phrase(p)))
@@ -559,8 +559,8 @@ run_contingency <- function(tbl, test, alpha, opts = list()) {
     p <- ct$p.value
     V <- sqrt(unname(ct$statistic) / (sum(m) * (min(dim(m)) - 1)))
     main <- data.frame(Test = "Chi-square (no continuity correction)", `Chi-square` = unname(ct$statistic),
-                       df = unname(ct$parameter), `p value` = p, `Cramér's V` = V, check.names = FALSE)
-    stat <- sprintf("χ²(%d, N = %d) = %.2f, %s, Cramér's V = %.2f", as.integer(ct$parameter),
+                       df = unname(ct$parameter), `p value` = p, "Cram\u00e9r's V" = V, check.names = FALSE)
+    stat <- sprintf("\u03c7\u00b2(%d, N = %d) = %.2f, %s, Cram\u00e9r's V = %.2f", as.integer(ct$parameter),
                     as.integer(sum(m)), ct$statistic, p_phrase(p), V)
   } else {
     ft <- tryCatch(stats::fisher.test(m), error = function(e) stats::fisher.test(m, simulate.p.value = TRUE, B = 1e5))
@@ -571,7 +571,7 @@ run_contingency <- function(tbl, test, alpha, opts = list()) {
   }
   pct <- sweep(m, 1, rowSums(m), "/") * 100
   rows_txt <- paste(sprintf("%s: %.1f%% %s", rownames(m), pct[, 1], colnames(m)[1]), collapse = "; ")
-  s <- c(sprintf("Percentage with '%s' in each row — %s.", colnames(m)[1], rows_txt),
+  s <- c(sprintf("Percentage with '%s' in each row \u2014 %s.", colnames(m)[1], rows_txt),
          sig_sentence(p, alpha),
          if (p < alpha) "The outcome is associated with the group (the proportions differ)."
          else "There is no evidence that the outcome differs between groups.")
@@ -606,7 +606,7 @@ run_contingency <- function(tbl, test, alpha, opts = list()) {
   rep <- sprintf("The association between group and outcome was %s, %s.",
                  if (p < alpha) "statistically significant" else "not statistically significant", stat)
   new_result(test, main = main, p = p, summary = s, report = rep, extra = extra, power_hint = hint,
-             effect = if (!is.na(V)) list(name = "Cramér's V", value = V, size = effect_label(V, "w")))
+             effect = if (!is.na(V)) list(name = "Cram\u00e9r's V", value = V, size = effect_label(V, "w")))
 }
 
 # PCA ------------------------------------------------------------------------
@@ -627,7 +627,7 @@ run_pca <- function(tbl, opts) {
   top2 <- if ("PC2" %in% names(load)) load$Variable[order(-abs(load$PC2))][1:min(3, nrow(load))] else character()
   summ <- c(sprintf("PC1 explains %.1f%% and PC2 explains %.1f%% of the total variation (together %.1f%%).",
                     100 * ve[1], 100 * (ve[2] %||% 0), 100 * sum(ve[1:min(2, length(ve))])),
-            sprintf("%d component(s) have an eigenvalue > 1 (Kaiser rule, a rough benchmark that often over-retains components when there are many variables; inspect the scree plot and cumulative variance, or use parallel analysis — Horn 1965; Peres-Neto et al. 2005).", kaiser),
+            sprintf("%d component(s) have an eigenvalue > 1 (Kaiser rule, a rough benchmark that often over-retains components when there are many variables; inspect the scree plot and cumulative variance, or use parallel analysis \u2014 Horn 1965; Peres-Neto et al. 2005).", kaiser),
             sprintf("PC1 is driven mostly by: %s.", paste(top1, collapse = ", ")),
             if (length(top2)) sprintf("PC2 is driven mostly by: %s.", paste(top2, collapse = ", ")),
             if (!is.null(s$group)) "Look at the scores plot: if groups form separate clouds, they differ in their overall profile." else NULL)

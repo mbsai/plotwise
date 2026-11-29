@@ -1,0 +1,177 @@
+---
+title: "Getting started with Plotwise in R"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with Plotwise in R}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 5, fig.height = 3.6, dpi = 96)
+```
+
+Plotwise is a guided statistics and graphing application. Most people use it through its
+point-and-click interface, started with `run_app()`. This vignette shows the same engine from R:
+the advice, the analyses, the graphs and the reproducible record are the ones the application
+shows.
+
+There is no artificial intelligence in Plotwise. Every recommendation comes from an explicit rule
+with a cited source, and every analysis can be exported as a standalone R script.
+
+```{r}
+library(plotwise)
+```
+
+## 1. Put the data in a table
+
+A Plotwise table is a data frame in one of eight layouts, the way data are usually typed into a
+spreadsheet. In a *column* table each column is a group:
+
+```{r}
+tb <- pw_table(
+  data.frame(Control = c(4.17, 5.58, 5.18, 6.11, 4.50, 4.61, 5.17, 4.53, 5.33, 5.14),
+             Treated = c(6.31, 5.12, 5.54, 5.50, 5.37, 5.29, 4.92, 6.15, 5.80, 5.26)),
+  type = "column", unit = "plant")
+tb
+```
+
+`unit = "plant"` records what one value is: each value comes from a different, independently
+treated plant. Plotwise asks this for every table because it decides what *n* is.
+
+Built-in examples, most from R's own datasets with their published source, are listed by
+`list_examples()`:
+
+```{r}
+head(list_examples()[, c("id", "type", "label")])
+pg <- example_table("plantgrowth")
+```
+
+## 2. Ask for advice
+
+`list_goals()` shows the questions Plotwise can answer for a layout, and `advise()` applies its
+rules to the data:
+
+```{r}
+list_goals("column")$goal
+a <- advise(pg, "compare")
+a
+```
+
+The checks are traffic lights: `[ok]` passed, `[!]` a warning, `[x]` a problem. Each reason
+corresponds to a rule documented on the application's Learn page.
+
+## 3. Run the analysis
+
+`run_analysis()` takes an analysis identifier (see `list_analyses()`) or the advice itself:
+
+```{r}
+res <- run_analysis(pg, a)
+res
+```
+
+`summary()` adds the descriptive statistics, the post-hoc comparisons, the checks and a sentence
+for the Results section:
+
+```{r}
+summary(res)
+```
+
+The parts are ordinary list elements:
+
+```{r}
+res$p
+res$posthoc[, c("group1", "group2", "p_adj")]
+```
+
+Options go in `opts`. For example, classical ANOVA comparing each treatment with the control by
+Dunnett's test:
+
+```{r}
+run_analysis(pg, "anova", opts = list(posthoc = "dunnett", control_group = "Control"))$posthoc
+```
+
+## 4. Draw the graph
+
+`plot()` draws the graph Plotwise shows for the analysis, with significance brackets:
+
+```{r}
+plot(res)
+```
+
+Any setting can be changed; settings you leave out keep their defaults (`default_spec()` lists
+all of them, `list_graphs()` the graph types for a layout):
+
+```{r}
+plot(res, graph_type = "box", palette = "Colour-blind safe (Okabe-Ito)",
+     title = "Plant growth", y_title = "Dried weight (g)")
+```
+
+`save_plot()` exports at a given size and resolution:
+
+```{r, eval = FALSE}
+save_plot(plot(res), "growth.tiff", format = "tiff", width = 3.5, height = 3, dpi = 600)
+```
+
+## 5. Keep a reproducible record
+
+`analysis_record()` writes a Methods paragraph, a Results paragraph, the rule trail, the software
+versions and an R script that reproduces the result from the embedded data:
+
+```{r}
+rec <- analysis_record(res, advice = a)
+rec
+```
+
+The script uses base R and established packages only, not Plotwise. It prints the p value and
+effect size so you can compare them with Plotwise's:
+
+```{r}
+files <- write_record(rec, file.path(tempdir(), "plantgrowth"))
+basename(files)
+```
+
+## 6. Several values from the same unit
+
+When several cells come from each mouse, the cells are not independent. A *nested* table keeps
+the unit, and Plotwise analyses one value per unit by default (Lazic et al. 2018):
+
+```{r}
+set.seed(1)
+cells <- data.frame(
+  Genotype = rep(c("Wild-type", "Knockout"), each = 40),
+  Mouse = rep(sprintf("Mouse %d", 1:8), each = 10),
+  Length = round(c(rnorm(40, 50, 8), rnorm(40, 44, 8)) + rep(rnorm(8, 0, 4), each = 10), 1))
+nt <- pw_table(cells, "nested", unit = "mouse", subsample = "cell")
+aggregate_to_units(nt)
+advise(nt, "compare")$test
+```
+
+The mixed model uses every cell, with a random intercept for each mouse:
+
+```{r}
+run_analysis(nt, "mixed_model")
+```
+
+## 7. Plan the sample size
+
+`sample_size()` covers the designs of Wan Nor Arifin's sample size calculator and a few more:
+
+```{r}
+sample_size("two_means", sd = 10, diff = 5)
+sample_size("two_means", sd = 10, diff = 5, n = 40, solve = "power")$power
+```
+
+## 8. The application
+
+```{r, eval = FALSE}
+run_app()
+```
+
+The application adds data import and cleaning, the interactive graph editor, the figure composer,
+and modules for qPCR, batch correction, enzyme kinetics, model organisms and advanced analyses.
+
+## Reference
+
+Lazic SE, Clarke-Williams CJ, Munafo MR (2018). What exactly is 'N' in cell culture and animal
+experiments? *PLOS Biology* 16(4), e2005282. <https://doi.org/10.1371/journal.pbio.2005282>

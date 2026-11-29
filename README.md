@@ -5,34 +5,81 @@ graphs, aimed at health-care, biology and basic science students. R does the com
 leads you through the analysis and the graphs. It uses no AI. All guidance comes from
 explicit rules you can read in `R/advisor.R` and `R/guidance.R`.
 
-## Run it (development)
+## Install
 
-Requires R ≥ 4.5 (the current and previous R release; see "Which R versions" in docs/DESKTOP.md) and the packages listed in `DESCRIPTION`:
+**Desktop app** (no R knowledge needed): download the installer for Windows, macOS or Linux from
+the [latest release](https://github.com/mbsai/plotwise/releases/latest). It installs R and the
+packages it needs.
+
+**R package**: Plotwise is also an R package (requires R ≥ 4.5). Until it is on CRAN, install it from a
+copy of this repository and start the app with `run_app()`:
 
 ```r
-install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales",
-                   "car", "rstatix", "emmeans", "survival", "boot", "patchwork", "pROC",
-                   "readxl", "writexl", "svglite", "htmltools", "jsonlite", "htmlwidgets",
-                   "lubridate", "nlme", "MASS", "ggrepel", "janitor", "tidyr", "dplyr",
-                   "stringr", "rlang", "zip",
-                   "glmnet", "mice", "geepack", "cmprsk", "ranger", "lme4"))
+install.packages(c("shiny", "bslib", "shinyjs", "rhandsontable", "ggplot2", "scales", "car",
+                   "rstatix", "emmeans", "survival", "boot", "patchwork", "pROC", "readxl",
+                   "writexl", "jsonlite", "nlme", "MASS", "zip"))
+install.packages("path/to/plotwise", repos = NULL, type = "source")
+plotwise::run_app()
 ```
 
-Optional, for some advanced analyses: `JMbayes2` (joint models, CRAN) and the Bioconductor
-packages `limma`, `edgeR`, `DESeq2` and `mixOmics` (install with `BiocManager::install()`).
-Plotwise says when one is needed.
+Optional packages (listed under `Suggests` in `DESCRIPTION`; Plotwise says when one is needed):
+`svglite` (SVG export), `ggrepel` (labels that avoid each other), `janitor` (snake/Title/Sentence
+column-name styles), `lubridate` (reading text as dates), and for advanced analyses `glmnet`, `mice`,
+`geepack`, `cmprsk`, `ranger`, `lme4`, `JMbayes2`, `MatchIt`, `optmatch`, and the Bioconductor packages
+`limma`, `sva`, `edgeR`, `DESeq2` and `mixOmics` (install with `BiocManager::install()`). The desktop
+app installs the common ones automatically.
 
-Then, from this folder:
+**Using Plotwise from R.** The advice, analyses, graphs and records the app shows are also
+available as functions (see `vignette("plotwise")` and `help(package = "plotwise")`):
+
+```r
+library(plotwise)
+tb  <- example_table("plantgrowth")          # or pw_table(your_data, "column", unit = "plant")
+a   <- advise(tb, "compare")                 # recommended analysis, reasons, checks
+res <- run_analysis(tb, a)                   # estimates, tests, plain-language summary
+plot(res)                                    # the graph, with significance brackets
+rec <- analysis_record(res, advice = a)      # Methods, Results and a reproducing R script
+write_record(rec, "my_analysis")
+sample_size("two_means", sd = 10, diff = 5)
+```
+
+## Run it (development)
+
+From this folder:
 
 ```bash
 Rscript -e "shiny::runApp('app.R', launch.browser = TRUE)"
 ```
 
-Run the tests:
+Run the tests from the source tree, or check the package as CRAN does:
 
 ```bash
 Rscript -e "testthat::test_dir('tests/testthat')"
 ```
+
+```bash
+R CMD build . && R CMD check --as-cran plotwise_*.tar.gz
+```
+
+## Converting time units
+
+When a table has a time column (a time word in its name, the Time column of a Survival table, or
+the time role of a Dataset), **Time units** on the Data page converts it, for example days to
+months or years. Where columns are free (Dataset, Multivariable, Data assistant), the converted
+values go into a new column by default and the original stays for checking; in tables where each
+column has a fixed place (such as Survival, where Time is column 1) the column is converted in
+place and renamed. Every conversion is logged and can be undone. Months and years use average
+calendar lengths (1 month = 30.4375 days, 1 year = 365.25 days), a Plotwise convention that is
+written into the log and the cleaning script.
+
+## Your own table layout in every module
+
+Module tables (assays, model organisms, enzyme kinetics, batch correction, propensity matching)
+are not fixed templates. Right-click a table to rename, add or remove columns, or to stack
+columns such as Day 5 / Day 10 / Day 20 into rows. Every analysis shows **Match your columns**:
+Plotwise guesses which of your columns is the age, the group, the vial, the animal, the
+temperature and so on, and you can change any guess. Choose several columns as the Group (for
+example Genotype and Sex) to compare every combination.
 
 ## Counting the right n: unit-aware analysis
 
@@ -107,7 +154,7 @@ identical to the app's and the effect size must agree to 1e-12.
 - **Tests** (49 registered analyses): descriptives, one-sample t / Wilcoxon, Welch / Student t, Mann-Whitney, paired t, Wilcoxon matched-pairs, Welch ANOVA + Games-Howell (default for 3+ independent groups), one-way ANOVA + Tukey, one-way ANOVA + Dunnett vs control, Kruskal-Wallis + Dunn, repeated-measures ANOVA + Holm comparisons (unconditional Greenhouse-Geisser), Friedman + Holm comparisons, **method comparison & reliability** (Bland-Altman bias & 95% limits of agreement, intraclass correlation ICC(1,1)–ICC(A,k), Cohen's kappa with linear/quadratic weights, Cronbach's alpha with Feldt CI & item-drop diagnostics), Pearson, Spearman, Kendall's tau-b, simple linear regression (residual checks), **categorical** (chi-square, Fisher with 2×2 OR/RR/RD, paired McNemar mid-p, exact binomial / chi-square goodness-of-fit, Cochran-Armitage trend, 2×2 diagnostic accuracy sensitivity/specificity/PPV/NPV/LR+/LR−), PCA, **two-way ANOVA** (Type III, partial η², Sidak comparisons, optional log transform, plus **two-way repeated-measures / mixed ANOVA** via Greenhouse-Geisser or REML mixed model), **survival** (Kaplan-Meier, log-rank or Peto-Peto weighted log-rank, restricted mean survival time RMST, Cox hazard ratio, Schoenfeld PH check, reverse KM median follow-up), **dose-response** (4PL EC50/IC50 with CI, fixed Top/Bottom, EC50 comparison), **ROC** (AUC with DeLong CI, Youden cut-off, paired DeLong ROC comparison), **dataset regressions** (multiple linear, logistic, ordinal proportional-odds, Poisson and negative-binomial count models, multivariable Cox), and **bootstrap** (BCa CIs + permutation p values). Also keeps mean-based tests at large n (≥ 50 per group) without extreme skew.
 - **Graph Editor, Plot Gallery & Figure Composer**: `58` unique graph types across `69` table-type slots (`R/plots.R`, `R/plots_gallery.R`), including scatter-dot, bar + points, box, violin, raincloud, beeswarm, ridgeline, lollipop, ECDF, dumbbell, waterfall, mean ± error, before-after (with optional group mean overlay `ba_mean`), Bland-Altman, XY + fit, LOESS/area, curve fit, dual-Y overlay, pLDDT/threshold-coloured curves, spectroscopy/chromatography peaks, dose-response curve on a log axis, grouped dot/bar/box, interaction plots and repeated-measures trajectories (spaghetti + means with optional proportional numeric X axis `rm_numeric_x`), Kaplan-Meier / cumulative incidence / RMST / reverse-KM curves, single ROC & paired ROC comparison curves, estimation plot, bootstrap histogram, grouped/stacked/percent bars, mosaic/balloon plots, proportion-with-CI trend plots, regression forest/diagnostic/predicted-probability plots, parallel coordinates, radar charts, and PCA scores/biplot/scree/loadings. Sankey flow (contingency rows → columns) and alluvial plots (dataset: categorical columns as stages, flows traced by the first or last stage) are drawn without extra packages.
   - Publication & Origin-style editing controls: X ↔ Y axis flip (horizontal orientation), inside-frame legends, box frame border thickness, additional in-plot text annotations, per-series colours and linetypes, significant-bar highlight with trend connecting overlay, Okabe-Ito colour-blind-safe palette, greyscale fill patterns, Y-axis breaks, automatic significance brackets, and export to PNG, TIFF, PDF or SVG at 150–1200 dpi drawn at export size.
-  - Standalone `ggplot2` script export (`R/plot_code.R`), `.plotwise` portable project archives & reusable style JSON themes (`R/project.R`), and a **5 Figure** multi-panel Figure Composer (`R/composer.R`) combining pinned Plotwise graphs with uploaded raster images (`png`, `jpeg`, `tiff`, `magick`).
+  - Standalone `ggplot2` script export (`R/plot_code.R`), `.plotwise` portable project archives & reusable style JSON themes (`R/project.R`), and a **5 Figure** multi-panel Figure Composer (`R/composer.R`) combining pinned Plotwise graphs with uploaded raster images (`png`, `jpeg`, `tiff`, `magick`). Uploaded images can be cropped (edge sliders, or *Trim white margins*); the original file and the crop are kept, also in saved projects.
   - Multivariable tables also offer **volcano analysis** (Welch or Mann-Whitney, on log2 values when possible, with Benjamini-Hochberg FDR), **clustered heatmap** (z-scores, dendrograms, group bar), and **correlation heatmap**.
 - **Sample size & power: guided planner** (`R/ss_guide.R`, `R/app_ss_guide.R`): five short steps for people planning their first study: the study system (cell culture, mice/rats, zebrafish, Drosophila, people, plants, chemistry), what counts as n (biological vs technical replicates, with examples for that system; cages, litters, dishes or clutches treated as a whole, using the design effect 1 + (k − 1) ICC), the main question, where the expected effect comes from (smallest effect that matters, pilot data with the upper 80% confidence limit of the SD, a published study, or Cohen's d with a warning) and the error rates. The questions, the outcome hint and the starting values follow the chosen organism (for example tumour volume for mice, heart rate for zebrafish larvae, climbing for flies); they are examples to replace. For lab and animal studies a reality check compares the n with the resource-equation range for the same design and, when the n is much larger, says why and what usually brings it down (a larger smallest-relevant effect, less variability through blocking or matched animals, within-animal designs). The plan explains why this n, shows a sensitivity table (effect ±25%, SD ±20%), power for fewer or more units, how much technical replicates help, a justification paragraph for a protocol, ethics application or grant, and answers to the questions reviewers usually ask; it can be downloaded or copied into the calculator.
 - **Sample size & power: calculator**: follows Wan Nor Arifin's Sample Size Calculator (https://wnarifin.github.io/ssc_web.html) with the same formulas and rounding: single and two means (independent, paired, repeated measures), single, two and paired proportions (McNemar), correlation, sensitivity/specificity, AUROC, logistic and Cox regression (events per variable), ICC, kappa, Cronbach's alpha, and the resource equation for animal and lab experiments. Two extra designs not in that calculator: 3+ group ANOVA and log-rank survival. All 46 cross-check cases in `tests/testthat/test-samplesize.R` reproduce the calculator's own output exactly. Values can be pre-filled from the effect you just observed.

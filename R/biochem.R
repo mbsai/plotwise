@@ -15,7 +15,7 @@ BIOCHEM_EXAMPLES <- c(
   "DLS Debye molecular-mass plot (KC/R)"             = "debye"
 )
 
-#' Return a bundled biochemistry / protein assay dataset as a plain data.frame
+# Return a bundled biochemistry / protein assay dataset as a plain data.frame
 biochem_example <- function(id = "bradford") {
   switch(id,
     bradford = data.frame(
@@ -317,17 +317,18 @@ assay_extract_reps <- function(df) {
   mat
 }
 
-#' Calibrate standard curves (linear, quadratic, or 4PL) and interpolate unknown concentrations
+# Calibrate standard curves (linear, quadratic, or 4PL) and interpolate unknown concentrations
 run_protein_assay <- function(df, method = c("linear", "quadratic", "4pl"),
                               blank_zero = TRUE, x_unit = "\u00B5g/mL", y_label = "Absorbance") {
   method <- match.arg(method)
   if (!is.data.frame(df) || nrow(df) < 2) stop("Assay table must have at least 2 rows.", call. = FALSE)
   nms_lo <- tolower(names(df))
 
-  role_idx <- which(nms_lo %in% c("role", "type"))[1]
-  name_idx <- which(nms_lo %in% c("name", "sample", "id"))[1]
-  conc_idx <- which(nms_lo %in% c("concentration", "conc", "std_conc"))[1]
-  dil_idx  <- which(nms_lo %in% c("dilution", "dil"))[1]
+  idx_of <- function(nm) match(nm %||% NA_character_, names(df))   # pick_col(): shared picker, R/col_match.R
+  role_idx <- idx_of(pick_col(df, c("Role", "Type")))
+  name_idx <- idx_of(pick_col(df, c("Name", "Sample", "ID")))
+  conc_idx <- idx_of(pick_col(df, c("Concentration", "Conc", "Std_Conc")))
+  dil_idx  <- idx_of(pick_col(df, c("Dilution", "Dil")))
 
   if (is.na(conc_idx)) stop("Assay table needs a 'Concentration' column for standards.", call. = FALSE)
   conc_val <- suppressWarnings(as.numeric(df[[conc_idx]]))
@@ -502,7 +503,7 @@ run_protein_assay <- function(df, method = c("linear", "quadratic", "4pl"),
   )
 }
 
-#' Beer-Lambert protein quantification at 280 nm (A280)
+# Beer-Lambert protein quantification at 280 nm (A280)
 calc_a280 <- function(abs280, eps, path_len = 1, dilution = 1, mw = NA_real_, mw_unit = c("Da", "kDa")) {
   mw_unit <- match.arg(mw_unit)
   a <- suppressWarnings(as.numeric(abs280))
@@ -531,7 +532,7 @@ calc_a280 <- function(abs280, eps, path_len = 1, dilution = 1, mw = NA_real_, mw
   )
 }
 
-#' Publication plot for protein assay calibration curve or standard back-calculated % recovery
+# Publication plot for protein assay calibration curve or standard back-calculated % recovery
 plot_protein_assay <- function(res, spec = NULL, show_unknowns = TRUE, view = c("calibration", "recovery")) {
   view <- match.arg(view)
   sp <- biochem_base_spec(spec, box = TRUE)
@@ -595,7 +596,7 @@ plot_protein_assay <- function(res, spec = NULL, show_unknowns = TRUE, view = c(
       ggplot2::geom_point(data = unk,
                           ggplot2::aes(x = Interpolated_Conc, y = Corrected_Mean, colour = "Unknowns", shape = "Unknowns"),
                           inherit.aes = FALSE, size = sp$point_size * 1.25, alpha = sp$point_alpha, stroke = sp$point_stroke %||% 0.6) +
-      ggrepel::geom_text_repel(data = unk, ggplot2::aes(x = Interpolated_Conc, y = Corrected_Mean, label = Name),
+      pw_text_repel(data = unk, ggplot2::aes(x = Interpolated_Conc, y = Corrected_Mean, label = Name),
                                inherit.aes = FALSE, size = (sp$base_size %||% 13) * 0.27, colour = cols[["Unknowns"]],
                                seed = 1, max.overlaps = Inf, show.legend = FALSE)
   }
@@ -620,7 +621,7 @@ parse_substrate_conc <- function(label) {
   if (length(m) >= 2) suppressWarnings(as.numeric(m[2])) else NA_real_
 }
 
-#' Extract initial linear reaction velocities (v0 = dY/dt) over [t_min, t_max]
+# Extract initial linear reaction velocities (v0 = dY/dt) over [t_min, t_max]
 extract_initial_velocities <- function(df, t_min = 0, t_max = Inf, time_col = 1,
                                        eps = NA_real_, path_len = 1, unit_scale = 1) {
   if (!is.data.frame(df) || ncol(df) < 2) stop("Progress curve table needs a Time column and at least one trace column.", call. = FALSE)
@@ -667,7 +668,7 @@ extract_initial_velocities <- function(df, t_min = 0, t_max = Inf, time_col = 1,
   )
 }
 
-#' Multi-series progress curve plot with optional linear-window tangents & per-series symbols
+# Multi-series progress curve plot with optional linear-window tangents & per-series symbols
 plot_progress_curves <- function(df, t_min = NULL, t_max = NULL, time_col = 1,
                                  spec = NULL, vary_shapes = FALSE, show_tangents = TRUE, y_label = "Absorbance") {
   sp <- biochem_base_spec(spec, box = TRUE)
@@ -735,10 +736,10 @@ kinetics_long_prep <- function(df, need_inh = FALSE) {
          else "Kinetics data require a Substrate [S] column and at least one velocity column.", call. = FALSE)
   }
   nms_lo <- tolower(names(df))
-  s_idx <- which(nms_lo %in% c("substrate", "s", "[s]", "conc", "concentration"))[1]
+  s_idx <- match(pick_col(df, c("Substrate", "S", "[S]", "Conc", "Concentration")) %||% NA_character_, names(df))
   if (is.na(s_idx)) s_idx <- 1L
   i_idx <- if (need_inh) {
-    idx <- which(nms_lo %in% c("inhibitor", "i", "[i]", "inh"))[1]
+    idx <- match(pick_col(df, c("Inhibitor", "I", "[I]", "Inh")) %||% NA_character_, names(df))
     if (is.na(idx)) 2L else idx
   } else integer(0)
 
@@ -897,7 +898,7 @@ fit_kinetics_inhibition <- function(long, inh_type = "auto") {
        stats = sel$stats, compare = cmp, all_fits = fits, fitted = sel$fitted)
 }
 
-#' Fit enzyme kinetics (Michaelis-Menten, Hill, substrate inhibition, or global inhibition)
+# Fit enzyme kinetics (Michaelis-Menten, Hill, substrate inhibition, or global inhibition)
 run_enzyme_kinetics <- function(df, model = c("mm", "hill", "substrate_inh", "inhibition"),
                                 inh_type = c("auto", "competitive", "noncompetitive", "uncompetitive", "mixed"),
                                 e_tot = NA_real_) {
@@ -931,7 +932,7 @@ run_enzyme_kinetics <- function(df, model = c("mm", "hill", "substrate_inh", "in
   )
 }
 
-#' Convert IC50 to Ki via Cheng-Prusoff equations across inhibition mechanisms
+# Convert IC50 to Ki via Cheng-Prusoff equations across inhibition mechanisms
 calc_cheng_prusoff <- function(ic50, substrate, km) {
   ic <- suppressWarnings(as.numeric(ic50))
   s  <- suppressWarnings(as.numeric(substrate))
@@ -973,7 +974,7 @@ kinetics_app_params <- function(res, iv = 0) {
   c(Vmax = vm, Km = km)
 }
 
-#' Comprehensive enzyme kinetics & diagnostic visualization suite
+# Comprehensive enzyme kinetics & diagnostic visualization suite
 plot_kinetics <- function(res,
                           view = c("saturation", "residuals", "lineweaver_burk", "hanes_woolf",
                                    "eadie_hofstee", "dixon", "cornish_bowden", "hill_plot"),
@@ -1261,7 +1262,7 @@ plot_kinetics <- function(res,
 
 # 3. Protein Biophysics: Thermal Melting (Tm), Arrhenius Ea & DLS Debye --------
 
-#' Fit two-state Boltzmann thermal unfolding curve and extract Tm +/- SE
+# Fit two-state Boltzmann thermal unfolding curve and extract Tm +/- SE
 run_tm_melting <- function(df, temp_col = 1, resp_col = 2, normalise = TRUE) {
   if (!is.data.frame(df) || ncol(df) < 2) stop("Thermal melting table needs Temperature and Signal columns.", call. = FALSE)
   T_vec <- suppressWarnings(as.numeric(df[[temp_col]]))
@@ -1313,7 +1314,7 @@ run_tm_melting <- function(df, temp_col = 1, resp_col = 2, normalise = TRUE) {
   )
 }
 
-#' Thermal denaturation Tm figure (Sigmoidal unfolding or First-derivative -dY/dT peak)
+# Thermal denaturation Tm figure (Sigmoidal unfolding or First-derivative -dY/dT peak)
 plot_tm_melting <- function(res, spec = NULL, label = "Protein",
                             view = c("sigmoidal", "derivative"),
                             show_guides = TRUE, show_labels = TRUE) {
@@ -1431,7 +1432,7 @@ plot_tm_melting <- function(res, spec = NULL, label = "Protein",
   )
 }
 
-#' Fit Arrhenius equation ln(k) = ln(A) - (Ea / R) * (1 / T) to extract activation energy Ea
+# Fit Arrhenius equation ln(k) = ln(A) - (Ea / R) * (1 / T) to extract activation energy Ea
 run_arrhenius <- function(df, temp_col = 1, rate_col = 2, temp_unit = c("C", "K")) {
   temp_unit <- match.arg(temp_unit)
   if (!is.data.frame(df) || ncol(df) < 2) stop("Arrhenius table needs Temperature and Rate columns.", call. = FALSE)
@@ -1479,7 +1480,7 @@ run_arrhenius <- function(df, temp_col = 1, rate_col = 2, temp_unit = c("C", "K"
   )
 }
 
-#' Publication Arrhenius plot (ln k vs 1000/T)
+# Publication Arrhenius plot (ln k vs 1000/T)
 plot_arrhenius <- function(res, spec = NULL) {
   sp <- biochem_base_spec(spec, box = TRUE)
   d <- res$data
@@ -1508,7 +1509,7 @@ plot_arrhenius <- function(res, spec = NULL) {
   )
 }
 
-#' DLS Debye molecular-mass analysis: KC/R = 1/Mw + 2 * A2 * C
+# DLS Debye molecular-mass analysis: KC/R = 1/Mw + 2 * A2 * C
 run_debye <- function(df, conc_col = 1, kcr_col = 2) {
   if (!is.data.frame(df) || ncol(df) < 2) stop("Debye table needs Concentration and KC/R columns.", call. = FALSE)
   c_vec <- suppressWarnings(as.numeric(df[[conc_col]]))
@@ -1552,7 +1553,7 @@ run_debye <- function(df, conc_col = 1, kcr_col = 2) {
   )
 }
 
-#' DLS Debye linear plot with superscript scientific Y-axis ticks and Mw annotation
+# DLS Debye linear plot with superscript scientific Y-axis ticks and Mw annotation
 plot_debye <- function(res, spec = NULL) {
   sp <- biochem_base_spec(spec, box = TRUE)
   d <- res$data

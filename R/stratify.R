@@ -10,11 +10,11 @@
 STRATIFY_METHODS <- c("Median split (low / high)" = "median", "Thirds (tertiles)" = "tertiles", "Quarters (quartiles)" = "quartiles",
                       "My own cut-offs" = "cutoffs", "Fold change: up / no change / down" = "fold")
 
-#' Split numeric values into groups.
-#' method: "median", "tertiles", "quartiles", "cutoffs" (cut = numeric vector), "fold"
-#' (fc = fold threshold, e.g. 2; scale = "ratio" (values are fold changes, 1 = no change) or
-#' "log2" (values are log2 fold changes, 0 = no change)). Returns list(groups (factor), summary
-#' (data.frame), breaks, notes).
+# Split numeric values into groups.
+# method: "median", "tertiles", "quartiles", "cutoffs" (cut = numeric vector), "fold"
+# (fc = fold threshold, e.g. 2; scale = "ratio" (values are fold changes, 1 = no change) or
+# "log2" (values are log2 fold changes, 0 = no change)). Returns list(groups (factor), summary
+# (data.frame), breaks, notes).
 stratify_values <- function(x, method = "median", cut = NULL, fc = 2, scale = c("ratio", "log2"), name = "Variable") {
   scale <- match.arg(scale)
   x <- suppressWarnings(as.numeric(x)); ok <- !is.na(x)
@@ -33,7 +33,7 @@ stratify_values <- function(x, method = "median", cut = NULL, fc = 2, scale = c(
     br_in <- sort(unique(suppressWarnings(as.numeric(cut)))); br_in <- br_in[is.finite(br_in)]
     if (!length(br_in)) stop("Give one or more cut-off values, e.g. 2 or 1, 5.", call. = FALSE)
     br <- c(-Inf, br_in, Inf); fmt <- function(v) format(signif(v, 4))
-    labs <- vapply(seq_len(length(br) - 1), function(i) if (i == 1) sprintf("< %s", fmt(br[2])) else if (i == length(br) - 1) sprintf("≥ %s", fmt(br[i]))
+    labs <- vapply(seq_len(length(br) - 1), function(i) if (i == 1) sprintf("< %s", fmt(br[2])) else if (i == length(br) - 1) sprintf("\u2265 %s", fmt(br[i]))
                    else sprintf("%s to < %s", fmt(br[i]), fmt(br[i + 1])), "")
     g <- cut(x, br, labels = labs, right = FALSE)
   } else if (method == "fold") {
@@ -42,7 +42,7 @@ stratify_values <- function(x, method = "median", cut = NULL, fc = 2, scale = c(
     lx <- if (scale == "ratio") log2(x) else x; t <- log2(fc)
     g <- factor(ifelse(is.na(lx), NA, ifelse(lx >= t, "Up", ifelse(lx <= -t, "Down", "No change"))), levels = c("Down", "No change", "Up"))
     br_in <- if (scale == "ratio") c(1 / fc, fc) else c(-t, t)
-    notes <- c(notes, sprintf("Up: fold change ≥ %s; down: ≤ 1/%s; otherwise no change. This assumes the values are already %s relative to a reference.",
+    notes <- c(notes, sprintf("Up: fold change \u2265 %s; down: \u2264 1/%s; otherwise no change. This assumes the values are already %s relative to a reference.",
                               format(fc), format(fc), if (scale == "ratio") "fold changes (ratios)" else "log2 fold changes"))
   } else stop("Unknown method.", call. = FALSE)
   g <- droplevels(g)
@@ -57,8 +57,8 @@ stratify_values <- function(x, method = "median", cut = NULL, fc = 2, scale = c(
   list(groups = g, summary = tab, breaks = br_in, notes = notes, method = method, x = x)
 }
 
-#' Add the groups to a table. Multivariable tables use their first text column as the grouping, so
-#' with as_grouping = TRUE the new column is placed first (the old grouping stays as a later column).
+# Add the groups to a table. Multivariable tables use their first text column as the grouping, so
+# with as_grouping = TRUE the new column is placed first (the old grouping stays as a later column).
 stratify_table <- function(tbl, column, res, new_name = NULL, as_grouping = TRUE) {
   d <- tbl$data; nm <- new_name %||% sprintf("%s group", column)
   nm <- make.unique(c(names(d), nm))[ncol(d) + 1]
@@ -68,7 +68,7 @@ stratify_table <- function(tbl, column, res, new_name = NULL, as_grouping = TRUE
   tbl
 }
 
-#' Histogram of the variable with the cut-offs (for the preview)
+# Histogram of the variable with the cut-offs (for the preview)
 plot_stratify <- function(res, name = "Variable") {
   df <- data.frame(x = res$x[!is.na(res$x)], g = res$groups[!is.na(res$x)])
   ggplot2::ggplot(df, ggplot2::aes(x, fill = g)) + ggplot2::geom_histogram(bins = max(8, min(30, ceiling(sqrt(nrow(df)) * 2))), colour = "white", boundary = 0) +

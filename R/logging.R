@@ -27,12 +27,13 @@ pw_log_dir <- function() {
 pw_log_file <- function() file.path(pw_log_dir(), sprintf("plotwise-r-%s.log", format(Sys.Date())))
 
 pw_version <- function() {
+  if (identical(environmentName(topenv(environment(pw_version))), "plotwise")) return(as.character(utils::packageVersion("plotwise")))
   f <- file.path(getOption("plotwise.root", "."), "DESCRIPTION")
   v <- if (file.exists(f)) tryCatch(read.dcf(f, fields = "Version")[1, 1], error = function(e) NA) else NA
   if (is.na(v)) "dev" else unname(v)
 }
 
-#' Write one log line: time, level, session, event, details (key=value pairs)
+# Write one log line: time, level, session, event, details (key=value pairs)
 pw_log <- function(level = "INFO", event, ..., session_id = getOption("plotwise.session_id", "-")) {
   det <- list(...)
   det <- det[!vapply(det, is.null, logical(1))]
@@ -43,7 +44,7 @@ pw_log <- function(level = "INFO", event, ..., session_id = getOption("plotwise.
   invisible(line)
 }
 
-#' Log an error/condition with its call stack (function names only, no data)
+# Log an error/condition with its call stack (function names only, no data)
 pw_log_error <- function(e, where, ...) {
   calls <- tryCatch({
     sc <- sys.calls()
@@ -55,7 +56,7 @@ pw_log_error <- function(e, where, ...) {
   pw_log("ERROR", where, message = conditionMessage(e), call = call, stack = calls, ...)
 }
 
-#' One-time header with system information (no personal data)
+# One-time header with system information (no personal data)
 pw_log_session_start <- function() {
   sid <- paste0(format(Sys.time(), "%H%M%S"), "-", sprintf("%04d", sample.int(9999, 1)))
   options(plotwise.session_id = sid)
@@ -74,14 +75,14 @@ pw_log_cleanup <- function(keep_days = 30) {
   if (length(old)) unlink(old)
 }
 
-#' Describe a table without revealing its contents
+# Describe a table without revealing its contents
 pw_table_shape <- function(tbl) {
   if (is.null(tbl)) return("none")
   sprintf("%s %dx%d%s", tbl$type, nrow(tbl$data), ncol(tbl$data), if (isTRUE(tbl$paired)) " paired" else "")
 }
 
-#' Build a problem report: system info + recent logs (R and desktop shell) + the
-#' user's description. Returns the path of the written text file.
+# Build a problem report: system info + recent logs (R and desktop shell) + the
+# user's description. Returns the path of the written text file.
 pw_make_report <- function(description = "", out_dir = NULL, days = 7) {
   if (is.null(out_dir)) {
     home <- path.expand("~")
@@ -110,7 +111,7 @@ pw_make_report <- function(description = "", out_dir = NULL, days = 7) {
   out
 }
 
-#' mailto: link with subject and a short body (attachments can't be added by a link)
+# mailto: link with subject and a short body (attachments can't be added by a link)
 pw_mailto <- function(report_path, description = "") {
   subj <- sprintf("Plotwise problem report (%s, %s)", pw_version(), Sys.info()[["sysname"]])
   last_err <- tryCatch(utils::tail(grep("\\[ERROR\\]", readLines(pw_log_file(), warn = FALSE), value = TRUE), 1), error = function(e) character())
@@ -123,7 +124,7 @@ pw_mailto <- function(report_path, description = "") {
   sprintf("mailto:%s?subject=%s&body=%s", pw_support_email(), enc(subj), enc(body))
 }
 
-#' Open a URL or folder with the operating system (mail client, Finder/Explorer)
+# Open a URL or folder with the operating system (mail client, Finder/Explorer)
 pw_open <- function(target) {
   tryCatch({
     sys <- Sys.info()[["sysname"]]

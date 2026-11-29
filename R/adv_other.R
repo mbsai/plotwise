@@ -53,7 +53,7 @@ run_lmm_time <- function(d, roles, o) {
   ni <- length(unique(dat$.id))
   adv_result("Linear mixed model over time",
              c(sprintf("%d measurements from %d subjects (%.1f per subject on average).", nrow(dat), ni, nrow(dat) / ni),
-               if (has_g) { k <- grep("Group:Time|Time:Group", av_tab$Effect); sprintf("Group × time interaction: F = %.2f, p = %s (does the change over time differ between groups?).", av_tab$F[k], adv_p(av_tab$p[k])) }),
+               if (has_g) { k <- grep("Group:Time|Time:Group", av_tab$Effect); sprintf("Group \u00d7 time interaction: F = %.2f, p = %s (does the change over time differ between groups?).", av_tab$F[k], adv_p(av_tab$p[k])) }),
              list(`Tests of fixed effects (Type III)` = av_tab, `Fixed effects` = coef_tab, `Group differences at each time (Holm)` = emm_tab,
                   `Variance components` = data.frame(Component = rownames(vc), Variance = suppressWarnings(as.numeric(vc[, "Variance"])), SD = suppressWarnings(as.numeric(vc[, "StdDev"])), row.names = NULL)),
              list(Trajectories = g),
@@ -79,14 +79,14 @@ run_ancova <- function(d, roles, o) {
   diff_tab <- data.frame(Contrast = pr$contrast, Difference = pr$estimate, SE = pr$SE, df = pr$df, `CI lower` = pr$lower.CL, `CI upper` = pr$upper.CL, p = pr$p.value, check.names = FALSE)
   inter <- stats::anova(fit, stats::update(fit, . ~ . + .base:.group))[2, "Pr(>F)"]
   change <- stats::lm(I(.y - .base) ~ .group, data = dat); cs <- summary(change)$coefficients
-  cmp <- data.frame(Analysis = c("ANCOVA (adjusted for baseline)", "Change score (follow-up − baseline)", "Follow-up only (unadjusted)"),
+  cmp <- data.frame(Analysis = c("ANCOVA (adjusted for baseline)", "Change score (follow-up \u2212 baseline)", "Follow-up only (unadjusted)"),
                     Difference = c(pr$estimate[1], cs[2, 1], summary(stats::lm(.y ~ .group, dat))$coefficients[2, 1]),
                     SE = c(pr$SE[1], cs[2, 2], summary(stats::lm(.y ~ .group, dat))$coefficients[2, 2]))
   g <- ggplot2::ggplot(dat, ggplot2::aes(.base, .y, colour = .group)) + ggplot2::geom_point(alpha = 0.6) + ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
     ggplot2::labs(x = roles$baseline, y = roles$outcome, colour = NULL, title = "Follow-up against baseline by group") + adv_theme()
   adv_result("ANCOVA (baseline-adjusted comparison)",
              c(sprintf("Adjusted difference (%s): %.3g (95%% CI %.3g to %.3g), p = %s.", pr$contrast[1], pr$estimate[1], pr$lower.CL[1], pr$upper.CL[1], adv_p(pr$p.value[1])),
-               sprintf("Baseline × group interaction p = %s%s.", adv_p(inter), if (inter < 0.05) ": the baseline slope differs between groups, so a single adjusted difference may not describe the effect well" else " (slopes are similar)")),
+               sprintf("Baseline \u00d7 group interaction p = %s%s.", adv_p(inter), if (inter < 0.05) ": the baseline slope differs between groups, so a single adjusted difference may not describe the effect well" else " (slopes are similar)")),
              list(`Adjusted means` = adj_tab, `Adjusted differences` = diff_tab, `Comparison with other analyses` = if (nlevels(dat$.group) == 2) cmp, Coefficients = pred_coef_table(fit, "linear")),
              list(`Baseline vs follow-up` = g),
              paste(sprintf("%s was compared between groups with analysis of covariance adjusting for the baseline value%s; adjusted means and differences were estimated with emmeans.", roles$outcome,
@@ -199,7 +199,7 @@ run_mi_regression <- function(d, roles, o) {
 }
 
 # ---- IPTW ----------------------------------------------------------------------------------
-#' Robust (HC0 sandwich) covariance for a (weighted) glm
+# Robust (HC0 sandwich) covariance for a (weighted) glm
 glm_sandwich <- function(fit) {
   X <- stats::model.matrix(fit); w <- stats::weights(fit, "working"); r <- stats::residuals(fit, "working")
   psi <- X * (w * r); B <- solve(crossprod(X, X * w)); B %*% crossprod(psi) %*% B
@@ -229,7 +229,7 @@ run_iptw <- function(d, roles, o) {
     fam <- if (identical(o$outcome_type, "binary")) stats::quasibinomial() else stats::gaussian()
     fit <- suppressWarnings(stats::glm(.y ~ .t, family = fam, data = dat, weights = w)); V <- glm_sandwich(fit); b <- stats::coef(fit)[[".t"]]; se <- sqrt(V[".t", ".t"])
     ex <- identical(o$outcome_type, "binary"); z <- stats::qnorm(0.975)
-    out_tab <- data.frame(Effect = if (ex) "Odds ratio (treated vs control)" else "Mean difference (treated − control)", Estimate = if (ex) exp(b) else b,
+    out_tab <- data.frame(Effect = if (ex) "Odds ratio (treated vs control)" else "Mean difference (treated \u2212 control)", Estimate = if (ex) exp(b) else b,
                           `CI lower` = if (ex) exp(b - z * se) else b - z * se, `CI upper` = if (ex) exp(b + z * se) else b + z * se, p = 2 * stats::pnorm(-abs(b / se)), check.names = FALSE)
     summ_out <- sprintf("%s: %.3g (95%% CI %.3g to %.3g), p = %s (robust SE).", out_tab$Effect, out_tab$Estimate, out_tab$`CI lower`, out_tab$`CI upper`, adv_p(out_tab$p))
   }
@@ -260,11 +260,11 @@ run_tost <- function(d, roles, o) {
   if (!(lo < hi)) stop("The lower equivalence bound must be below the upper bound.", call. = FALSE)
   if (identical(o$design, "paired")) {
     x <- adv_num(d[[roles$value]]); y <- adv_num(d[[roles$value2]]); k <- !is.na(x) & !is.na(y); dif <- x[k] - y[k]
-    n <- length(dif); est <- mean(dif); se <- stats::sd(dif) / sqrt(n); df <- n - 1; lab <- sprintf("Mean difference (%s − %s)", roles$value, roles$value2)
+    n <- length(dif); est <- mean(dif); se <- stats::sd(dif) / sqrt(n); df <- n - 1; lab <- sprintf("Mean difference (%s \u2212 %s)", roles$value, roles$value2)
   } else {
     g <- adv_fac(d[[roles$group]]); v <- adv_num(d[[roles$value]]); k <- !is.na(g) & !is.na(v); g <- droplevels(g[k]); v <- v[k]
     if (nlevels(g) != 2) stop("The group column must have exactly two groups.", call. = FALSE)
-    x <- v[g == levels(g)[2]]; y <- v[g == levels(g)[1]]; est <- mean(x) - mean(y); lab <- sprintf("Mean difference (%s − %s)", levels(g)[2], levels(g)[1])
+    x <- v[g == levels(g)[2]]; y <- v[g == levels(g)[1]]; est <- mean(x) - mean(y); lab <- sprintf("Mean difference (%s \u2212 %s)", levels(g)[2], levels(g)[1])
     if (isTRUE(o$welch)) { vx <- stats::var(x) / length(x); vy <- stats::var(y) / length(y); se <- sqrt(vx + vy); df <- (vx + vy)^2 / (vx^2 / (length(x) - 1) + vy^2 / (length(y) - 1)) }
     else { sp <- sqrt(((length(x) - 1) * stats::var(x) + (length(y) - 1) * stats::var(y)) / (length(x) + length(y) - 2)); se <- sp * sqrt(1 / length(x) + 1 / length(y)); df <- length(x) + length(y) - 2 }
   }
@@ -329,7 +329,7 @@ run_meta <- function(d, roles, o) {
   study_tab <- data.frame(Study = st, Estimate = tr(y), `CI lower` = tr(y - z * sqrt(v)), `CI upper` = tr(y + z * sqrt(v)), `Weight %` = 100 * pf$w, check.names = FALSE)
   pooled <- data.frame(Model = if (o$method == "FE") "Fixed effect (inverse variance)" else sprintf("Random effects (%s)", o$method), Estimate = tr(pf$mu), `CI lower` = tr(pf$mu - z * pf$se), `CI upper` = tr(pf$mu + z * pf$se),
                        p = 2 * stats::pnorm(-abs(pf$mu / pf$se)), `Prediction interval` = if (o$method != "FE") sprintf("%.3g to %.3g", tr(pi_lo), tr(pi_hi)) else NA, check.names = FALSE)
-  het <- data.frame(Q = pf$Q, df = pf$df, `p (heterogeneity)` = pf$pQ, `I² (%)` = pf$I2, `tau²` = pf$tau2, check.names = FALSE)
+  het <- data.frame(Q = pf$Q, df = pf$df, `p (heterogeneity)` = pf$pQ, "I\u00b2 (%)" = pf$I2, "tau\u00b2" = pf$tau2, check.names = FALSE)
   fp <- rbind(data.frame(lab = st, est = study_tab$Estimate, lo = study_tab$`CI lower`, hi = study_tab$`CI upper`, w = pf$w, type = "study"),
               data.frame(lab = "Pooled", est = pooled$Estimate, lo = pooled$`CI lower`, hi = pooled$`CI upper`, w = NA, type = "pooled"))
   fp$lab <- factor(fp$lab, levels = rev(c(st, "Pooled")))
@@ -337,16 +337,16 @@ run_meta <- function(d, roles, o) {
     ggplot2::geom_errorbar(ggplot2::aes(xmin = lo, xmax = hi), width = 0.2, orientation = "y") +
     ggplot2::geom_point(data = fp[fp$type == "study", ], ggplot2::aes(size = w), shape = 15, colour = "#2166ac", show.legend = FALSE) +
     ggplot2::geom_point(data = fp[fp$type == "pooled", ], shape = 18, size = 6, colour = "#b2182b") + (if (ex) ggplot2::scale_x_log10() else NULL) +
-    ggplot2::labs(x = meas, y = NULL, title = sprintf("Forest plot (I² = %.0f%%)", pf$I2)) + adv_theme()
+    ggplot2::labs(x = meas, y = NULL, title = sprintf("Forest plot (I\u00b2 = %.0f%%)", pf$I2)) + adv_theme()
   adv_result("Meta-analysis",
-             sprintf("%d studies; pooled %s %.3g (95%% CI %.3g to %.3g), p = %s; I² = %.0f%%, tau² = %.3g.", pf$k, tolower(meas), tr(pf$mu), tr(pf$mu - z * pf$se), tr(pf$mu + z * pf$se), adv_p(pooled$p), pf$I2, pf$tau2),
+             sprintf("%d studies; pooled %s %.3g (95%% CI %.3g to %.3g), p = %s; I\u00b2 = %.0f%%, tau\u00b2 = %.3g.", pf$k, tolower(meas), tr(pf$mu), tr(pf$mu - z * pf$se), tr(pf$mu + z * pf$se), adv_p(pooled$p), pf$I2, pf$tau2),
              list(Pooled = pooled, Heterogeneity = het, Studies = study_tab), list(`Forest plot` = g),
-             paste(sprintf("%s estimates were pooled with %s inverse-variance meta-analysis%s. Heterogeneity was quantified with Cochran's Q, I² and tau² (Higgins & Thompson 2002)%s.", meas,
-                           if (o$method == "FE") "fixed-effect" else "random-effects", if (o$method != "FE") sprintf(" (tau² estimated by %s)", if (o$method == "DL") "the DerSimonian-Laird method" else "restricted maximum likelihood") else "",
+             paste(sprintf("%s estimates were pooled with %s inverse-variance meta-analysis%s. Heterogeneity was quantified with Cochran's Q, I\u00b2 and tau\u00b2 (Higgins & Thompson 2002)%s.", meas,
+                           if (o$method == "FE") "fixed-effect" else "random-effects", if (o$method != "FE") sprintf(" (tau\u00b2 estimated by %s)", if (o$method == "DL") "the DerSimonian-Laird method" else "restricted maximum likelihood") else "",
                            if (o$method != "FE") "; a 95% prediction interval is reported" else ""),
                    if (ty %in% c("or", "rr")) "A continuity correction of 0.5 was added to all cells of studies with a zero cell." else "", adv_software()),
              refs = c("dersimonian_laird1986", "higgins_thompson2002", "viechtbauer2010"),
-             notes = c(if (pf$k < 5 && o$method != "FE") "With fewer than 5 studies, tau² and the random-effects CI are imprecise.", if (any(!k)) sprintf("%d row(s) with missing data were skipped.", sum(!k))))
+             notes = c(if (pf$k < 5 && o$method != "FE") "With fewer than 5 studies, tau\u00b2 and the random-effects CI are imprecise.", if (any(!k)) sprintf("%d row(s) with missing data were skipped.", sum(!k))))
 }
 
 # ---- mediation (linear) ----------------------------------------------------------------------
@@ -363,7 +363,7 @@ run_mediation <- function(d, roles, o) {
   bs <- adv_with_seed(o$seed, t(replicate(B, est(dat[sample.int(nrow(dat), replace = TRUE), , drop = FALSE]))))
   ci <- apply(bs, 2, stats::quantile, c(0.025, 0.975), na.rm = TRUE)
   pboot <- function(j) { x <- bs[, j]; min(1, 2 * min(mean(x <= 0), mean(x >= 0))) }
-  tab <- data.frame(Effect = c("Indirect effect (ACME, a × b)", "Direct effect (ADE)", "Total effect", "Proportion mediated", "Path a (exposure → mediator)", "Path b (mediator → outcome)"),
+  tab <- data.frame(Effect = c("Indirect effect (ACME, a \u00d7 b)", "Direct effect (ADE)", "Total effect", "Proportion mediated", "Path a (exposure \u2192 mediator)", "Path b (mediator \u2192 outcome)"),
                     Estimate = unname(e0), `CI lower` = ci[1, ], `CI upper` = ci[2, ], `p (bootstrap)` = c(vapply(1:3, pboot, 0), NA, vapply(5:6, pboot, 0)), check.names = FALSE, row.names = NULL)
   g <- ggplot2::ggplot(tab[1:3, ], ggplot2::aes(Estimate, factor(Effect, levels = rev(Effect)))) + ggplot2::geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
     ggplot2::geom_errorbar(ggplot2::aes(xmin = `CI lower`, xmax = `CI upper`), width = 0.2, orientation = "y") + ggplot2::geom_point(size = 3, colour = "#2166ac") +
@@ -427,8 +427,8 @@ adv_register("meta_analysis", "Meta-analysis (fixed / random effects, forest plo
                role("m1", "Mean, group 1", "num", required = FALSE), role("sd1", "SD, group 1", "num", required = FALSE), role("n1", "n, group 1", "num", required = FALSE),
                role("m2", "Mean, group 2", "num", required = FALSE), role("sd2", "SD, group 2", "num", required = FALSE), role("n2", "n, group 2", "num", required = FALSE),
                role("e1", "Events, group 1", "num", required = FALSE), role("e2", "Events, group 2", "num", required = FALSE)),
-  options = list(opt_select("input", "Data per study", c("Means, SDs, n → standardised mean difference" = "smd", "Means, SDs, n → mean difference" = "md",
-                                                          "Events and n → odds ratio" = "or", "Events and n → risk ratio" = "rr", "Effect and SE (generic)" = "generic")),
+  options = list(opt_select("input", "Data per study", c("Means, SDs, n \u2192 standardised mean difference" = "smd", "Means, SDs, n \u2192 mean difference" = "md",
+                                                          "Events and n \u2192 odds ratio" = "or", "Events and n \u2192 risk ratio" = "rr", "Effect and SE (generic)" = "generic")),
                  opt_select("method", "Model", c("Random effects (REML)" = "REML", "Random effects (DerSimonian-Laird)" = "DL", "Fixed effect" = "FE")),
                  opt_text("generic_label", "Name of the effect (generic)", "Effect"), opt_check("generic_log", "Generic effects are logs (show exponentiated)", FALSE)),
   run = run_meta, example = function() list(data = meta_example(), roles = list(study = "Study", e1 = "tpos", n1 = "n_treated", e2 = "cpos", n2 = "n_control"), opts = list(input = "or")))
@@ -439,32 +439,32 @@ adv_register("mediation", "Mediation analysis (indirect effect)", "causal",
   run = run_mediation, example = function() list(data = mediation_example(), roles = list(exposure = "treat", mediator = "job_seek", outcome = "depress2", covariates = c("econ_hard", "age"))))
 
 # ---- examples ----------------------------------------------------------------------------------
-#' Simulated: two-arm trial with four visits
+# Simulated: two-arm trial with four visits
 lmm_example <- function() adv_with_seed(3, { n <- 40; tr <- rep(c("Placebo", "Drug"), each = n / 2); b0 <- stats::rnorm(n, 50, 8)
   do.call(rbind, lapply(0:3, function(v) data.frame(Subject = sprintf("S%02d", seq_len(n)), Treatment = tr, Visit = sprintf("Week %d", 4 * v),
     Score = round(b0 - v * ifelse(tr == "Drug", 3, 1) + stats::rnorm(n, 0, 3), 1))))[sample(160, 152), ] })
-#' Simulated: blood pressure trial, baseline and week 12
+# Simulated: blood pressure trial, baseline and week 12
 ancova_example <- function() adv_with_seed(4, { n <- 60; Treatment <- rep(c("Placebo", "Drug"), each = 30); base <- round(stats::rnorm(n, 150, 12))
   data.frame(Treatment, SBP_baseline = base, SBP_week12 = round(40 + 0.75 * base - ifelse(Treatment == "Drug", 8, 0) + stats::rnorm(n, 0, 8))) })
-#' geepack::ohio-like simulated wheeze data (children followed from age 7 to 10)
+# geepack::ohio-like simulated wheeze data (children followed from age 7 to 10)
 gee_example <- function() adv_with_seed(8, { n <- 150; smoke <- stats::rbinom(n, 1, 0.35); u <- stats::rnorm(n, 0, 1.2)
   do.call(rbind, lapply(7:10, function(a) data.frame(id = seq_len(n), age = a, smoke = smoke, wheeze = stats::rbinom(n, 1, stats::plogis(-1.6 - 0.12 * (a - 8.5) + 0.3 * smoke + u))))) })
-#' mice::nhanes2 (van Buuren; 25 people, age group, BMI, hypertension, cholesterol, with missing values)
+# mice::nhanes2 (van Buuren; 25 people, age group, BMI, hypertension, cholesterol, with missing values)
 mi_example <- function() { if (requireNamespace("mice", quietly = TRUE)) { x <- mice::nhanes2; data.frame(age = as.character(x$age), bmi = x$bmi, hyp = as.character(x$hyp), chl = x$chl) }
   else data.frame(age = c("20-39", "40-59", "60-99"), bmi = c(22, NA, 27), hyp = c("no", "yes", NA), chl = c(187, NA, 238)) }
-#' MatchIt-style simulated job-training data (structure as Lalonde; values simulated)
+# MatchIt-style simulated job-training data (structure as Lalonde; values simulated)
 iptw_example <- function() adv_with_seed(9, { n <- 500; age <- round(stats::rnorm(n, 30, 9)); educ <- round(stats::rnorm(n, 11, 2)); race <- sample(c("black", "hispan", "white"), n, TRUE, c(0.4, 0.15, 0.45))
   married <- stats::rbinom(n, 1, 0.35); re74 <- round(pmax(0, stats::rnorm(n, 4000, 5000)))
   treat <- stats::rbinom(n, 1, stats::plogis(-1 - 0.03 * (age - 30) + 1.2 * (race == "black") - 0.5 * married - 0.0001 * re74))
   re78 <- round(pmax(0, 3000 + 1500 * treat + 0.5 * re74 + 150 * (educ - 11) + stats::rnorm(n, 0, 4000)))
   data.frame(treat, age, educ, race, married, re74, re78) })
-#' Simulated: two measurement methods expected to agree
+# Simulated: two measurement methods expected to agree
 tost_example <- function() adv_with_seed(12, data.frame(Method = rep(c("Reference", "New"), each = 25), Value = round(c(stats::rnorm(25, 100, 5), stats::rnorm(25, 100.4, 5)), 1)))
-#' Simulated: 10 small randomised experiments reporting events per arm
+# Simulated: 10 small randomised experiments reporting events per arm
 meta_example <- function() adv_with_seed(31, { k <- 10; n1 <- sample(40:200, k); n2 <- sample(40:200, k); p2 <- stats::runif(k, 0.15, 0.35)
   lor <- stats::rnorm(k, -0.4, 0.25); p1 <- stats::plogis(stats::qlogis(p2) + lor)
   data.frame(Study = sprintf("Study %d", seq_len(k)), tpos = stats::rbinom(k, n1, p1), n_treated = n1, cpos = stats::rbinom(k, n2, p2), n_control = n2) })
-#' Simulated: job-loss intervention (structure as the JOBS II study; values simulated)
+# Simulated: job-loss intervention (structure as the JOBS II study; values simulated)
 mediation_example <- function() adv_with_seed(21, { n <- 400; treat <- stats::rbinom(n, 1, 0.5); econ_hard <- round(stats::runif(n, 1, 5), 1); age <- round(stats::rnorm(n, 37, 10))
   job_seek <- round(3.7 + 0.2 * treat - 0.05 * econ_hard + stats::rnorm(n, 0, 0.8), 2); depress2 <- round(2.2 - 0.25 * job_seek - 0.04 * treat + 0.06 * econ_hard + stats::rnorm(n, 0, 0.6), 2)
   data.frame(treat, econ_hard, age, job_seek, depress2) })

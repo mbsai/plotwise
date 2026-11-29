@@ -31,7 +31,7 @@ learn_lesson_ui <- function(id, i) {
       shiny::div(class = "d-flex flex-wrap gap-2 align-items-center mt-2",
         shiny::actionButton(sprintf("learn_try_%s", id), L$try$label, icon = shiny::icon(if (identical(L$try$action, "power")) "calculator" else "table"), class = "btn-sm btn-primary"),
         if (i < length(ids)) shiny::actionButton(sprintf("learn_next_%s", id), sprintf("Next: %s", LESSONS[[ids[i + 1]]]$title), icon = shiny::icon("arrow-right"), class = "btn-sm btn-outline-primary ms-auto")),
-      shiny::div(class = "pw-src mt-3", shiny::strong("Sources: "), paste(cite(L$refs), collapse = " • "))))
+      shiny::div(class = "pw-src mt-3", shiny::strong("Sources: "), paste(cite(L$refs), collapse = " \u2022 "))))
 }
 
 ui_learn_lessons <- function() {
@@ -111,10 +111,10 @@ graph_idea_ui <- function(id, i) {
           shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary",
             onclick = sprintf("Shiny.setInputValue('lg_pick', '%s', {priority: 'event'}); Shiny.setInputValue('lg_go_guide', Date.now(), {priority: 'event'})", k),
             it$label %||% k) })),
-      shiny::div(class = "pw-src mt-3", shiny::strong("Sources: "), paste(cite(G$refs), collapse = " • "))))
+      shiny::div(class = "pw-src mt-3", shiny::strong("Sources: "), paste(cite(G$refs), collapse = " \u2022 "))))
 }
 
-#' Concept card body for one graph (used on the Learn page and in the Graph page's "About this graph")
+# Concept card body for one graph (used on the Learn page and in the Graph page's "About this graph")
 graph_concept_card <- function(key, with_buttons = TRUE) {
   cc <- GRAPH_CONCEPTS[[key]]; it <- plot_gallery_start_lookup()[[key]]
   if (is.null(cc)) return(shiny::p(class = "text-muted", "No explanation is available for this graph yet."))
@@ -136,7 +136,7 @@ graph_concept_card <- function(key, with_buttons = TRUE) {
       lapply(cc$idea, function(i) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
         onclick = sprintf("Shiny.setInputValue('lg_idea', '%s', {priority: 'event'})", i),
         shiny::icon("lightbulb"), " ", GRAPH_IDEAS[[i]]$title))),
-    if (length(cc$refs)) shiny::div(class = "pw-src mt-2", shiny::strong("Sources: "), paste(cite(cc$refs), collapse = " • ")))
+    if (length(cc$refs)) shiny::div(class = "pw-src mt-2", shiny::strong("Sources: "), paste(cite(cc$refs), collapse = " \u2022 ")))
 }
 
 ui_learn_graphs <- function() {

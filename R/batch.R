@@ -40,8 +40,8 @@ ec_itsol <- function(sdat, g.hat, d.hat, g.bar, t2, a, b, conv = 1e-4) {
   list(g = g.new, d = d.new)
 }
 
-#' ComBat (parametric, Johnson et al. 2007). dat = variables x samples; mod = covariate
-#' columns to protect (no intercept). Returns the corrected matrix (variables x samples).
+# ComBat (parametric, Johnson et al. 2007). dat = variables x samples; mod = covariate
+# columns to protect (no intercept). Returns the corrected matrix (variables x samples).
 combat_core <- function(dat, batch, mod = NULL, mean_only = FALSE, conv = 1e-4) {
   batch <- droplevels(as.factor(batch))
   batchmod <- stats::model.matrix(~ -1 + batch)
@@ -77,8 +77,8 @@ combat_core <- function(dat, batch, mod = NULL, mean_only = FALSE, conv = 1e-4) 
   bayes * (sqrt(var.pooled) %*% t(rep(1, n.array))) + stand.mean
 }
 
-#' Remove batch means with a linear model (as limma::removeBatchEffect). dat = variables x
-#' samples; design = model matrix of what to keep (default: intercept only).
+# Remove batch means with a linear model (as limma::removeBatchEffect). dat = variables x
+# samples; design = model matrix of what to keep (default: intercept only).
 lm_batch_core <- function(dat, batch, design = NULL) {
   batch <- droplevels(as.factor(batch))
   design <- design %||% matrix(1, ncol(dat), 1)
@@ -90,8 +90,8 @@ lm_batch_core <- function(dat, batch, design = NULL) {
   dat - t(Xb %*% bb)
 }
 
-#' Is batch confounded with group? Returns "none", "partial" (Cramer's V > 0.5) or "complete"
-#' (batch and group cannot be separated: the design matrix is rank-deficient).
+# Is batch confounded with group? Returns "none", "partial" (Cramer's V > 0.5) or "complete"
+# (batch and group cannot be separated: the design matrix is rank-deficient).
 batch_confounding <- function(batch, group) {
   if (is.null(group)) return(list(level = "none", V = NA_real_))
   batch <- droplevels(as.factor(batch)); group <- droplevels(as.factor(group))
@@ -103,7 +103,7 @@ batch_confounding <- function(batch, group) {
   list(level = if (is.finite(V) && V > 0.5) "partial" else "none", V = V)
 }
 
-#' Share of each variable's variation explained by batch (partial eta squared after group).
+# Share of each variable's variation explained by batch (partial eta squared after group).
 batch_share <- function(X, batch, group = NULL) {
   batch <- droplevels(as.factor(batch))
   vapply(seq_len(ncol(X)), function(j) {
@@ -114,12 +114,12 @@ batch_share <- function(X, batch, group = NULL) {
   }, 0)
 }
 
-#' Sample normalisation before batch correction (one factor per sample, applied to every
-#' variable): "median" or "sum" scale each sample to the same median / total; "pqn" is
-#' probabilistic quotient normalisation (Dieterle et al. 2006): the factor is the median ratio of
-#' the sample to a reference profile (the median of the reference / QC samples if given, otherwise
-#' of all samples). Corrects dilution and injection-volume differences, which are not batch
-#' effects. Returns list(X, factor) with X / factor; factor = 1 means unchanged.
+# Sample normalisation before batch correction (one factor per sample, applied to every
+# variable): "median" or "sum" scale each sample to the same median / total; "pqn" is
+# probabilistic quotient normalisation (Dieterle et al. 2006): the factor is the median ratio of
+# the sample to a reference profile (the median of the reference / QC samples if given, otherwise
+# of all samples). Corrects dilution and injection-volume differences, which are not batch
+# effects. Returns list(X, factor) with X / factor; factor = 1 means unchanged.
 batch_normalise <- function(X, how = "none", ref_rows = NULL) {
   if (identical(how, "none") || is.null(how)) return(list(X = X, factor = rep(1, nrow(X))))
   Y <- X; Y[!is.finite(Y) | Y <= 0] <- NA
@@ -140,7 +140,7 @@ NORM_LABEL <- c(none = "not normalised", median = "to the median of each sample"
 batch_transform <- function(X, how) switch(how, log2 = log2(X), log10 = log10(X), X)
 batch_untransform <- function(X, how) switch(how, log2 = 2^X, log10 = 10^X, X)
 
-#' Columns that look like a batch / group label (text, or few distinct values)
+# Columns that look like a batch / group label (text, or few distinct values)
 batch_label_cols <- function(d) names(d)[vapply(d, function(v) !is.numeric(v) || length(unique(stats::na.omit(v))) <= min(10, nrow(d) / 2), TRUE)]
 
 run_batch <- function(d, opts = list()) {
@@ -185,7 +185,7 @@ run_batch <- function(d, opts = list()) {
     add("danger", "Batch and group are completely confounded: every batch contains only one group (or groups and batches line up exactly). No method can tell a batch effect from a real group difference here. Correcting would remove the biology too, so nothing was corrected. Re-run samples with every group in every batch.")
     corrected <- Xt
   } else {
-    if (conf$level == "partial") add("warning", sprintf("Groups are unevenly spread over batches (Cramér's V = %.2f). Correction relies heavily on the model; test group differences with batch as a factor in the model rather than on corrected data (Nygaard et al. 2016).", conf$V))
+    if (conf$level == "partial") add("warning", sprintf("Groups are unevenly spread over batches (Cram\u00e9r's V = %.2f). Correction relies heavily on the model; test group differences with batch as a factor in the model rather than on corrected data (Nygaard et al. 2016).", conf$V))
     if (is.null(g)) add("info", "No group column chosen. With unbalanced designs this can remove real group differences along with the batch effect; choose the group column if you have one.")
     mod <- if (!is.null(g) && isTRUE(o$protect) && nlevels(g) > 1) stats::model.matrix(~g)[, -1, drop = FALSE] else NULL
     if (!is.null(g) && !isTRUE(o$protect)) add("warning", "Group differences were not protected. In an unbalanced design, part of the real group effect may be removed.")
@@ -227,7 +227,7 @@ run_batch <- function(d, opts = list()) {
        notes = notes, n_batches = nb, scale = if (o$transform == "none") "original units" else paste(o$transform, "scale"))
 }
 
-#' Reference-sample (bridging) correction. Every batch must contain the reference sample.
+# Reference-sample (bridging) correction. Every batch must contain the reference sample.
 run_batch_reference <- function(d, o) {
   notes <- data.frame(level = character(), text = character(), stringsAsFactors = FALSE)
   add <- function(level, text) notes <<- rbind(notes, data.frame(level = level, text = text, stringsAsFactors = FALSE))
@@ -294,7 +294,7 @@ run_batch_reference <- function(d, o) {
   bs <- droplevels(bk[sk]); gs <- if (is.null(g_all)) NULL else factor(g_all[keep][sk], levels = unique(g_all[keep][sk]))
   conf <- batch_confounding(bs, gs)
   if (conf$level == "complete") add("info", "Groups and batches are completely confounded. The reference-sample method does not use group labels, so it can still correct, but only if the reference sample responds to batch effects the same way as your study samples (Yu et al. 2023). State this assumption.")
-  else if (conf$level == "partial") add("info", sprintf("Groups are unevenly spread over batches (Cramér's V = %.2f); the reference-sample method does not depend on balance.", conf$V))
+  else if (conf$level == "partial") add("info", sprintf("Groups are unevenly spread over batches (Cram\u00e9r's V = %.2f); the reference-sample method does not depend on balance.", conf$V))
   cmp <- colSums(!is.finite(Xt[sk, , drop = FALSE])) == 0
   gg <- if (conf$level == "complete") NULL else gs
   share <- data.frame(Variable = vars[cmp], Before = batch_share(Xt[sk, cmp, drop = FALSE], bs, gg), After = batch_share(corrected[sk, cmp, drop = FALSE], bs, gg), check.names = FALSE)
@@ -387,8 +387,8 @@ batch_plot_variable <- function(res, var, spec = list()) {
 }
 
 # Example ----------------------------------------------------------------------------------
-#' Simulated teaching data: 12 metabolites in 24 samples (Control / Treated) measured on
-#' three days with an unbalanced design. Day 2 reads higher; day 3 is noisier.
+# Simulated teaching data: 12 metabolites in 24 samples (Control / Treated) measured on
+# three days with an unbalanced design. Day 2 reads higher; day 3 is noisier.
 batch_example <- function() {
   old <- if (exists(".Random.seed", envir = globalenv())) get(".Random.seed", envir = globalenv()) else NULL
   on.exit(if (!is.null(old)) assign(".Random.seed", old, envir = globalenv()))
@@ -414,6 +414,6 @@ batch_example <- function() {
 
 BATCH_EXAMPLE_INFO <- list(
   label = "Metabolites measured on three days (simulated teaching data)",
-  what = "12 metabolite concentrations (µM) in 24 samples, Control vs Treated, measured on three days with an unbalanced design, plus a pooled QC sample measured twice each day (for the reference-sample method). Day 2 reads about 1.9-fold higher and Day 3 is noisier.",
+  what = "12 metabolite concentrations (\u00b5M) in 24 samples, Control vs Treated, measured on three days with an unbalanced design, plus a pooled QC sample measured twice each day (for the reference-sample method). Day 2 reads about 1.9-fold higher and Day 3 is noisier.",
   source = "Simulated by Plotwise. Not real measurements: use it to learn the workflow."
 )

@@ -1452,3 +1452,12 @@ h1, h2, h3, h4, h5 {
 .pw-org-switch-side .pw-org-pill { font-size: 12px; padding: .15rem .55rem; }
 .pw-ssg-reality.ok, .pw-ssg-reality.near { border-left: 4px solid #2E9E6B; }
 .pw-ssg-reality.high, .pw-ssg-reality.low { border-left: 4px solid #D98E04; background: #FFFCF4; }
+
+/* Describe your study (R/app_study.R) */
+.pw-study-roles { max-height: 62vh; overflow-y: auto; }
+.pw-study-roles td { vertical-align: top; }
+.pw-study-roles .form-group { margin-bottom: .2rem; }
+.pw-study-levels { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.pw-study-level { border: 1px solid #DCE5F7; background: #F6F9FE; border-radius: 6px; padding: .3rem .5rem; font-size: .85rem; }
+.pw-study-lab { display: inline-block; min-width: 7.5rem; font-weight: 600; color: #254EDB; }
+.pw-study-arrow { text-align: center; color: #94A3B8; line-height: 1; font-size: .8rem; }

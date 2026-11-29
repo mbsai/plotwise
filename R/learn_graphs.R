@@ -23,7 +23,7 @@ GRAPH_IDEAS <- list(
              "With small samples (fewer than about 15 values per group) show every point, with the mean or median and an error bar on top. With larger samples a box plot, violin or raincloud shows the shape without drawing thousands of points."),
     controls = list(gi_select("shape", "How the values are spread", c("Symmetric" = "normal", "Skewed" = "skew", "Two subgroups" = "bimodal", "One outlier" = "outlier"))),
     dos = c("Show individual values for small n.", "Say in the legend what the centre line and the error bar are.", "For data with a unit hierarchy (cells within animals), use a SuperPlot."),
-    donts = c("Do not use a bar of means ± SEM as the only display for n < 15.", "Do not hide the sample size."),
+    donts = c("Do not use a bar of means \u00b1 SEM as the only display for n < 15.", "Do not hide the sample size."),
     refs = c("weissgerber2015", "streit2014", "lord2020"),
     graphs = c("column:dot", "column:beeswarm", "column:box", "column:raincloud", "nested:superplot")),
 
@@ -132,7 +132,7 @@ graph_idea_defaults <- function(id) {
   stats::setNames(lapply(ctl, function(c) if (c$kind == "slider") c$value else unname(c$selected[[1]] %||% c$choices[[1]])), vapply(ctl, `[[`, "", "id"))
 }
 
-#' Run a graph idea's demo. Returns list(plot = ggplot, text = character()).
+# Run a graph idea's demo. Returns list(plot = ggplot, text = character()).
 graph_idea_demo <- function(id, p = list(), seed = 1) {
   p <- utils::modifyList(graph_idea_defaults(id), p)
   learn_with_seed(seed, switch(id,
@@ -158,7 +158,7 @@ gdemo_show_data <- function(p) {
   sm <- stats::aggregate(Value ~ Group, d, function(v) c(m = mean(v), s = stats::sd(v) / sqrt(length(v))))
   sm <- data.frame(Group = sm$Group, m = sm$Value[, "m"], s = sm$Value[, "s"])
   bar <- ggplot2::ggplot(sm, ggplot2::aes(Group, m)) + ggplot2::geom_col(fill = "grey70", width = 0.6) +
-    ggplot2::geom_errorbar(ggplot2::aes(ymin = m - s, ymax = m + s), width = 0.2) + ggplot2::labs(title = "Bar ± SEM", x = NULL, y = "Value") + learn_theme()
+    ggplot2::geom_errorbar(ggplot2::aes(ymin = m - s, ymax = m + s), width = 0.2) + ggplot2::labs(title = "Bar \u00b1 SEM", x = NULL, y = "Value") + learn_theme()
   dots <- ggplot2::ggplot(d, ggplot2::aes(Group, Value)) + ggplot2::geom_jitter(width = 0.12, height = 0, size = 2.4, colour = OKABE_ITO[5], alpha = 0.8) +
     ggplot2::stat_summary(fun = mean, geom = "crossbar", width = 0.4, linewidth = 0.4) + ggplot2::labs(title = "Every value + mean", x = NULL, y = "Value") + learn_theme()
   list(plot = patchwork::wrap_plots(bar, dots, nrow = 1),
@@ -202,7 +202,7 @@ gdemo_baseline <- function(p) {
   g <- if (p$start == "zero") g + ggplot2::coord_cartesian(ylim = c(0, 100)) + ggplot2::labs(title = "Axis from zero")
        else g + ggplot2::coord_cartesian(ylim = c(90, 96)) + ggplot2::labs(title = "Axis from 90")
   list(plot = g, text = c("The values are 91% and 95%: a difference of 4 percentage points.",
-                          if (p$start == "zero") "From zero, the bar lengths are in the true ratio (95/91 ≈ 1.04)."
+                          if (p$start == "zero") "From zero, the bar lengths are in the true ratio (95/91 \u2248 1.04)."
                           else "From 90, the drug bar is five times longer than the control bar, which exaggerates the difference. Use a dot plot if you want to zoom in."))
 }
 
@@ -261,7 +261,7 @@ gdemo_overplot <- function(p) {
                           if (p$fix == "plain") "Plain points stack on top of each other: the plot looks like it has a handful of values." else "Spreading the points sideways shows how many values share each score."))
 }
 
-#' Simple beeswarm x positions for the demo (points with the same value spread symmetrically)
+# Simple beeswarm x positions for the demo (points with the same value spread symmetrically)
 beeswarm_positions <- function(d, width = 0.012) {
   d$xs <- as.numeric(factor(d$Group))
   for (g in unique(d$Group)) for (v in unique(d$Score[d$Group == g])) {
@@ -279,7 +279,7 @@ gdemo_agreement <- function(p) {
     ggplot2::labs(title = sprintf("Correlation r = %.3f", r), x = "Method A", y = "Method B") + learn_theme()
   s2 <- ggplot2::ggplot(data.frame(m, dif), ggplot2::aes(m, dif)) + ggplot2::geom_hline(yintercept = 0, colour = "grey60") +
     ggplot2::geom_hline(yintercept = bias, colour = OKABE_ITO[6]) + ggplot2::geom_hline(yintercept = loa, linetype = 2, colour = OKABE_ITO[6]) +
-    ggplot2::geom_point(colour = OKABE_ITO[5]) + ggplot2::labs(title = "Bland-Altman", x = "Mean of A and B", y = "B − A") + learn_theme()
+    ggplot2::geom_point(colour = OKABE_ITO[5]) + ggplot2::labs(title = "Bland-Altman", x = "Mean of A and B", y = "B \u2212 A") + learn_theme()
   list(plot = patchwork::wrap_plots(s1, s2, nrow = 1),
        text = c(sprintf("Correlation r = %.3f, but on average method B reads %.1f units higher, and for one sample the two methods will usually differ by %.1f to %.1f units (95%% limits of agreement).", r, bias, loa[1], loa[2]),
                 if (p$bias > 0) "The difference grows with the size of the measurement (a funnel in the Bland-Altman plot): this proportional bias is invisible in the correlation." else "Without bias, the differences scatter evenly around zero."))
@@ -289,7 +289,7 @@ gdemo_pca <- function(p) {
   n <- 30; grp <- rep(c("Control", "Treated"), each = n / 2)
   big <- stats::rnorm(n, 5000, 600)                                  # large units, no group effect
   s1 <- stats::rnorm(n, ifelse(grp == "Treated", 1.2, 0), 0.5); s2 <- stats::rnorm(n, ifelse(grp == "Treated", 0.9, 0), 0.5); s3 <- stats::rnorm(n, 0, 0.5)
-  X <- cbind(`Protein (µg)` = big, `Marker 1` = s1, `Marker 2` = s2, `Marker 3` = s3)
+  X <- cbind("Protein (\u00b5g)" = big, `Marker 1` = s1, `Marker 2` = s2, `Marker 3` = s3)
   pc <- stats::prcomp(X, scale. = p$scale == "scaled"); ve <- 100 * pc$sdev^2 / sum(pc$sdev^2)
   d <- data.frame(PC1 = pc$x[, 1], PC2 = pc$x[, 2], Group = grp)
   g <- ggplot2::ggplot(d, ggplot2::aes(PC1, PC2, colour = Group)) + ggplot2::geom_point(size = 2.6) + ggplot2::scale_colour_manual(values = OKABE_ITO[c(5, 6)], name = NULL) +
@@ -322,7 +322,7 @@ GRAPH_CONCEPTS <- list(
     "When readers expect bars, or for counts and totals. Always keep the points for small samples.",
     "Bars must start at zero. A bar of means without points hides the distribution.",
     "t test or ANOVA.", c("weissgerber2015", "streit2014"), c("show_data", "baseline")),
-  "column:box" = gcard("The median (line), the middle 50% of values (box, from the 25th to the 75th percentile) and whiskers to the most extreme values within 1.5 × the box height.",
+  "column:box" = gcard("The median (line), the middle 50% of values (box, from the 25th to the 75th percentile) and whiskers to the most extreme values within 1.5 \u00d7 the box height.",
     "Compare medians and box heights. Points beyond the whiskers are flagged as possible outliers, not errors.",
     "Moderate to large samples, skewed data, or when the median is the summary.",
     "With fewer than about 5-10 values per group a box is misleading: show the points. Say how the whiskers are defined.",
@@ -383,7 +383,7 @@ GRAPH_CONCEPTS <- list(
     "Sorting by the change makes patterns clear; unsorted dumbbells are hard to read.",
     "Paired t test or Wilcoxon matched-pairs.", c("cleveland1985")),
   "column:waterfall" = gcard("One bar per subject showing its change (for example % change in tumour size), sorted from largest increase to largest decrease.",
-    "Bars below zero improved; the share of bars beyond a threshold line (for example −30%) is the response rate.",
+    "Bars below zero improved; the share of bars beyond a threshold line (for example \u221230%) is the response rate.",
     "Showing individual responses in a single-arm or two-arm study.",
     "It shows each subject once, so it does not show variability over time. Thresholds should be pre-specified.",
     "Descriptive; response proportions with a confidence interval.", c("weissgerber2015")),
@@ -392,12 +392,12 @@ GRAPH_CONCEPTS <- list(
     "Method comparison and agreement studies.",
     "Decide beforehand how large a difference is acceptable. A correlation is not a measure of agreement.",
     "Bland-Altman bias and limits of agreement.", c("bland_altman1986", "bland_altman1999"), "agreement"),
-  "column:roc" = gcard("Sensitivity against 1 − specificity for every possible cut-off of a continuous marker.",
+  "column:roc" = gcard("Sensitivity against 1 \u2212 specificity for every possible cut-off of a continuous marker.",
     "A curve near the top-left corner means good discrimination. The diagonal is chance. The area under the curve (AUC) is the probability that a random case scores higher than a random control.",
     "Evaluating a biomarker or score that separates two groups.",
     "AUC measures discrimination, not calibration or clinical usefulness. An 'optimal' cut-off chosen on the same data is optimistic.",
     "ROC analysis with DeLong confidence interval.", c("hanley", "delong")),
-  "grouped:grouped_dot" = gcard("Points for each combination of two factors (for example genotype × treatment), grouped along the x axis.",
+  "grouped:grouped_dot" = gcard("Points for each combination of two factors (for example genotype \u00d7 treatment), grouped along the x axis.",
     "Compare within each cluster for one factor and across clusters for the other.",
     "Two-factor experiments with small samples.",
     "Use distinct colours and shapes for the second factor; too many groups become unreadable.",
@@ -419,7 +419,7 @@ GRAPH_CONCEPTS <- list(
     "Two-way ANOVA.", c("hintze1998"), "bins"),
   "grouped:grouped_heatmap" = gcard("A grid with one factor on each axis and the colour showing the mean of each cell.",
     "Look for rows or columns that are uniformly high or low (main effects) and cells that break the pattern (interaction).",
-    "Many levels of two factors (for example dose × time), where bars would be crowded.",
+    "Many levels of two factors (for example dose \u00d7 time), where bars would be crowded.",
     "Colour is read less precisely than position; give the values or a clear colour key.",
     "Two-way ANOVA.", c("cleveland1984"), "heat_scale"),
   "grouped:interaction" = gcard("The mean of each group of one factor plotted across the levels of the other, joined by lines.",
@@ -492,10 +492,10 @@ GRAPH_CONCEPTS <- list(
     "Time-to-event data with censoring.",
     "The right end of the curve rests on few subjects: show the number at risk. Do not compare curves by eye at one arbitrary time.",
     "Log-rank test, Cox regression.", c("kaplan_meier", "collett")),
-  "survival:cum_incidence" = gcard("The cumulative proportion who have had the event over time (1 − Kaplan-Meier).",
+  "survival:cum_incidence" = gcard("The cumulative proportion who have had the event over time (1 \u2212 Kaplan-Meier).",
     "Rising curves; the higher curve has more events.",
     "When the event is the focus (infection, relapse) rather than survival.",
-    "With competing events (for example death before relapse), 1 − KM overestimates; use a competing-risks estimate.",
+    "With competing events (for example death before relapse), 1 \u2212 KM overestimates; use a competing-risks estimate.",
     "Log-rank test; competing-risks analysis.", c("kaplan_meier", "putter2007")),
   "survival:rmst" = gcard("Kaplan-Meier curves with the area under each curve up to a chosen time shaded: the restricted mean survival time (RMST).",
     "The shaded area is the average event-free time up to that horizon; the difference between areas is the gain in event-free time.",
@@ -587,7 +587,7 @@ GRAPH_CONCEPTS <- list(
     "Naming what a component represents.",
     "Loadings depend on scaling and are unstable with few samples.",
     "PCA.", c("jolliffe")),
-  "multivariable:volcano" = gcard("For every variable (gene, metabolite): the size of the change (log2 fold change, x) against the strength of evidence (−log10 p, y).",
+  "multivariable:volcano" = gcard("For every variable (gene, metabolite): the size of the change (log2 fold change, x) against the strength of evidence (\u2212log10 p, y).",
     "Points far left or right changed a lot; points high up have small p values. The top corners are both large and well supported.",
     "Screening many variables between two groups.",
     "Use FDR-adjusted thresholds. A large fold change with few samples can be noise.",
@@ -614,7 +614,7 @@ GRAPH_CONCEPTS <- list(
     "Descriptive.", c("cleveland1984"))
 )
 
-#' Concept card for a graph: by gallery key ("type:graph"), or by graph id + table type
+# Concept card for a graph: by gallery key ("type:graph"), or by graph id + table type
 graph_concept <- function(graph, type = NULL) {
   if (!is.null(type)) { k <- paste0(type, ":", graph); if (!is.null(GRAPH_CONCEPTS[[k]])) return(c(list(key = k), GRAPH_CONCEPTS[[k]])) }
   if (!is.null(GRAPH_CONCEPTS[[graph]])) return(c(list(key = graph), GRAPH_CONCEPTS[[graph]]))
@@ -622,7 +622,7 @@ graph_concept <- function(graph, type = NULL) {
   if (length(hit)) c(list(key = hit[1]), GRAPH_CONCEPTS[[hit[1]]]) else NULL
 }
 
-#' Gallery groups with the concept cards attached (for the Learn page list)
+# Gallery groups with the concept cards attached (for the Learn page list)
 graph_concept_index <- function() {
   meta <- plot_gallery_start_meta()
   lapply(meta, function(items) Filter(Negate(is.null), lapply(items, function(it) {
@@ -631,5 +631,5 @@ graph_concept_index <- function() {
   })))
 }
 
-#' Every reference key the graph guide uses (for docs/REFERENCES.md)
+# Every reference key the graph guide uses (for docs/REFERENCES.md)
 graph_concept_refs <- function() unique(c(unlist(lapply(GRAPH_IDEAS, `[[`, "refs")), unlist(lapply(GRAPH_CONCEPTS, `[[`, "refs"))))

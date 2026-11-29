@@ -25,7 +25,7 @@ RECORD_PACKAGES <- list(
   negbin_reg = c("MASS", "car"), ordinal_reg = c("MASS", "car"),
   boot_diff = "boot", boot_cor = "boot", mixed_model = c("nlme", "emmeans"))
 
-#' One number that summarises the effect, for the reproduction check (NA when there is none)
+# One number that summarises the effect, for the reproduction check (NA when there is none)
 record_effect <- function(res) {
   if (!is.null(res$effect$value)) return(unname(res$effect$value))
   switch(res$test,
@@ -41,7 +41,7 @@ record_effect <- function(res) {
     NA_real_)
 }
 
-#' Data frame -> CSV text that reads back to exactly the same numbers
+# Data frame -> CSV text that reads back to exactly the same numbers
 exact_csv <- function(d) {
   d <- as.data.frame(d, check.names = FALSE)
   txt <- which(!vapply(d, is.numeric, TRUE))          # only text columns are quoted
@@ -59,8 +59,8 @@ exact_csv <- function(d) {
   Encoding(out) <- "UTF-8"; sub("\n$", "", out)
 }
 
-#' An R raw string literal holding `txt`: r"-(...)-" with enough dashes that the closing
-#' marker never occurs in the text (notes can contain ")---").
+# An R raw string literal holding `txt`: r"-(...)-" with enough dashes that the closing
+# marker never occurs in the text (notes can contain ")---").
 raw_string <- function(txt) {
   n <- 3; while (grepl(paste0(")", strrep("-", n), "\""), txt, fixed = TRUE)) n <- n + 1
   paste0("r\"", strrep("-", n), "(", txt, ")", strrep("-", n), "\"")
@@ -69,7 +69,7 @@ raw_string <- function(txt) {
 q <- function(x) paste(deparse(x, width.cutoff = 500L), collapse = "")
 fn_src <- function(name) paste0(name, " <- ", paste(deparse(get(name), width.cutoff = 500L), collapse = "\n"))
 
-#' The analysis-ready data exported with the record, and how to read it in the script.
+# The analysis-ready data exported with the record, and how to read it in the script.
 record_data <- function(tbl, test, opts = list(), res = NULL) {
   if (tbl$type == "nested") {
     l <- nested_long(tbl)
@@ -129,7 +129,7 @@ record_data <- function(tbl, test, opts = list(), res = NULL) {
       list(data = d, note = "one row per sample; numeric variables", levels = if (is.null(s$group)) NULL else levels(s$group)) })
 }
 
-#' R code for the analysis itself (after the data have been read into `d`)
+# R code for the analysis itself (after the data have been read into `d`)
 record_code <- function(tbl, test, opts, res, rd) {
   alpha <- opts$alpha %||% 0.05
   lv <- q(rd$levels)
@@ -437,8 +437,8 @@ record_code <- function(tbl, test, opts, res, rd) {
     stop("No script template for ", t))
 }
 
-#' Full analysis record. advice = advise(tbl, goal) at the time of the run (optional).
-analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
+# Full analysis record. advice = advise(tbl, goal) at the time of the run (optional).
+analysis_record_impl <- function(tbl, test, opts = list(), res, advice = NULL) {
   rd <- record_data(tbl, if (res$test %in% c("describe", "mixed_model") && tbl$type == "nested") "describe" else res$test, opts, res)
   base_pk <- if (res$test == "twoway_rm") { if (identical(res$extra$engine, "gg_anova")) "rstatix" else c("nlme", "emmeans") }
              else if (res$test == "anova" && identical(opts$posthoc, "dunnett")) "emmeans"
@@ -467,7 +467,7 @@ analysis_record <- function(tbl, test, opts = list(), res, advice = NULL) {
        methods = record_methods(tbl, res, ver, opts, parts = mp), results = record_results(mp), parts = mp, p = res$p, effect = record_effect(res))
 }
 
-#' Which rules fired, what was checked, what the user changed
+# Which rules fired, what was checked, what the user changed
 record_trail <- function(tbl, test, opts, res, advice = NULL) {
   row <- function(step, detail) data.frame(Step = step, Detail = detail, stringsAsFactors = FALSE)
   d <- table_design(tbl)
@@ -515,10 +515,10 @@ record_trail <- function(tbl, test, opts, res, advice = NULL) {
   do.call(rbind, out)
 }
 
-#' Methods text and the numbers that belong in Results, as separate pieces.
-#' Methods describe what was done (unit, test, sidedness, alpha, adjustment, how assumptions were
-#' checked, which effect size, software). Observed numbers (n, assumption-check p values,
-#' estimates and CIs) go to $results, following SAMPL (Lang & Altman 2015).
+# Methods text and the numbers that belong in Results, as separate pieces.
+# Methods describe what was done (unit, test, sidedness, alpha, adjustment, how assumptions were
+# checked, which effect size, software). Observed numbers (n, assumption-check p values,
+# estimates and CIs) go to $results, following SAMPL (Lang & Altman 2015).
 record_methods_parts <- function(tbl, res, ver, opts = list()) {
   d <- table_design(tbl); alpha <- opts$alpha %||% 0.05
   counts_txt <- NULL
@@ -539,7 +539,7 @@ record_methods_parts <- function(tbl, res, ver, opts = list()) {
   }
   cc <- if (!is.null(res$checks) && nrow(res$checks)) res$checks[!grepl("^Independence|^Sample size", res$checks$check), , drop = FALSE] else NULL
   check_methods <- if (!is.null(cc) && nrow(cc)) vapply(seq_len(nrow(cc)), function(i) {
-    m <- regmatches(cc$result[i], regexpr("^[A-Z][A-Za-z'– -]+?(?= (p|W|χ²) ?[=<])", cc$result[i], perl = TRUE))
+    m <- regmatches(cc$result[i], regexpr("^[A-Z][A-Za-z'\u2013 -]+?(?= (p|W|\u03c7\u00b2) ?[=<])", cc$result[i], perl = TRUE))
     if (length(m) && !grepl("(", cc$check[i], fixed = TRUE)) sprintf("%s (%s)", tolower_first(cc$check[i]), m) else tolower_first(cc$check[i])
   }, "") else character()
   check_results <- if (!is.null(cc) && nrow(cc)) sprintf("%s: %s", cc$check, cc$result) else character()
@@ -566,7 +566,7 @@ record_methods_parts <- function(tbl, res, ver, opts = list()) {
        counts = counts_txt, check_results = check_results, estimate = est, report = res$report)
 }
 
-#' Methods paragraph covering the SAMPL items (no observed numbers; see record_results)
+# Methods paragraph covering the SAMPL items (no observed numbers; see record_results)
 record_methods <- function(tbl, res, ver, opts = list(), parts = record_methods_parts(tbl, res, ver, opts)) {
   p <- parts
   sw <- sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), p$r_version,
@@ -577,11 +577,11 @@ record_methods <- function(tbl, res, ver, opts = list(), parts = record_methods_
           if (!is.null(p$mc)) sprintf("Multiple comparisons: %s.", p$mc),
           if (length(p$checks)) sprintf("Assumptions were checked as follows: %s.", paste(p$checks, collapse = "; ")),
           if (!is.null(p$effect)) sprintf("The effect size is reported as %s%s.", p$effect, if (isTRUE(p$ci)) " with its 95% CI" else ""),
-          "Data are presented as mean ± SD unless stated otherwise.", sw,
+          "Data are presented as mean \u00b1 SD unless stated otherwise.", sw,
           "The analysis can be reproduced with the exported R script and data."), collapse = " ") |> gsub(pattern = "  +", replacement = " ")
 }
 
-#' The observed numbers that belong in the Results section (n, assumption checks, estimates)
+# The observed numbers that belong in the Results section (n, assumption checks, estimates)
 record_results <- function(parts) {
   p <- parts
   paste(c(p$report,
@@ -591,9 +591,9 @@ record_results <- function(parts) {
     gsub(pattern = "  +", replacement = " ")
 }
 
-#' One Statistical-analysis paragraph for several analyses run in a session.
-#' entries: list of record_methods_parts() results, each with $data_key (which table it used).
-#' Repeated sentences are written once; analyses on the same data are flagged as multiple testing.
+# One Statistical-analysis paragraph for several analyses run in a session.
+# entries: list of record_methods_parts() results, each with $data_key (which table it used).
+# Repeated sentences are written once; analyses on the same data are flagged as multiple testing.
 combined_methods <- function(entries) {
   entries <- Filter(Negate(is.null), entries)
   if (!length(entries)) return("")
@@ -626,13 +626,13 @@ combined_methods <- function(entries) {
           if (length(checks)) sprintf("Assumptions were checked as follows: %s.", paste(checks, collapse = "; ")),
           if (length(effs)) sprintf("Effect sizes are reported as %s, with 95%% CIs where available.", join(effs)),
           mult,
-          "Data are presented as mean ± SD unless stated otherwise.",
+          "Data are presented as mean \u00b1 SD unless stated otherwise.",
           sprintf("Analyses were performed in Plotwise %s (R %s%s).", pw_version(), entries[[1]]$r_version,
                   if (length(pk)) paste0("; packages ", paste(pk, collapse = ", ")) else ""),
           "Each analysis can be reproduced with its exported R script and data."), collapse = " ") |> gsub(pattern = "  +", replacement = " ")
 }
 
-#' A key identifying which data an analysis used (same table -> same key)
+# A key identifying which data an analysis used (same table -> same key)
 data_key <- function(tbl) {
   d <- tbl$data
   num <- vapply(d, is.numeric, TRUE)
@@ -653,7 +653,7 @@ tolower_first <- function(x) {
          paste0(tolower(substr(x, 1, 1)), substring(x, 2)), x)
 }
 
-#' Plain-text record (methods, rule trail, versions) for download
+# Plain-text record (methods, rule trail, versions) for download
 record_text <- function(rec) {
   paste(c("PLOTWISE ANALYSIS RECORD", strrep("=", 24), "",
           "METHODS (SAMPL items)", strwrap(rec$methods, 90), "",

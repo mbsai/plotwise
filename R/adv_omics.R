@@ -37,7 +37,7 @@ pls_nipals <- function(X, Y, ncomp, tol = 1e-10, maxit = 500) {
   Wstar <- W %*% solve(crossprod(P, W)); B <- Wstar %*% t(C)
   list(W = W, P = P, C = C, T = Tm, Wstar = Wstar, B = B)
 }
-#' VIP scores (Wold et al.)
+# VIP scores (Wold et al.)
 pls_vip <- function(fit, Y) { ss <- colSums(fit$T^2) * colSums(fit$C^2); W2 <- sweep(fit$W^2, 2, colSums(fit$W^2), "/"); sqrt(nrow(fit$W) * (W2 %*% ss) / sum(ss))[, 1] }
 
 plsda_cv_error <- function(X, g, ncomp, scaling, folds, reps, seed) {
@@ -132,21 +132,21 @@ run_oplsda <- function(d, roles, o) {
   gs <- ggplot2::ggplot(sc, ggplot2::aes(t, to, colour = Group)) + ggplot2::geom_point(size = 2.5) + ggplot2::geom_vline(xintercept = 0, linetype = 2, colour = "grey60") +
     ggplot2::labs(x = sprintf("Predictive component t1 (%.1f%% of X)", 100 * r2x_p), y = "Orthogonal component to1", colour = NULL, title = "OPLS-DA scores") + adv_theme()
   gsp <- ggplot2::ggplot(feat, ggplot2::aes(`Covariance p`, `Loading p(corr)`)) + ggplot2::geom_point(ggplot2::aes(colour = VIP > 1), alpha = 0.7) +
-    ggplot2::scale_colour_manual(values = c(`FALSE` = "grey60", `TRUE` = "#b2182b"), labels = c("VIP ≤ 1", "VIP > 1"), name = NULL) +
-    ggrepel::geom_text_repel(data = utils::head(feat, 10), ggplot2::aes(label = Feature), size = 3) + ggplot2::labs(title = if (o$scaling == "uv") "S-plot (a straight line under unit-variance scaling; use Pareto scaling to read it)" else "S-plot", x = "Covariance with t1", y = "Correlation with t1") + adv_theme()
+    ggplot2::scale_colour_manual(values = c(`FALSE` = "grey60", `TRUE` = "#b2182b"), labels = c("VIP \u2264 1", "VIP > 1"), name = NULL) +
+    pw_text_repel(data = utils::head(feat, 10), ggplot2::aes(label = Feature), size = 3) + ggplot2::labs(title = if (o$scaling == "uv") "S-plot (a straight line under unit-variance scaling; use Pareto scaling to read it)" else "S-plot", x = "Covariance with t1", y = "Correlation with t1") + adv_theme()
   gp <- if (length(perm)) ggplot2::ggplot(data.frame(q = perm), ggplot2::aes(q)) + ggplot2::geom_histogram(bins = 20, fill = "grey70") + ggplot2::geom_vline(xintercept = q2, colour = "#b2182b", linewidth = 1) +
-    ggplot2::labs(x = "Q² with permuted labels", y = "Permutations", title = "Permutation test (red: observed Q²)") + adv_theme()
+    ggplot2::labs(x = "Q\u00b2 with permuted labels", y = "Permutations", title = "Permutation test (red: observed Q\u00b2)") + adv_theme()
   adv_result("OPLS-DA",
              c(sprintf("%s vs %s: %d samples, %d features; 1 predictive + %d orthogonal component(s), %s scaling.", levels(g)[2], levels(g)[1], nrow(X), ncol(X), north, switch(o$scaling, uv = "unit-variance", pareto = "Pareto", "no")),
-               sprintf("R²Y = %.3f, Q² = %.3f (%d-fold CV)%s.", r2y, q2, folds, if (!is.na(p_perm)) sprintf("; permutation p (Q²) = %s", adv_p(p_perm)) else "")),
+               sprintf("R\u00b2Y = %.3f, Q\u00b2 = %.3f (%d-fold CV)%s.", r2y, q2, folds, if (!is.na(p_perm)) sprintf("; permutation p (Q\u00b2) = %s", adv_p(p_perm)) else "")),
              list(`Model summary` = data.frame(Measure = c("R2X (predictive)", "R2X (orthogonal)", "R2Y", "Q2 (cross-validated)", "Permutation p (Q2)"), Value = c(r2x_p, r2x_o, r2y, q2, p_perm)),
                   `Feature importance` = utils::head(feat, 50)),
              list(Scores = gs, `S-plot` = gsp, `Permutation test` = gp),
              paste(sprintf("Orthogonal partial least squares discriminant analysis (OPLS-DA; Trygg & Wold 2002) with one predictive and %d orthogonal component(s) was performed on %s-scaled data.", north, switch(o$scaling, uv = "unit-variance", pareto = "Pareto", "mean-centred")),
-                   sprintf("Predictive ability was estimated by %d-fold cross-validation (Q², scaling refitted within each fold) and tested with %d label permutations; features were ranked by VIP and the S-plot.", folds, length(perm)), adv_software()),
+                   sprintf("Predictive ability was estimated by %d-fold cross-validation (Q\u00b2, scaling refitted within each fold) and tested with %d label permutations; features were ranked by VIP and the S-plot.", folds, length(perm)), adv_software()),
              refs = c("trygg2002", "westerhuis2008", "thevenot2015"),
              notes = c(if (om$dropped) sprintf("%d feature(s) with more than 50%% missing values or no variation were removed.", om$dropped),
-                       "R²Y close to 1 with a low Q² means overfitting. Q² above about 0.4 with a significant permutation test supports real separation in biological data (a convention). VIP > 1 is a ranking convention, not a test."))
+                       "R\u00b2Y close to 1 with a low Q\u00b2 means overfitting. Q\u00b2 above about 0.4 with a significant permutation test supports real separation in biological data (a convention). VIP > 1 is a ranking convention, not a test."))
 }
 
 # ---- limma moderated t ----------------------------------------------------------------------------
@@ -162,8 +162,8 @@ run_limma_de <- function(d, roles, o) {
   sig <- tab$`FDR (BH)` < o$fdr
   vol <- ggplot2::ggplot(tab, ggplot2::aes(Difference, -log10(p), colour = `FDR (BH)` < o$fdr)) + ggplot2::geom_point(alpha = 0.7) +
     ggplot2::scale_colour_manual(values = c(`FALSE` = "grey60", `TRUE` = "#b2182b"), labels = c("not significant", sprintf("FDR < %s", o$fdr)), name = NULL) +
-    ggrepel::geom_text_repel(data = utils::head(tab[sig, ], 10), ggplot2::aes(label = Feature), size = 3, show.legend = FALSE) +
-    ggplot2::labs(x = sprintf("%s (%s − %s)", if (identical(o$transform, "log2")) "log2 fold change" else "Difference", levels(g)[2], levels(g)[1]), y = "−log10 p", title = "Volcano plot (moderated t)") + adv_theme()
+    pw_text_repel(data = utils::head(tab[sig, ], 10), ggplot2::aes(label = Feature), size = 3, show.legend = FALSE) +
+    ggplot2::labs(x = sprintf("%s (%s \u2212 %s)", if (identical(o$transform, "log2")) "log2 fold change" else "Difference", levels(g)[2], levels(g)[1]), y = "\u2212log10 p", title = "Volcano plot (moderated t)") + adv_theme()
   adv_result("Moderated t tests (limma)",
              sprintf("%d features, %s (n = %d) vs %s (n = %d): %d with FDR < %s.", nrow(tab), levels(g)[2], sum(g == levels(g)[2]), levels(g)[1], sum(g == levels(g)[1]), sum(sig), o$fdr),
              list(`Differential features` = tab), list(Volcano = vol),
@@ -177,7 +177,7 @@ run_limma_de <- function(d, roles, o) {
 run_rnaseq_de <- function(d, roles, o) {
   g <- adv_fac(d[[roles$group]]); feats <- roles$features; if (!length(feats)) feats <- setdiff(names(d)[vapply(d, is.numeric, TRUE)], c(roles$group, roles$id))
   C <- t(round(as.matrix(as.data.frame(lapply(d[feats], adv_num))))); rownames(C) <- feats
-  if (any(C < 0, na.rm = TRUE) || any(is.na(C))) stop("RNA-seq analysis needs raw counts (whole numbers ≥ 0) without missing values.", call. = FALSE)
+  if (any(C < 0, na.rm = TRUE) || any(is.na(C))) stop("RNA-seq analysis needs raw counts (whole numbers \u2265 0) without missing values.", call. = FALSE)
   if (nlevels(g) != 2) stop("Choose a group column with exactly two groups.", call. = FALSE)
   eng <- o$engine
   if (eng == "deseq2") {
@@ -196,7 +196,7 @@ run_rnaseq_de <- function(d, roles, o) {
   tab <- tab[order(tab$p), , drop = FALSE]; sig <- !is.na(tab$`FDR (BH)`) & tab$`FDR (BH)` < o$fdr
   vol <- ggplot2::ggplot(tab, ggplot2::aes(log2FC, -log10(p), colour = sig)) + ggplot2::geom_point(alpha = 0.7) +
     ggplot2::scale_colour_manual(values = c(`FALSE` = "grey60", `TRUE` = "#b2182b"), labels = c("not significant", sprintf("FDR < %s", o$fdr)), name = NULL) +
-    ggplot2::labs(x = sprintf("log2 fold change (%s / %s)", levels(g)[2], levels(g)[1]), y = "−log10 p", title = "Volcano plot") + adv_theme()
+    ggplot2::labs(x = sprintf("log2 fold change (%s / %s)", levels(g)[2], levels(g)[1]), y = "\u2212log10 p", title = "Volcano plot") + adv_theme()
   adv_result("RNA-seq differential expression", sprintf("%d genes tested; %d with FDR < %s.", nrow(tab), sum(sig), o$fdr), list(`Differential expression` = tab), list(Volcano = vol),
              paste("Differential expression was tested with", meth, "; p values were adjusted with the Benjamini-Hochberg method.", adv_software(pk)) |> gsub(pattern = " ;", replacement = ";"),
              refs = c(refs, "benjamini1995"), notes = "Use raw counts (not TPM/FPKM). Columns are genes and rows are samples in this layout.")
@@ -218,7 +218,7 @@ run_random_forest <- function(d, roles, o) {
           else if (is.factor(dat$.y)) { pr <- rf$predictions; cls <- colnames(pr)[max.col(pr)]
             out <- data.frame(Measure = c("Out-of-bag accuracy", "Out-of-bag Brier score"), Value = c(mean(cls == as.character(dat$.y)), rf$prediction.error))
             if (nlevels(dat$.y) == 2) out <- rbind(out, data.frame(Measure = "Out-of-bag AUC", Value = c_binary(as.integer(dat$.y == levels(dat$.y)[2]), pr[, 2]))); out }
-          else data.frame(Measure = c("Out-of-bag R²", "Out-of-bag MSE"), Value = c(rf$r.squared, rf$prediction.error))
+          else data.frame(Measure = c("Out-of-bag R\u00b2", "Out-of-bag MSE"), Value = c(rf$r.squared, rf$prediction.error))
   g <- ggplot2::ggplot(utils::head(imp, 20), ggplot2::aes(`Permutation importance`, stats::reorder(Predictor, `Permutation importance`))) + ggplot2::geom_col(fill = "#2166ac") +
     ggplot2::labs(y = NULL, title = "Permutation importance (out-of-bag)") + adv_theme()
   adv_result("Random forest", c(sprintf("%s forest with %d trees on %d observations and %d predictors.", if (surv) "Survival" else if (is.factor(dat$.y)) "Classification" else "Regression", as.integer(o$trees), nrow(dat), ncol(X)),
@@ -254,12 +254,12 @@ adv_register("random_forest", "Random forest (classification, regression, surviv
   run = run_random_forest, pkgs = "ranger", example = function() list(data = pred_example(), roles = list(outcome = "", time = "time", event = "status", predictors = c("age", "sex", "ph.ecog", "ph.karno", "wt.loss"))))
 
 # ---- examples ----------------------------------------------------------------------------------------
-#' Simulated metabolomics-like data: 60 samples, 80 features, 8 of which differ between groups
+# Simulated metabolomics-like data: 60 samples, 80 features, 8 of which differ between groups
 omics_class_example <- function(ngroups = 3) adv_with_seed(17, { n <- 20 * ngroups; g <- rep(c("Control", "Treated", "High dose")[seq_len(ngroups)], each = 20)
   X <- matrix(stats::rlnorm(n * 80, 2, 0.4), n, 80); colnames(X) <- sprintf("M%03d", 1:80)
   shift <- c(Control = 0, Treated = 0.35, `High dose` = 0.6)[g]; X[, 1:8] <- X[, 1:8] * exp(shift)
   data.frame(Sample = sprintf("S%02d", seq_len(n)), Group = g, round(log2(X), 4), check.names = FALSE) })
-#' Simulated RNA-seq counts: 6 vs 6 samples, 500 genes, 40 changed two-fold
+# Simulated RNA-seq counts: 6 vs 6 samples, 500 genes, 40 changed two-fold
 rnaseq_example <- function() adv_with_seed(19, { n <- 12; g <- rep(c("Control", "Treated"), each = 6); mu <- stats::rlnorm(500, 4, 1.5); fc <- c(rep(2, 20), rep(0.5, 20), rep(1, 460))
   C <- sapply(seq_len(500), function(j) stats::rnbinom(n, mu = mu[j] * ifelse(g == "Treated", fc[j], 1), size = 10)); colnames(C) <- sprintf("Gene%03d", 1:500)
   data.frame(Sample = sprintf("R%02d", seq_len(n)), Group = g, C, check.names = FALSE) })

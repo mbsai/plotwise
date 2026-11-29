@@ -235,7 +235,9 @@ test_that("Every Drosophila plot reflects colour, shape, axis limits and titles 
 
 test_that("Citation catalog covers all Drosophila MODULE_REFS and regenerates docs/REFERENCES.md cleanly", {
   expect_true(all(unlist(MODULE_REFS) %in% names(REFS)))
-  ref_md <- paste(readLines(file.path("..", "..", "docs", "REFERENCES.md"), warn = FALSE), collapse = "\n")
+  md <- file.path("..", "..", "docs", "REFERENCES.md")
+  skip_if_not(file.exists(md), "docs/REFERENCES.md is not part of the installed package")
+  ref_md <- paste(readLines(md, warn = FALSE), collapse = "\n")
   for (key in c("wang2004", "boschloo1970", "han2016", "gompertz1825", "pletcher1999",
                 "shaw2000", "hendricks2000", "sokolove1978", "ruf1999", "gargano2005",
                 "ja2007", "tully1985", "siegel1979", "david1998", "rera2012",

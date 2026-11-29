@@ -32,13 +32,13 @@ run_mcnemar <- function(tbl, alpha = 0.05) {
   main <- data.frame(
     `Discordant pairs (b + c)` = sprintf("%d + %d = %d", b, c, nd),
     `McNemar mid-p` = p_mid,
-    `Asymptotic χ²` = chi2, `Asymptotic p` = p_asymp,
+    "Asymptotic \u03c7\u00b2" = chi2, `Asymptotic p` = p_asymp,
     `Exact binomial p` = p_exact,
     `Matched odds ratio` = or, `CI lower` = or_ci[1], `CI upper` = or_ci[2],
     `Diff in positive %` = diff_pct, check.names = FALSE
   )
   marg <- data.frame(
-    Measure = c(sprintf("Row 1 (%s)", rownames(m)[1]), sprintf("Column 1 (%s)", colnames(m)[1]), "Paired difference (Row 1 − Col 1)"),
+    Measure = c(sprintf("Row 1 (%s)", rownames(m)[1]), sprintf("Column 1 (%s)", colnames(m)[1]), "Paired difference (Row 1 \u2212 Col 1)"),
     `Percentage %` = c(100 * p1, 100 * p2, diff_pct),
     `CI lower %` = c(100 * wilson_ci(a + b, N, alpha)[1], 100 * wilson_ci(a + c, N, alpha)[1], diff_ci[1]),
     `CI upper %` = c(100 * wilson_ci(a + b, N, alpha)[2], 100 * wilson_ci(a + c, N, alpha)[2], diff_ci[2]),
@@ -47,14 +47,14 @@ run_mcnemar <- function(tbl, alpha = 0.05) {
   s <- c(
     sprintf("Paired comparison across N = %d matched pairs (%d concordant: %d both first, %d both second; %d discordant: %d vs %d).",
             N, a + d, a, d, nd, b, c),
-    sprintf("McNemar mid-p = %s (asymptotic χ²(1) = %.2f, %s; exact conditional %s).",
+    sprintf("McNemar mid-p = %s (asymptotic \u03c7\u00b2(1) = %.2f, %s; exact conditional %s).",
             fmt_p(p_mid), chi2, p_phrase(p_asymp), p_phrase(p_exact)),
     sprintf("The mid-p test is used as primary because it keeps false positives controlled without the loss of power of the exact conditional test (Fagerland et al. 2013)."),
     sprintf("Matched odds ratio (b / c) = %.2f (95%% CI %.2f to %.2f); difference in marginal percentages = %.1f%% (95%% CI %.1f%% to %.1f%%).",
             or, or_ci[1], or_ci[2], diff_pct, diff_ci[1], diff_ci[2]),
     if (p_mid >= alpha) ns_caution else NULL
   )
-  rep <- sprintf("A paired McNemar analysis (N = %d pairs; %d discordant pairs: %d vs %d) showed a %s shift in marginal proportions (%.1f%% vs %.1f%%, difference = %.1f%%; McNemar mid-p %s, asymptotic χ²(1) = %.2f, %s; matched OR = %.2f, 95%% CI [%.2f, %.2f]).",
+  rep <- sprintf("A paired McNemar analysis (N = %d pairs; %d discordant pairs: %d vs %d) showed a %s shift in marginal proportions (%.1f%% vs %.1f%%, difference = %.1f%%; McNemar mid-p %s, asymptotic \u03c7\u00b2(1) = %.2f, %s; matched OR = %.2f, 95%% CI [%.2f, %.2f]).",
                  N, nd, b, c, if (p_mid < alpha) "statistically significant" else "non-significant",
                  100 * p1, 100 * p2, diff_pct, p_eq(p_mid), chi2, p_phrase(p_asymp), or, or_ci[1], or_ci[2])
   new_result("mcnemar", main = main, p = p_mid, summary = s, report = rep,
@@ -65,7 +65,7 @@ run_mcnemar <- function(tbl, alpha = 0.05) {
 
 # Goodness-of-fit / Exact binomial (Contingency 1 x k table) ---------------------------
 
-#' Parse expected proportions or ratios (e.g. "3, 1", "0.5 0.5", "1:2:1") into normalised probabilities.
+# Parse expected proportions or ratios (e.g. "3, 1", "0.5 0.5", "1:2:1") into normalised probabilities.
 parse_expected_probs <- function(spec_str, k) {
   if (is.null(spec_str) || !nzchar(trimws(spec_str))) return(rep(1 / k, k))
   toks <- strsplit(trimws(spec_str), "[,;:\\s]+")[[1]]
@@ -136,9 +136,9 @@ run_goodness_of_fit <- function(tbl, opts = list(), alpha = 0.05) {
                  paste(sprintf("%s: %d", cats, obs), collapse = ", "),
                  paste(sprintf("%.1f%%", 100 * probs), collapse = ", "), N),
          if (small_exp) "Expected counts fall below Cochran's rule (< 1 or > 20% < 5), so a deterministic Monte Carlo p value (B = 20,000) is used." else NULL,
-         sprintf("χ²(%d, N = %d) = %.2f, %s, Cohen's w = %.2f (%s effect).", df, N, chi2, p_phrase(p), w, effect_label(w, "w")),
+         sprintf("\u03c7\u00b2(%d, N = %d) = %.2f, %s, Cohen's w = %.2f (%s effect).", df, N, chi2, p_phrase(p), w, effect_label(w, "w")),
          if (p >= alpha) ns_caution else NULL)
-  rep <- sprintf("A chi-square goodness-of-fit test indicated that the observed counts (%s) %s from the expected distribution (%s), χ²(%d, N = %d) = %.2f, %s, w = %.2f.",
+  rep <- sprintf("A chi-square goodness-of-fit test indicated that the observed counts (%s) %s from the expected distribution (%s), \u03c7\u00b2(%d, N = %d) = %.2f, %s, w = %.2f.",
                  paste(sprintf("%s = %d", cats, obs), collapse = ", "),
                  if (p < alpha) "deviated significantly" else "did not deviate significantly",
                  paste(sprintf("%.1f%%", 100 * probs), collapse = ", "), df, N, chi2, p_phrase(p), w)
@@ -171,20 +171,20 @@ run_cochran_armitage <- function(tbl, alpha = 0.05) {
   )
   main <- data.frame(
     Outcome = colnames(m)[1], Groups = nrow(m), N = sum(n),
-    `Trend χ²` = chi_trend, df = 1L, `Trend Z` = Z, `p value` = p,
+    "Trend \u03c7\u00b2" = chi_trend, df = 1L, `Trend Z` = Z, `p value` = p,
     `Departure from linearity p` = p_dev, check.names = FALSE
   )
   s <- c(
     sprintf("Ordered trend across %d groups (%s) for '%s': %s.",
             nrow(m), paste(rownames(m), collapse = " \u2192 "), colnames(m)[1],
             paste(sprintf("%.1f%%", 100 * props), collapse = " \u2192 ")),
-    sprintf("Cochran-Armitage test: χ²(1) = %.2f (Z = %.2f), %s (%s trend).",
+    sprintf("Cochran-Armitage test: \u03c7\u00b2(1) = %.2f (Z = %.2f), %s (%s trend).",
             chi_trend, Z, p_phrase(p), if (Z >= 0) "increasing" else "decreasing"),
-    if (is.finite(p_dev)) sprintf("Departure from a straight-line trend: χ²(%d) = %.2f, %s%s", df_dev, chi_dev, p_phrase(p_dev),
+    if (is.finite(p_dev)) sprintf("Departure from a straight-line trend: \u03c7\u00b2(%d) = %.2f, %s%s", df_dev, chi_dev, p_phrase(p_dev),
                                   if (p_dev < alpha) " (trend may not be purely linear; inspect the proportion plot)." else " (consistent with a linear trend).") else NULL,
     "Note: row order is used as equally spaced scores (1, 2, 3, ...). Reorder rows on the Data page if needed."
   )
-  rep <- sprintf("A Cochran-Armitage trend test across %d ordered groups (%s; N = %d) showed %s linear trend in the proportion of '%s' (%s), χ²(1) = %.2f, Z = %.2f, %s.",
+  rep <- sprintf("A Cochran-Armitage trend test across %d ordered groups (%s; N = %d) showed %s linear trend in the proportion of '%s' (%s), \u03c7\u00b2(1) = %.2f, Z = %.2f, %s.",
                  nrow(m), paste(rownames(m), collapse = ", "), sum(n),
                  if (p < alpha) "a significant" else "no significant", colnames(m)[1],
                  paste(sprintf("%.1f%%", 100 * props), collapse = " to "), chi_trend, Z, p_phrase(p))
@@ -259,7 +259,7 @@ run_diag_2x2 <- function(tbl, alpha = 0.05) {
                                prev = max(0.001, min(0.999, prev))))
 }
 
-#' Proportion with Wilson 95% CI across contingency rows (for trend / group comparisons).
+# Proportion with Wilson 95% CI across contingency rows (for trend / group comparisons).
 plot_prop_ci <- function(tbl, spec) {
   m <- contingency_matrix(tbl)
   x <- m[, 1]; n <- rowSums(m); p_hat <- x / n

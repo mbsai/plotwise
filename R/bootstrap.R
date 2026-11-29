@@ -6,7 +6,7 @@ BOOT_PERMS <- 9999
 
 boot_stat_fun <- function(stat) if (stat == "median") stats::median else mean
 
-#' CI summary for one bootstrap statistic: BCa when it can be computed, else percentile.
+# CI summary for one bootstrap statistic: BCa when it can be computed, else percentile.
 boot_summary <- function(bt, index = 1, conf = 0.95) {
   tt <- bt$t[, index]
   perc <- stats::quantile(tt, c((1 - conf) / 2, 1 - (1 - conf) / 2), na.rm = TRUE, names = FALSE)
@@ -19,7 +19,7 @@ boot_summary <- function(bt, index = 1, conf = 0.95) {
        method = if (use_bca) "BCa" else "percentile", draws = tt)
 }
 
-#' Bootstrap the difference b - a (unpaired: resample within each group; paired: resample pairs)
+# Bootstrap the difference b - a (unpaired: resample within each group; paired: resample pairs)
 boot_pair <- function(a, b, paired, stat, R, seed, conf) {
   sf <- boot_stat_fun(stat)
   set.seed(seed)
@@ -36,8 +36,8 @@ boot_pair <- function(a, b, paired, stat, R, seed, conf) {
   out
 }
 
-#' Two-sided permutation p value: shuffle group labels (unpaired) or flip signs of
-#' the differences (paired). p = (b + 1) / (m + 1).
+# Two-sided permutation p value: shuffle group labels (unpaired) or flip signs of
+# the differences (paired). p = (b + 1) / (m + 1).
 perm_p <- function(a, b, paired, sf, seed, m = BOOT_PERMS) {
   set.seed(seed)
   if (paired) {
@@ -70,7 +70,7 @@ small_n_note <- function(ns) {
   else if (t == 3) sprintf("Note: with %d values in the smallest group, bootstrap intervals are usable but may be slightly too narrow; 35 or more per group is better.", min(ns))
 }
 
-#' Conditions for a valid bootstrap, as check rows for the Analyze page
+# Conditions for a valid bootstrap, as check rows for the Analyze page
 boot_conditions <- function(groups, paired = FALSE, stat = "mean", unit = "group", include_indep = TRUE) {
   ns <- lengths(groups); nmin <- min(ns); t <- boot_tier(nmin)
   sk <- vapply(groups, function(x) if (length(x) > 2 && stats::sd(x) > 0) mean((x - mean(x))^3) / stats::sd(x)^3 else 0, 0)
@@ -131,7 +131,7 @@ run_boot <- function(tbl, opts, alpha) {
            "The bootstrap resamples your own data thousands of times to see how much the estimate varies. It does not assume a normal distribution.",
            small_n_note(length(g[[1]])))
     return(new_result("boot_diff", main = grp, summary = s,
-                      report = sprintf("The %s of %s was %s (95%% CI %s–%s; bootstrap, %s).", sname, lv[1], fmt_num(grp[1, 3]),
+                      report = sprintf("The %s of %s was %s (95%% CI %s\u2013%s; bootstrap, %s).", sname, lv[1], fmt_num(grp[1, 3]),
                                        fmt_num(grp$`CI lower`), fmt_num(grp$`CI upper`), how)))
   }
 
@@ -140,7 +140,7 @@ run_boot <- function(tbl, opts, alpha) {
   pv <- vapply(res, `[[`, 0, "p")
   padj <- if (k > 2) stats::p.adjust(pv, "holm") else pv
   dlab <- if (paired) paste(sname, "of differences") else paste("difference in", paste0(sname, "s"))
-  main <- data.frame(Comparison = sprintf("%s − %s", pairs[2, ], pairs[1, ]),
+  main <- data.frame(Comparison = sprintf("%s \u2212 %s", pairs[2, ], pairs[1, ]),
                      Estimate = vapply(res, `[[`, 0, "est"), `Bootstrap SE` = vapply(res, `[[`, 0, "se"),
                      `CI lower` = vapply(res, `[[`, 0, "lo"), `CI upper` = vapply(res, `[[`, 0, "hi"),
                      `CI method` = vapply(res, `[[`, "", "method"),
@@ -198,10 +198,10 @@ run_boot_cor <- function(tbl, opts, alpha) {
     rows[[sr]] <- data.frame(`Y series` = sr, n = nrow(d), r = rs$est, `r CI lower` = rs$lo, `r CI upper` = rs$hi,
                              Slope = sl$est, `Slope CI lower` = sl$lo, `Slope CI upper` = sl$hi, `CI method` = rs$method,
                              `Permutation p` = p, check.names = FALSE)
-    draws[[sr]] <- data.frame(comparison = paste0(sr, ": ", if (method == "pearson") "r" else "ρ"), value = rs$draws)
+    draws[[sr]] <- data.frame(comparison = paste0(sr, ": ", if (method == "pearson") "r" else "\u03c1"), value = rs$draws)
     cis[[sr]] <- data.frame(comparison = draws[[sr]]$comparison[1], est = rs$est, lo = rs$lo, hi = rs$hi)
     s <- c(s, sprintf("%s: %s = %.2f (95%% %s bootstrap CI %.2f to %.2f); slope = %s (95%% CI %s to %s); permutation p %s.",
-                      sr, if (method == "pearson") "Pearson r" else "Spearman ρ", rs$est, rs$method, rs$lo, rs$hi,
+                      sr, if (method == "pearson") "Pearson r" else "Spearman \u03c1", rs$est, rs$method, rs$lo, rs$hi,
                       fmt_num(sl$est), fmt_num(sl$lo), fmt_num(sl$hi), p_eq(p)),
            small_n_note(nrow(d)))
   }
@@ -210,14 +210,14 @@ run_boot_cor <- function(tbl, opts, alpha) {
   s <- c(s, sprintf("Method: %d bootstrap resamples of whole (X, Y) pairs (seed %d). This gives a CI for the correlation and slope without assuming normality or constant spread.", R, seed))
   new_result("boot_cor", main = main, p = p1, summary = c(s, "Correlation shows association, not causation."),
              report = paste(sprintf("%s: %s = %.2f, 95%% CI [%.2f, %.2f] (BCa bootstrap, %d resamples); permutation p %s.",
-                                    main$`Y series`, if (method == "pearson") "r" else "rₛ", main$r, main$`r CI lower`, main$`r CI upper`, R,
+                                    main$`Y series`, if (method == "pearson") "r" else "r\u209b", main$r, main$`r CI lower`, main$`r CI upper`, R,
                                     p_eq(main$`Permutation p`)), collapse = " "),
              extra = list(draws = do.call(rbind, draws), cis = do.call(rbind, cis), dlab = "correlation"))
 }
 
 # Plots ------------------------------------------------------------------------------
 
-#' Histogram of bootstrap estimates (teaching view)
+# Histogram of bootstrap estimates (teaching view)
 plot_boot_dist <- function(spec, result) {
   if (is.null(result$extra$draws))
     return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, size = 5,
@@ -235,8 +235,8 @@ plot_boot_dist <- function(spec, result) {
                   caption = "Solid line = estimate from your data; dashed lines = 95% confidence interval")
 }
 
-#' Cumming estimation plot: raw data on top, differences vs the first group with
-#' their bootstrap distributions and 95% CIs below (Ho et al. 2019).
+# Cumming estimation plot: raw data on top, differences vs the first group with
+# their bootstrap distributions and 95% CIs below (Ho et al. 2019).
 plot_estimation <- function(tbl, spec, result) {
   long <- column_long(tbl); lv <- levels(long$group)
   if (length(lv) < 2) stop("An estimation plot needs at least two groups.")

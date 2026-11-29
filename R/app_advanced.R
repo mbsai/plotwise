@@ -9,11 +9,11 @@ adv_module_ui <- function(prefix = "adv", value = "advanced", title = "Advanced 
   bslib::nav_panel(title, value = value, icon = shiny::icon(icon), adv_workspace_ui(prefix, title, subtitle, families, intro))
 }
 
-#' The analysis workspace: sidebar (analysis picker, data, columns, options, Run) and results.
-#' picker = "select": a header bar and a grouped drop-down (Advanced analyses).
-#' picker = "list": the Model organisms layout, matching the Drosophila workspace: the sidebar holds
-#' the title, "Back to Model organisms", the organism switcher and the list of assays; results show
-#' the data and tables on the left and the graph and methods on the right.
+# The analysis workspace: sidebar (analysis picker, data, columns, options, Run) and results.
+# picker = "select": a header bar and a grouped drop-down (Advanced analyses).
+# picker = "list": the Model organisms layout, matching the Drosophila workspace: the sidebar holds
+# the title, "Back to Model organisms", the organism switcher and the list of assays; results show
+# the data and tables on the left and the graph and methods on the right.
 adv_workspace_ui <- function(prefix, title, subtitle = "", families = NULL, intro = NULL, picker = c("select", "list"),
                              back = shiny::actionButton(paste0(prefix, "_back"), "Back to Start", icon = shiny::icon("arrow-left"), class = "btn-sm btn-outline-secondary"),
                              head_extra = NULL) {
@@ -50,16 +50,16 @@ adv_workspace_ui <- function(prefix, title, subtitle = "", families = NULL, intr
       shiny::uiOutput(ns("results"))))
 }
 
-#' Families shown on the Advanced analyses page (everything except the animal-model families)
+# Families shown on the Advanced analyses page (everything except the animal-model families)
 ADV_PAGE_FAMILIES <- function() setdiff(names(ADV_FAMILIES), ANIMAL_FAMILIES)
 
-#' Pills to switch organism (Model organisms workspaces and the Drosophila page)
+# Pills to switch organism (Model organisms workspaces and the Drosophila page)
 org_switch_ui <- function(orgs = ANIMAL_ORGS, active = NULL, input_id = "anm_org", class = "ms-auto")
   shiny::div(class = paste("pw-org-switch", class), role = "group", `aria-label` = "Organism",
     lapply(names(orgs), function(k) shiny::tags$button(type = "button", class = paste("pw-org-pill", if (identical(k, active)) "active"),
       onclick = sprintf("Shiny.setInputValue('%s', '%s', {priority: 'event'})", input_id, k), orgs[[k]]$icon(), " ", orgs[[k]]$label)))
 
-#' Model organisms: a start view with one card per organism, then that organism's workspace
+# Model organisms: a start view with one card per organism, then that organism's workspace
 ui_animal <- function() {
   org_card <- function(key, o) shiny::tags$button(type = "button", class = paste("pw-lane-card", paste0("pw-lane-", o$accent)), `data-org` = key,
     onclick = sprintf("Shiny.setInputValue('anm_org', '%s', {priority: 'event'})", key),
@@ -87,14 +87,14 @@ ui_animal <- function() {
 ui_advanced <- function() adv_module_ui("adv", "advanced", "Advanced analyses", "diagram-project",
   "Prediction models, advanced survival, longitudinal and missing data, omics classifiers, meta-analysis and more", ADV_PAGE_FAMILIES())
 
-#' Columns that can fill a role of the given type
+# Columns that can fill a role of the given type
 adv_cols_for <- function(d, type) {
   if (is.null(d)) return(character())
   nm <- names(d); numlike <- vapply(d, function(v) { n <- adv_num(v); k <- !is.na(v) & nzchar(trimws(as.character(v))); !any(k) || mean(!is.na(n[k])) > 0.9 }, TRUE)
   switch(type, num = , multi_num = nm[numlike], nm)
 }
 
-#' Display formatting for advanced result tables
+# Display formatting for advanced result tables
 adv_fmt <- function(df) {
   if (is.null(df) || !nrow(df)) return(df)
   for (nm in names(df)) { v <- df[[nm]]; if (!is.numeric(v)) next
@@ -147,15 +147,15 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
     av$res <- NULL; av$ver <- av$ver + 1
   }
   shiny::observeEvent(method(), { if (is.null(av$from) || av$from %in% c("example", "none") || !ADV_METHODS[[method()]]$needs_data) load_example()
-                                   else { av$roles <- list(); av$opts <- list(); av$res <- NULL; av$ver <- av$ver + 1 } })
+                                   else { av$roles <- guess_roles(av$data, ADV_METHODS[[method()]]$roles); av$opts <- list(); av$res <- NULL; av$ver <- av$ver + 1 } })
   shiny::observeEvent(input[[ns("example")]], load_example())
   shiny::observeEvent(input[[ns("from_table")]], {
     t <- ctx$main_table(); if (is.null(t)) { shiny::showNotification("There is no table on the Data page yet.", type = "warning"); return() }
-    av$data <- as.data.frame(t$data, check.names = FALSE, stringsAsFactors = FALSE); av$roles <- list(); av$opts <- list(); av$from <- "table"; av$name <- "current table"; av$res <- NULL; av$ver <- av$ver + 1
+    av$data <- as.data.frame(t$data, check.names = FALSE, stringsAsFactors = FALSE); av$roles <- guess_roles(av$data, ADV_METHODS[[method()]]$roles); av$opts <- list(); av$from <- "table"; av$name <- "current table"; av$res <- NULL; av$ver <- av$ver + 1
   })
   shiny::observeEvent(input[[ns("file")]], {
     f <- input[[ns("file")]]; d <- tryCatch(read_any(f$datapath, f$name), error = function(e) { shiny::showNotification(conditionMessage(e), type = "error"); NULL })
-    shiny::req(d); av$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE); av$roles <- list(); av$opts <- list(); av$from <- "file"; av$name <- f$name; av$res <- NULL; av$ver <- av$ver + 1
+    shiny::req(d); av$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE); av$roles <- guess_roles(av$data, ADV_METHODS[[method()]]$roles); av$opts <- list(); av$from <- "file"; av$name <- f$name; av$res <- NULL; av$ver <- av$ver + 1
     pw_log("INFO", "advanced_import", rows = nrow(d), cols = ncol(d))
   })
 
@@ -174,11 +174,15 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
     av$ver; m <- ADV_METHODS[[method()]]; d <- shiny::isolate(av$data); r0 <- shiny::isolate(av$roles)
     if (!m$needs_data || !length(m$roles)) return(NULL)
     if (is.null(d)) return(shiny::p(class = "small text-muted", "Load the example or import data to choose columns."))
-    shiny::div(class = "pw-adv-roles", shiny::h6(class = "mt-2", "Columns"),
+    shiny::div(class = "pw-adv-roles", shiny::h6(class = "mt-2", "Match your columns"),
+      if (!identical(av$from, "example")) shiny::p(class = "small text-muted mb-1", "Guessed from your column names; check each one. Add, rename or remove columns by right-clicking the table."),
       lapply(m$roles, function(r) {
         ch <- adv_cols_for(d, r$type); sel <- intersect(r0[[r$id]] %||% character(), names(d))
         lab <- shiny::span(r$label, if (!r$required) shiny::span(class = "text-muted", ""))
         if (r$type %in% c("multi", "multi_num")) shiny::selectizeInput(paste0(ns("r_"), r$id), lab, ch, selected = sel, multiple = TRUE, width = "100%")
+        else if (r$type == "cat" && r$id == "group")    # several columns together define the groups (e.g. Genotype and Sex)
+          shiny::selectizeInput(paste0(ns("r_"), r$id), shiny::span(r$label, shiny::span(class = "text-muted small", " (one or more columns)")), ch,
+                                selected = sel, multiple = TRUE, width = "100%")
         else shiny::selectInput(paste0(ns("r_"), r$id), lab, c("(none)" = "", ch), selected = if (length(sel)) sel[1] else "", width = "100%") }))
   })
   output[[ns("opts")]] <- shiny::renderUI({
@@ -211,12 +215,17 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
     if (!ADV_METHODS[[method()]]$needs_data) return(NULL)
     d <- shiny::isolate(av$data); if (is.null(d)) return(NULL)
     bslib::accordion(open = open, class = "mb-3",
-      bslib::accordion_panel(sprintf("Data: %s (%s rows × %d columns)", av$name %||% "", format(nrow(d), big.mark = ","), ncol(d)), icon = shiny::icon("table"),
+      bslib::accordion_panel(sprintf("Data: %s (%s rows \u00d7 %d columns)", av$name %||% "", format(nrow(d), big.mark = ","), ncol(d)), icon = shiny::icon("table"),
         if (nrow(d) * ncol(d) <= 60000) rhandsontable::rHandsontableOutput(ns("hot"))
         else shiny::p(class = "small text-muted", "Large table: not shown for editing. Edit the file and import it again.")))
   }
   output[[ns("data_card")]] <- shiny::renderUI({ av$ver; data_panel(open = FALSE) })
   output[[ns("hot")]] <- rhandsontable::renderRHandsontable({ av$ver; d <- shiny::isolate(av$data); shiny::req(d); mod_grid(d, height = 320) })
+  mod_grid_edit(input, output, session, ns("hot"), function() av$data, function(d, info = NULL) {
+    x <- collect()
+    if (identical(info$op, "rename")) x$roles <- lapply(x$roles, function(v) replace(v, v == info$from, info$to))   # choices follow a renamed column
+    r <- lapply(x$roles, function(v) intersect(v, names(d)))       # keep the user's column choices
+    av$roles <- Filter(length, r); av$data <- d; av$res <- NULL; av$ver <- av$ver + 1 })
   shiny::observeEvent(input[[ns("hot")]], { d <- tryCatch(rhandsontable::hot_to_r(input[[ns("hot")]]), error = function(e) NULL)
     if (is.data.frame(d) && !identical(dim(d), c(0L, 0L))) av$data <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE) })
 
@@ -231,7 +240,7 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
     m <- ADV_METHODS[[method()]]
     if (m$needs_data && is.null(av$data)) { shiny::showNotification("Load the example or import data first.", type = "warning"); return() }
     if (length(x$roles)) av$roles <- x$roles; if (length(x$opts)) av$opts <- x$opts
-    res <- tryCatch(shiny::withProgress(message = "Running the analysis…", run_adv(method(), av$data, x$roles, x$opts)),
+    res <- tryCatch(shiny::withProgress(message = "Running the analysis\u2026", run_adv(method(), av$data, x$roles, x$opts)),
                     error = function(e) { pw_log_error(e, "advanced_failed", method = method()); list(.err = conditionMessage(e)) })
     av$res <- res
     pw_log("INFO", "advanced_run", method = method(), ok = is.null(res$.err))

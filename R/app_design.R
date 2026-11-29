@@ -57,7 +57,7 @@ design_server <- function(input, output, session, rv, ctx) {
     shiny::showNotification("Names saved.", duration = 2)
   })
 
-  #' Read a design form and apply it. Returns TRUE when the table was updated.
+  # Read a design form and apply it. Returns TRUE when the table was updated.
   apply_design <- function(prefix) {
     v <- input[[paste0(prefix, "_value")]]; u <- trimws(input[[paste0(prefix, "_unit")]] %||% ""); s <- trimws(input[[paste0(prefix, "_sub")]] %||% "")
     if (is.null(v) || !length(v)) { shiny::showNotification("Choose what one value is.", type = "warning"); return(FALSE) }
@@ -132,7 +132,7 @@ design_server <- function(input, output, session, rv, ctx) {
     if (isTRUE(rv$run_after_reason)) { rv$run_after_reason <- FALSE; shinyjs::delay(200, shinyjs::click("run")) }
   })
 
-  #' Called by the Run button. Returns NULL (stop: a dialog is open) or extra options for run_analysis.
+  # Called by the Run button. Returns NULL (stop: a dialog is open) or extra options for run_analysis.
   list(prepare_run = function(test) {
     tb <- rv$tbl; d <- table_design(tb)
     if (tb$type %in% DESIGN_TYPES && !isTRUE(d$declared) && tb$type != "nested") { ask_design_then_run(); return(NULL) }

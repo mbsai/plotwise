@@ -104,7 +104,7 @@ Evaluators should explicitly factor in these verified current gaps (not bugs con
 1. **Uncommitted local workspace:** Local changes since `origin/main` (`986b105`) are intentionally uncommitted pending owner approval.
 2. **Stale `dist/` binaries:** Installers inside gitignored `dist/` (`0.1.0` from 13 Nov; `0.2.0` from 20 Nov) predate the 21–24 Nov Plot Gallery, Enzyme Kinetics, and *Drosophila* additions — always evaluate directly from source (`app.R`).
 3. **Not yet an installable R package:** Currently sourced via `R/*.R`; `NAMESPACE`, roxygen `man/` pages, `inst/CITATION`, and `R CMD check --as-cran` packaging belong to the next JSS preparation phase ([JSS_OUTLINE.md](JSS_OUTLINE.md)).
-4. **Placeholder package author:** `DESCRIPTION` currently lists `Plotwise contributors <maintainer@example.org>`; real maintainer identity, ORCID, and affiliation await owner confirmation.
+4. **Package author:** `DESCRIPTION` lists `Mukkirla B. S. <mbsai.research@gmail.com>` with ORCID 0009-0006-0531-1838 (set 28 Nov 2026); affiliation for the paper is still to be confirmed.
 5. **Module reproducible-script scope:** The six standalone specialised modules export Excel workbooks (including `Methods` & `References` sheets) rather than standalone `record.R` R scripts.
 6. **Product scope boundaries:** Complete-case handling only (no multiple imputation), English-only UI (using British spelling conventions in UI prose), unsigned Windows binaries & unnotarised macOS builds pending SignPath onboarding (`docs/WINDOWS_SIGNING.md`), and Linux users install R separately.
 

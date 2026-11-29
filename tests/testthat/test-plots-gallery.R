@@ -8,7 +8,7 @@ run_gallery_script_clean <- function(code) {
   old <- getwd(); on.exit(setwd(old), add = TRUE)
   setwd(td)
   writeLines(code, "script.R")
-  out <- suppressWarnings(system2("Rscript", c("--vanilla", "script.R"), stdout = TRUE, stderr = TRUE))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "script.R"), stdout = TRUE, stderr = TRUE))
   status <- attr(out, "status") %||% 0L
   imgs <- list.files(td, pattern = "\\.(png|pdf|svg|tiff)$", full.names = TRUE)
   list(status = status, out = paste(out, collapse = "\n"), has_file = length(imgs) >= 1L && file.info(imgs[1])$size > 500)

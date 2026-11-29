@@ -9,14 +9,14 @@
 DIST_SKEW <- 0.5       # |skewness| above this = skewed
 DIST_KURT <- 1         # excess kurtosis above this = heavy tails; below -1 = flat
 
-#' Sample skewness (g1) and excess kurtosis (g2)
+# Sample skewness (g1) and excess kurtosis (g2)
 moments_shape <- function(x) {
   m <- mean(x); d <- x - m; m2 <- mean(d^2)
   if (m2 == 0) return(c(skew = 0, kurt = 0))
   c(skew = mean(d^3) / m2^1.5, kurt = mean(d^4) / m2^2 - 3)
 }
 
-#' Shape of one set of values. Returns a one-row data.frame.
+# Shape of one set of values. Returns a one-row data.frame.
 distribution_check <- function(x) {
   x <- x[is.finite(x)]; n <- length(x)
   row <- function(shape, means, ...) data.frame(n = n, Skewness = NA_real_, `Excess kurtosis` = NA_real_, `Shapiro-Wilk p` = NA_real_,
@@ -68,8 +68,8 @@ distribution_check <- function(x) {
              Outliers = out, Shape = shape, `What it means` = paste0(means, small), check.names = FALSE)
 }
 
-#' The sets of values to check for a table: each group (Column), unit means per group
-#' (Nested), each cell (Grouped), each column (XY), numeric columns (Dataset).
+# The sets of values to check for a table: each group (Column), unit means per group
+# (Nested), each cell (Grouped), each column (XY), numeric columns (Dataset).
 dist_groups <- function(tbl) {
   switch(tbl$type,
     column = { l <- column_long(tbl); split(l$value, l$group) },
@@ -82,14 +82,14 @@ dist_groups <- function(tbl) {
     NULL)
 }
 
-#' Distribution check for every set of values in a table
+# Distribution check for every set of values in a table
 distribution_table <- function(tbl) {
   g <- dist_groups(tbl); if (!length(g)) return(NULL)
   out <- do.call(rbind, lapply(names(g), function(nm) cbind(Group = nm, distribution_check(g[[nm]]))))
   rownames(out) <- NULL; out
 }
 
-#' Histogram (with a matching normal curve) and normal Q-Q plot for each set of values
+# Histogram (with a matching normal curve) and normal Q-Q plot for each set of values
 plot_distribution <- function(tbl, base_size = 12) {
   g <- dist_groups(tbl); g <- g[vapply(g, function(v) sum(is.finite(v)) >= 3, TRUE)]
   if (!length(g)) return(NULL)

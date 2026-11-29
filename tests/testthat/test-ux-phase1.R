@@ -6,7 +6,7 @@ test_that("Graph settings rail matches the accordion sections and Essentials ids
   titles <- unique(regmatches(html, gregexpr('data-value="[^"]+"', html))[[1]])
   titles <- gsub("&amp;", "&", gsub('^data-value="|"$', "", titles), fixed = FALSE)
   for (s in setdiff(unname(GRAPH_SECTIONS), "")) expect_true(s %in% titles, info = s)
-  js <- paste(readLines(file.path("..", "..", "inst", "www", "app.js")), collapse = "\n")
+  js <- paste(readLines(file.path(app_www(), "app.js")), collapse = "\n")   # installed package or source tree
   ess <- regmatches(js, regexpr("PW_ESSENTIALS = \\[[^]]+\\]", js))
   ids <- gsub('"', "", regmatches(ess, gregexpr('"[a-z_]+"', ess))[[1]])
   page <- as.character(ui_graph())

@@ -63,12 +63,12 @@ next_steps_after_analysis <- function(res) {
                         why = "Journals expect median follow-up, estimated with the reverse Kaplan-Meier method.")))
   if (res$test == "km_logrank" && !is.null(res$checks) && any(res$checks$check == "Proportional hazards" & res$checks$status != "ok"))
     s <- c(list(list(id = "run:rmst", label = "Switch to Restricted Mean Survival Time (RMST)",
-                     why = "Hazards may not be proportional (curves may cross or diverge late); RMST compares average survival up to τ without assuming proportional hazards."),
+                     why = "Hazards may not be proportional (curves may cross or diverge late); RMST compares average survival up to \u03c4 without assuming proportional hazards."),
                 list(id = "run:km_gehan", label = "Try Peto-Peto weighted log-rank (if curves separate early)",
                      why = "Weights early differences more (only suitable when early separation is expected, not delayed separation or crossing curves).")), s)
   if (res$test == "rmst")
     s <- c(s, list(list(id = "graph:rmst", label = "Plot the RMST curves",
-                        why = "Shows the Kaplan-Meier curves with the shaded area up to τ.")))
+                        why = "Shows the Kaplan-Meier curves with the shaded area up to \u03c4.")))
   if (res$test == "reverse_km")
     s <- c(s, list(list(id = "graph:reverse_km", label = "Plot the follow-up curve", why = "Shows the reverse Kaplan-Meier curve with its median.")))
   if (res$test == "boot_diff")
@@ -86,7 +86,7 @@ next_steps_after_analysis <- function(res) {
     s <- c(s, list(list(id = "graph:prop_ci", label = "Plot group proportions with 95% CI",
                         why = "Visualises the trend across ordered groups with Wilson 95% confidence intervals.")))
   if (res$test == "roc")
-    s <- c(s, list(list(id = "graph:roc", label = "Draw the ROC curve", why = "Sensitivity vs 1 − specificity, with the AUC and best cut-off marked.")))
+    s <- c(s, list(list(id = "graph:roc", label = "Draw the ROC curve", why = "Sensitivity vs 1 \u2212 specificity, with the AUC and best cut-off marked.")))
   if (res$test == "roc_compare")
     s <- c(s, list(list(id = "graph:roc_compare", label = "Overlay both ROC curves", why = "Compares both biomarkers on the same axes with AUCs and DeLong's p value.")))
   if (res$test == "poisson_reg" && isTRUE(res$extra$overdisp$overdispersed))
@@ -112,7 +112,7 @@ next_steps_after_graph <- function() {
 GLOSSARY <- list(
   "p value" = "If there were truly no difference, the p value is the chance of seeing a difference at least this large just by random sampling. Small p (< 0.05) means the result is unlikely to be chance alone. It is NOT the probability that your hypothesis is true.",
   "95% CI" = "A range of plausible values for the true effect. If it excludes zero (or 1 for ratios), the result is significant at 0.05. Narrow CIs mean precise estimates.",
-  "SD vs SEM" = "SD describes how spread out individual values are. SEM describes how precisely you know the mean (SD/√n). Use SD to show variability, SEM or 95% CI to show precision of the mean.",
+  "SD vs SEM" = "SD describes how spread out individual values are. SEM describes how precisely you know the mean (SD/\u221an). Use SD to show variability, SEM or 95% CI to show precision of the mean.",
   "Normal distribution" = "A symmetric bell-shaped distribution. Parametric tests (t test, ANOVA) assume it. With skewed data or outliers, use nonparametric (rank-based) tests.",
   "Paired data" = "The same subject measured more than once (before/after, left/right, matched pairs). Paired tests are more powerful because they remove between-subject variation.",
   "Effect size" = "How big the difference or relationship is, independent of sample size. Cohen's d: 0.2 small, 0.5 medium, 0.8 large.",

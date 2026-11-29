@@ -39,11 +39,11 @@ Plotwise today is a set of R files sourced by `app.R` and the desktop launcher; 
 installable package (no `NAMESPACE`, no `man/`; `DESCRIPTION` exists with
 `Package: plotwise`, version 0.1.2). JSS reviewers will install and run it.
 
-1. **Package structure.** Add `NAMESPACE` (roxygen2), `man/` pages, `inst/CITATION`, and make
+1. **Package structure.** *(Done 28 Nov 2026: hand-written `NAMESPACE`, `man/`, `R CMD check --as-cran` with no errors or warnings; Imports cut to 19. Roxygen2 comes with step 2's help pages.)* Add `NAMESPACE` (roxygen2), `man/` pages, `inst/CITATION`, and make
    `R CMD check --as-cran` pass on Windows, macOS and Linux (CI). The app files stay in the
    package; `run_app()` (already in `R/run_app.R`) launches the interface. Point the desktop
    launcher at the installed package, or keep sourcing for the desktop build; decide.
-2. **A small public API** (export only these; keep everything else internal). Candidates from
+2. **A small public API** *(Done 28 Nov 2026, with steps 3-4 and a getting-started vignette: 21 exports, see `R/api.R` and `NAMESPACE`; roxygen2 now generates `man/` and `NAMESPACE`. qPCR, batch and PSM module functions are not exported yet: their input formats need their own help pages.)* (export only these; keep everything else internal). Candidates from
    existing functions (names to confirm, signatures to document):
    - tables: a constructor for users' own data (new: e.g. `pw_table(type, data, paired, design)`),
      `sample_table()`, `example_table()`, `validate_table()`, `declare_design()`;

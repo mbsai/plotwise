@@ -832,34 +832,6 @@ References used by the advanced analyses (depending on the options chosen):
 
 - Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410
 
-**Lifespan & stress survival**
-
-- 
-
-**Sleep & circadian (DAM)**
-
-- 
-
-**Locomotion, feeding & behaviour**
-
-- 
-
-**Metabolism & body weight**
-
-- 
-
-**Neurological assays**
-
-- 
-
-**Development, fecundity & Smurf**
-
-- 
-
-**Fly crosses & templates**
-
-- 
-
 References used by the animal-model analyses (depending on the options chosen):
 
 - Percie du Sert N, Hurst V, Ahluwalia A, Alam S, Avey MT, Baker M, et al. The ARRIVE guidelines 2.0: updated guidelines for reporting animal research. PLoS Biol. 2020;18(7):e3000410. doi:10.1371/journal.pbio.3000410

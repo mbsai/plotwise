@@ -19,7 +19,7 @@ REFS <- list(
   brown_forsythe = "Brown MB, Forsythe AB. Robust tests for the equality of variances. J Am Stat Assoc. 1974;69:364-367.",
   rochon         = "Rochon J, Gondan M, Kieser M. To test or not to test: Preliminary assessment of normality when comparing two independent samples. BMC Med Res Methodol. 2012;12:81.",
   lumley2002     = "Lumley T, Diehr P, Emerson S, Chen L. The importance of the normality assumption in large public health data sets. Annu Rev Public Health. 2002;23:151-169. doi:10.1146/annurev.publhealth.23.100901.140546",
-  fagerland2012  = "Fagerland MW. t-tests, non-parametric tests, and large studies—a paradox of statistical practice? BMC Med Res Methodol. 2012;12:78. doi:10.1186/1471-2288-12-78",
+  fagerland2012  = "Fagerland MW. t-tests, non-parametric tests, and large studies\u2014a paradox of statistical practice? BMC Med Res Methodol. 2012;12:78. doi:10.1186/1471-2288-12-78",
   fay_proschan2010 = "Fay MP, Proschan MA. Wilcoxon-Mann-Whitney or t-test? On assumptions for hypothesis tests and multiple interpretations of decision rules. Stat Surv. 2010;4:1-39. doi:10.1214/09-SS051",
   welch          = "Welch BL. The generalization of 'Student's' problem when several different population variances are involved. Biometrika. 1947;34:28-35.",
   delacre        = "Delacre M, Lakens D, Leys C. Why psychologists should by default use Welch's t-test instead of Student's t-test. Int Rev Soc Psychol. 2017;30(1):92-101.",
@@ -41,7 +41,7 @@ REFS <- list(
   tukey_kramer   = "Kramer CY. Extension of multiple range tests to group means with unequal numbers of replications. Biometrics. 1956;12:307-310.",
   games_howell   = "Games PA, Howell JF. Pairwise multiple comparison procedures with unequal n's and/or variances: a Monte Carlo study. J Educ Stat. 1976;1:113-125.",
   holm           = "Holm S. A simple sequentially rejective multiple test procedure. Scand J Stat. 1979;6:65-70.",
-  sidak          = "Šidák Z. Rectangular confidence regions for the means of multivariate normal distributions. J Am Stat Assoc. 1967;62:626-633.",
+  sidak          = "\u0160id\u00e1k Z. Rectangular confidence regions for the means of multivariate normal distributions. J Am Stat Assoc. 1967;62:626-633.",
   emmeans        = "Lenth RV. emmeans: Estimated Marginal Means, aka Least-Squares Means. R package. https://CRAN.R-project.org/package=emmeans",
   # Bootstrap & permutation
   efron1979      = "Efron B. Bootstrap methods: another look at the jackknife. Ann Stat. 1979;7:1-26.",
@@ -56,7 +56,7 @@ REFS <- list(
   # Effect sizes
   tomczak        = "Tomczak M, Tomczak E. The need to report effect size estimates revisited. An overview of some recommended measures of effect size. Trends Sport Sci. 2014;21(1):19-25.",
   # Categorical
-  cochran        = "Cochran WG. Some methods for strengthening the common χ² tests. Biometrics. 1954;10:417-451.",
+  cochran        = "Cochran WG. Some methods for strengthening the common \u03c7\u00b2 tests. Biometrics. 1954;10:417-451.",
   lydersen2009   = "Lydersen S, Fagerland MW, Laake P. Recommended tests for association in 2x2 tables. Stat Med. 2009;28(7):1159-1175. doi:10.1002/sim.3531",
   campbell2007   = "Campbell I. Chi-squared and Fisher-Irwin tests of two-by-two tables with small sample recommendations. Stat Med. 2007;26(19):3661-3675. doi:10.1002/sim.2832",
   # Survival
@@ -151,6 +151,7 @@ REFS <- list(
   lazic2010      = "Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neurosci. 2010;11:5.",
   festing2002    = "Festing MFW, Altman DG. Guidelines for the design and statistical analysis of experiments using laboratory animals. ILAR J. 2002;43(4):244-258.",
   lazic2018      = "Lazic SE, Clarke-Williams CJ, Munaf\u00F2 MR. What exactly is 'N' in cell culture and animal experiments? PLoS Biol. 2018;16(4):e2005282.",
+  warton2011     = "Warton DI, Hui FKC. The arcsine is asinine: the analysis of proportions in ecology. Ecology. 2011;92(1):3-10. doi:10.1890/10-0340.1",
   aarts2014      = "Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S. A solution to dependency: using multilevel analysis to accommodate nested data. Nat Neurosci. 2014;17:491-496.",
   murtaugh2007   = "Murtaugh PA. Simplicity and complexity in ecological data analysis. Ecology. 2007;88(1):56-62. doi:10.1890/0012-9658(2007)88[56:SACIED]2.0.CO;2",
   barr2013       = "Barr DJ, Levy R, Scheepers C, Tily HJ. Random effects structure for confirmatory hypothesis testing: keep it maximal. J Mem Lang. 2013;68(3):255-278. doi:10.1016/j.jml.2012.11.001",
@@ -276,8 +277,8 @@ REFS <- list(
   jmbayes2_pkg   = "Rizopoulos D, Miranda Afonso P, Papageorgiou G. JMbayes2: Extended Joint Models for Longitudinal and Time-to-Event Data. R package version 0.6-6. 2026. https://CRAN.R-project.org/package=JMbayes2",
   vickers_altman2001 = "Vickers AJ, Altman DG. Analysing controlled trials with baseline and follow up measurements. BMJ. 2001;323(7321):1123-1124. doi:10.1136/bmj.323.7321.1123",
   liang_zeger1986 = "Liang KY, Zeger SL. Longitudinal data analysis using generalized linear models. Biometrika. 1986;73(1):13-22. doi:10.1093/biomet/73.1.13",
-  halekoh2006    = "Halekoh U, Højsgaard S, Yan J. The R package geepack for generalized estimating equations. J Stat Softw. 2006;15(2). doi:10.18637/jss.v015.i02",
-  bates2015      = "Bates D, Mächler M, Bolker B, Walker S. Fitting linear mixed-effects models using lme4. J Stat Softw. 2015;67(1). doi:10.18637/jss.v067.i01",
+  halekoh2006    = "Halekoh U, H\u00f8jsgaard S, Yan J. The R package geepack for generalized estimating equations. J Stat Softw. 2006;15(2). doi:10.18637/jss.v015.i02",
+  bates2015      = "Bates D, M\u00e4chler M, Bolker B, Walker S. Fitting linear mixed-effects models using lme4. J Stat Softw. 2015;67(1). doi:10.18637/jss.v067.i01",
   vanbuuren2011  = "van Buuren S, Groothuis-Oudshoorn K. mice: multivariate imputation by chained equations in R. J Stat Softw. 2011;45(3). doi:10.18637/jss.v045.i03",
   white_royston2009 = "White IR, Royston P. Imputing missing covariate values for the Cox model. Stat Med. 2009;28(15):1982-1998. doi:10.1002/sim.3618",
   austin_stuart2015 = "Austin PC, Stuart EA. Moving towards best practice when using inverse probability of treatment weighting (IPTW) using the propensity score to estimate causal treatment effects in observational studies. Stat Med. 2015;34(28):3661-3679. doi:10.1002/sim.6607",
@@ -288,10 +289,10 @@ REFS <- list(
   viechtbauer2010 = "Viechtbauer W. Conducting meta-analyses in R with the metafor package. J Stat Softw. 2010;36(3). doi:10.18637/jss.v036.i03",
   imai2010       = "Imai K, Keele L, Tingley D. A general approach to causal mediation analysis. Psychol Methods. 2010;15(4):309-334. doi:10.1037/a0020761",
   westerhuis2008 = "Westerhuis JA, Hoefsloot HCJ, Smit S, Vis DJ, Smilde AK, van Velzen EJJ, et al. Assessment of PLSDA cross validation. Metabolomics. 2008;4(1):81-89. doi:10.1007/s11306-007-0099-6",
-  wold2001       = "Wold S, Sjöström M, Eriksson L. PLS-regression: a basic tool of chemometrics. Chemometr Intell Lab Syst. 2001;58(2):109-130. doi:10.1016/S0169-7439(01)00155-1",
-  rohart2017     = "Rohart F, Gautier B, Singh A, Lê Cao KA. mixOmics: an R package for 'omics feature selection and multiple data integration. PLoS Comput Biol. 2017;13(11):e1005752. doi:10.1371/journal.pcbi.1005752",
+  wold2001       = "Wold S, Sj\u00f6str\u00f6m M, Eriksson L. PLS-regression: a basic tool of chemometrics. Chemometr Intell Lab Syst. 2001;58(2):109-130. doi:10.1016/S0169-7439(01)00155-1",
+  rohart2017     = "Rohart F, Gautier B, Singh A, L\u00ea Cao KA. mixOmics: an R package for 'omics feature selection and multiple data integration. PLoS Comput Biol. 2017;13(11):e1005752. doi:10.1371/journal.pcbi.1005752",
   trygg2002      = "Trygg J, Wold S. Orthogonal projections to latent structures (O-PLS). J Chemom. 2002;16(3):119-128. doi:10.1002/cem.695",
-  thevenot2015   = "Thévenot EA, Roux A, Xu Y, Ezan E, Junot C. Analysis of the human adult urinary metabolome variations with age, body mass index, and gender by implementing a comprehensive workflow for univariate and OPLS statistical analyses. J Proteome Res. 2015;14(8):3322-3335. doi:10.1021/acs.jproteome.5b00354",
+  thevenot2015   = "Th\u00e9venot EA, Roux A, Xu Y, Ezan E, Junot C. Analysis of the human adult urinary metabolome variations with age, body mass index, and gender by implementing a comprehensive workflow for univariate and OPLS statistical analyses. J Proteome Res. 2015;14(8):3322-3335. doi:10.1021/acs.jproteome.5b00354",
   love2014       = "Love MI, Huber W, Anders S. Moderated estimation of fold change and dispersion for RNA-seq data with DESeq2. Genome Biol. 2014;15(12):550. doi:10.1186/s13059-014-0550-8",
   robinson2010   = "Robinson MD, McCarthy DJ, Smyth GK. edgeR: a Bioconductor package for differential expression analysis of digital gene expression data. Bioinformatics. 2010;26(1):139-140. doi:10.1093/bioinformatics/btp616",
   chen2016       = "Chen Y, Lun ATL, Smyth GK. From reads to genes to pathways: differential expression analysis of RNA-Seq experiments using Rsubread and the edgeR quasi-likelihood pipeline. F1000Res. 2016;5:1438. doi:10.12688/f1000research.8987.1",
@@ -331,7 +332,7 @@ REFS <- list(
   macphail2009   = "MacPhail RC, Brooks J, Hunter DL, Padnos B, Irons TD, Padilla S. Locomotion in larval zebrafish: influence of time of day, lighting and ethanol. Neurotoxicology. 2009;30(1):52-58. doi:10.1016/j.neuro.2008.09.011"
 )
 
-#' Which references support each analysis (method papers first, then a textbook).
+# Which references support each analysis (method papers first, then a textbook).
 TEST_REFS <- list(
   describe = c("altman_bland_sd", "shapiro", "altman_psmr"),
   one_sample_t = c("altman_psmr", "motulsky_ib"),
@@ -384,7 +385,7 @@ TEST_REFS <- list(
   roc_compare = c("delong", "hanley", "youden", "proc", "zhou2011")
 )
 
-#' References for the specialised modules (qPCR, batch correction).
+# References for the specialised modules (qPCR, batch correction).
 MODULE_REFS <- list(
   "qPCR relative quantification (MIQE 2.0)" = c("bustin2025", "bustin2009", "hellemans2007", "vandesompele2002", "ruijter2021", "ruiz2021", "pfaffl2001", "livak2001", "dunnett1955", "lefever2009", "untergasser2023"),
   "qPCR standard curves, LOD and LOQ" = c("bustin2025", "forootan2017", "taylor2019", "draper_smith"),
@@ -403,12 +404,12 @@ MODULE_REFS <- list(
   "Animal models: zebrafish" = c("arrive2020", "oecd236", "macphail2009", "lazic2018", "venables2002", "wilson1927", "welch", "holm", "pinheiro_bates")
 )
 
-#' References for the test-choice rules (advisor) and planning tools.
+# References for the test-choice rules (advisor) and planning tools.
 ADVISOR_REFS <- c("motulsky_ib", "altman_psmr", "kirkwood", "rochon", "lumley2002", "fagerland2012", "fay_proschan2010",
                   "delacre", "delacre2019", "zimmerman2004", "brown_forsythe", "keselman1980", "lydersen2009", "campbell2007",
                   "fagerland2013", "koo2016", "cameron1990", "royston_parmar2013", "uno2014", "kendall1938", "helsel2006")
 
-#' Glossary term -> references
+# Glossary term -> references
 GLOSSARY_REFS <- list(
   "p value" = c("asa_p", "motulsky_ib"),
   "95% CI" = c("altman_psmr", "motulsky_ib"),
@@ -442,30 +443,30 @@ GLOSSARY_REFS <- list(
   "Incidence rate ratio" = c("cameron1990", "kirkwood")
 )
 
-#' Thresholds and rules of thumb used by the app, with where each one comes from.
-#' "Plotwise convention" means a pragmatic default with no single authoritative source.
+# Thresholds and rules of thumb used by the app, with where each one comes from.
+# "Plotwise convention" means a pragmatic default with no single authoritative source.
 RULES_OF_THUMB <- data.frame(
   Rule = c(
-    "Significance level α = 0.05 by default",
+    "Significance level \u03b1 = 0.05 by default",
     "Choose parametric vs nonparametric from a Shapiro-Wilk pre-test (p > 0.05 = normal; pooled residuals for 3+ groups; paired differences for paired tests)",
-    "Keep mean-based tests at large n (n ≥ 50 per group) when |skewness| ≤ 2 despite Shapiro-Wilk p ≤ 0.05",
+    "Keep mean-based tests at large n (n \u2265 50 per group) when |skewness| \u2264 2 despite Shapiro-Wilk p \u2264 0.05",
     "Welch's t test by default for two independent groups (no variance pre-test)",
     "Welch's ANOVA + Games-Howell by default for 3+ independent normal groups (no variance pre-test; Brown-Forsythe shown for information)",
     "Repeated-measures ANOVA applies Greenhouse-Geisser sphericity correction unconditionally (no Mauchly pre-test)",
-    "Contingency tables: Pearson chi-square when all expected counts ≥ 5 (2×2) or all ≥ 1 with ≤ 20% < 5 (R × C); otherwise Fisher's exact test",
+    "Contingency tables: Pearson chi-square when all expected counts \u2265 5 (2\u00d72) or all \u2265 1 with \u2264 20% < 5 (R \u00d7 C); otherwise Fisher's exact test",
     "Survival comparison: log-rank test by default; warn on non-proportional hazards rather than auto-switching after checking the data",
-    "Cohen's d: 0.2 small, 0.5 medium, 0.8 large; r: 0.1 / 0.3 / 0.5; η²: 0.01 / 0.06 / 0.14",
-    "AUC: 0.7–0.8 acceptable, 0.8–0.9 excellent, ≥ 0.9 outstanding",
+    "Cohen's d: 0.2 small, 0.5 medium, 0.8 large; r: 0.1 / 0.3 / 0.5; \u03b7\u00b2: 0.01 / 0.06 / 0.14",
+    "AUC: 0.7\u20130.8 acceptable, 0.8\u20130.9 excellent, \u2265 0.9 outstanding",
     "PCA: Kaiser rule (eigenvalue > 1) reported as a rough benchmark; inspect scree plot and cumulative variance (parallel analysis preferred)",
-    "Log-rank sample size: events = 4(zα + zβ)² / (ln HR)² for 1:1 allocation",
+    "Log-rank sample size: events = 4(z\u03b1 + z\u03b2)\u00b2 / (ln HR)\u00b2 for 1:1 allocation",
     "Median follow-up by reverse Kaplan-Meier",
     "Power target 80%",
     "Log10-transform for two-way ANOVA when positive data improve residual normality or variance stability under residual skewness > 0.5 or mean-linked SD",
     "Regression: warn when observations or events per estimated parameter < 10 (severe < 5)",
-    "Regression: warn on collinearity when GVIF^(1/(2·df)) > √5 (equivalent to VIF > 5)",
+    "Regression: warn on collinearity when GVIF^(1/(2\u00b7df)) > \u221a5 (equivalent to VIF > 5)",
     "Regression: flag influential observations with Cook's distance > 4/n (warn if > 5% of rows)",
     "Regression: warn when complete-case missingness exceeds 10%",
-    "Regression: check residual heteroscedasticity (Cook-Weisberg score test p ≤ 0.05) and logistic separation (SE > 10 or non-convergence)",
+    "Regression: check residual heteroscedasticity (Cook-Weisberg score test p \u2264 0.05) and logistic separation (SE > 10 or non-convergence)",
     "Warn when a group has < 5 values, < 5 events, < 20 per ROC group, < 6 doses, or < 5 rows per PCA variable",
     "Okabe-Ito colour-blind-safe palette",
     "Bootstrap: 2000 resamples by default (10,000 option available), BCa intervals (percentile if BCa cannot be computed)",
@@ -495,12 +496,12 @@ RULES_OF_THUMB <- data.frame(
     "Drosophila vial assays (RING, CAFE, fecundity, development): treat independent vials (not flies sharing a vial) as experimental units"),
   Source = c(
     "Convention; see ASA statement (Wasserstein & Lazar 2016)",
-    "Common practice (Motulsky 2018); debated — Rochon et al. 2012 show it is acceptable overall in moderate samples but formally imperfect",
-    "Lumley et al. 2002; Fagerland 2012 (n = 50 and |skew| ≤ 2 cut-offs: Plotwise convention)",
+    "Common practice (Motulsky 2018); debated \u2014 Rochon et al. 2012 show it is acceptable overall in moderate samples but formally imperfect",
+    "Lumley et al. 2002; Fagerland 2012 (n = 50 and |skew| \u2264 2 cut-offs: Plotwise convention)",
     "Delacre et al. 2017; Zimmerman 2004; Welch 1947",
     "Delacre et al. 2019; Zimmerman 2004; Games & Howell 1976; Brown & Forsythe 1974",
     "Greenhouse & Geisser 1959; Keselman et al. 1980; Maxwell et al. 2018",
-    "Cochran 1954 (R × C); Lydersen, Fagerland & Laake 2009 and Campbell 2007 (2×2)",
+    "Cochran 1954 (R \u00d7 C); Lydersen, Fagerland & Laake 2009 and Campbell 2007 (2\u00d72)",
     "Collett 2015; Harrington & Fleming 1982; Peto & Peto 1972; Royston & Parmar 2013",
     "Cohen 1988",
     "Hosmer, Lemeshow & Sturdivant 2013",
@@ -546,7 +547,7 @@ RULES_OF_THUMB <- data.frame(
 
 cite <- function(keys) unname(unlist(REFS[keys[keys %in% names(REFS)]]))
 
-#' Plain-text reference list for a result (used on screen and in Excel export)
+# Plain-text reference list for a result (used on screen and in Excel export)
 result_refs <- function(res) {
   keys <- TEST_REFS[[res$test]] %||% character()
   if (!is.null(res$unit_info)) keys <- c(keys, "lazic2010", "lazic2018")

@@ -30,8 +30,8 @@ CONTROL_LIKE <- "^(control|ctrl|ctl|placebo|vehicle|untreated|sham|mock|wild[ -]
 
 norm_txt <- function(v) tolower(gsub("\\s+", " ", trimws(as.character(v))))
 
-#' Parse numbers written in common lab ways. Returns list(value, kind) per cell where kind is
-#' "ok", "missing", "comma", "unit", "censored_lt", "censored_gt", "below_lod", "text".
+# Parse numbers written in common lab ways. Returns list(value, kind) per cell where kind is
+# "ok", "missing", "comma", "unit", "censored_lt", "censored_gt", "below_lod", "text".
 parse_cells <- function(v) {
   s <- trimws(as.character(v)); s[is.na(s)] <- ""
   low <- tolower(s)
@@ -47,17 +47,17 @@ parse_cells <- function(v) {
   th <- rest & !cm & grepl("^[-+]?[0-9]{1,3}(,[0-9]{3})+(\\.[0-9]+)?$", s)    # 1,234.5 (thousands separator)
   val[th] <- as.numeric(gsub(",", "", s[th], fixed = TRUE)); kind[th] <- "ok"
   rest <- kind == "text"
-  ce <- rest & grepl("^(<|>|≤|≥|<=|>=)\\s*[-+]?[0-9]*[.,]?[0-9]+$", s)
-  num <- suppressWarnings(as.numeric(sub(",", ".", gsub("^(<|>|≤|≥|<=|>=)\\s*", "", s[ce]), fixed = TRUE)))
-  val[ce] <- num; kind[ce] <- ifelse(grepl("^(<|≤)", s[ce]), "censored_lt", "censored_gt")
+  ce <- rest & grepl("^(<|>|\u2264|\u2265|<=|>=)\\s*[-+]?[0-9]*[.,]?[0-9]+$", s)
+  num <- suppressWarnings(as.numeric(sub(",", ".", gsub("^(<|>|\u2264|\u2265|<=|>=)\\s*", "", s[ce]), fixed = TRUE)))
+  val[ce] <- num; kind[ce] <- ifelse(grepl("^(<|\u2264)", s[ce]), "censored_lt", "censored_gt")
   rest <- kind == "text"
-  un <- rest & grepl("^[-+]?[0-9]*[.,]?[0-9]+\\s*(%|[a-zA-Zµμ/]+[a-zA-Z0-9µμ/^.]*)$", s)
+  un <- rest & grepl("^[-+]?[0-9]*[.,]?[0-9]+\\s*(%|[a-zA-Z\u00b5\u03bc/]+[a-zA-Z0-9\u00b5\u03bc/^.]*)$", s)
   val[un] <- suppressWarnings(as.numeric(sub(",", ".", sub("^([-+]?[0-9]*[.,]?[0-9]+).*$", "\\1", s[un]), fixed = TRUE)))
   kind[un] <- "unit"
   list(value = val, kind = kind, text = s)
 }
 
-#' Spelling variants: categories that differ only in case or spaces ("Male", "male ", "MALE")
+# Spelling variants: categories that differ only in case or spaces ("Male", "male ", "MALE")
 case_variants <- function(s) {
   s <- trimws(as.character(s)); s <- s[!is.na(s) & s != ""]
   if (!length(s)) return(list())
@@ -66,7 +66,7 @@ case_variants <- function(s) {
   Filter(function(x) length(unique(x)) > 1, lapply(sp, function(x) table(x)))
 }
 
-#' Describe one column: its type, summary and problem cells
+# Describe one column: its type, summary and problem cells
 detect_column <- function(v, name) {
   n <- length(v)
   pc <- parse_cells(v)
@@ -147,27 +147,27 @@ parse_dates <- function(s) {
   NULL
 }
 
-#' Profile every column of a data frame
+# Profile every column of a data frame
 profile_dataset <- function(d) {
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   cols <- lapply(names(d), function(nm) detect_column(d[[nm]], nm)); names(cols) <- names(d)
   cols
 }
 
-#' Data frame of the profile, for display
+# Data frame of the profile, for display
 profile_table <- function(prof) {
   do.call(rbind, lapply(prof, function(c) data.frame(
     Column = c$name, Type = COLUMN_TYPES[[c$type]], Missing = c$missing,
     Summary = switch(c$type, number = , count = sprintf("%s to %s", format(signif(c$range[1], 4)), format(signif(c$range[2], 4))),
                      date = sprintf("%s to %s", c$range[1], c$range[2]),
-                     category = , binary = , ordinal = paste(utils::head(c$levels, 6), collapse = ", ") |> paste0(if (length(c$levels) > 6) ", …" else ""),
+                     category = , binary = , ordinal = paste(utils::head(c$levels, 6), collapse = ", ") |> paste0(if (length(c$levels) > 6) ", \u2026" else ""),
                      id = sprintf("%d different", length(c$levels %||% NA)), ""),
     Problems = if (length(c$problems)) paste(vapply(c$problems, function(p) sprintf("%s (%d)", p$kind, p$n), ""), collapse = "; ") else "",
     check.names = FALSE, stringsAsFactors = FALSE)))
 }
 
-#' Apply the chosen fixes. `fixes` is a data frame (column, kind, option); option for censored /
-#' below_lod is "missing" (default) or "half". Returns list(data, log).
+# Apply the chosen fixes. `fixes` is a data frame (column, kind, option); option for censored /
+# below_lod is "missing" (default) or "half". Returns list(data, log).
 apply_fixes <- function(d, prof, fixes) {
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   log <- data.frame(Column = character(), Change = character(), Cells = integer(), stringsAsFactors = FALSE)
@@ -195,7 +195,7 @@ apply_fixes <- function(d, prof, fixes) {
   list(data = d, log = log)
 }
 
-#' Change a column's type by hand (e.g. numeric codes that are really categories). Recorded.
+# Change a column's type by hand (e.g. numeric codes that are really categories). Recorded.
 set_column_type <- function(prof, d, col, type) {
   stopifnot(type %in% names(COLUMN_TYPES))
   c <- prof[[col]]; c$type <- type; c$user_type <- TRUE
@@ -207,7 +207,7 @@ set_column_type <- function(prof, d, col, type) {
   prof
 }
 
-#' Default fixes: the safe choice for every problem found (type questions are left to the user)
+# Default fixes: the safe choice for every problem found (type questions are left to the user)
 default_fixes <- function(prof) {
   rows <- unlist(lapply(prof, function(c) lapply(Filter(function(p) p$kind != "coded_category", c$problems), function(p) data.frame(column = c$name, kind = p$kind, option = "missing", stringsAsFactors = FALSE))), recursive = FALSE)
   if (!length(rows)) return(data.frame(column = character(), kind = character(), option = character()))
@@ -215,7 +215,7 @@ default_fixes <- function(prof) {
 }
 
 # Roles and recommendation -----------------------------------------------------------------
-#' Reference level: a control-like level if there is one, else the first in the data
+# Reference level: a control-like level if there is one, else the first in the data
 guess_reference <- function(levels) {
   hit <- levels[grepl(CONTROL_LIKE, tolower(trimws(levels)))]
   if (length(hit)) return(hit[1])
@@ -223,9 +223,9 @@ guess_reference <- function(levels) {
   if (length(num) && all(!is.na(num))) levels[order(num)][1] else levels[1]
 }
 
-#' How an ID column relates to a grouping column: "none" (no ID), "unique" (one row per ID),
-#' "crossed" (IDs measured in several groups: paired / repeated measures) or "nested"
-#' (several rows per ID within the same group: sub-samples).
+# How an ID column relates to a grouping column: "none" (no ID), "unique" (one row per ID),
+# "crossed" (IDs measured in several groups: paired / repeated measures) or "nested"
+# (several rows per ID within the same group: sub-samples).
 id_structure <- function(id, group = NULL) {
   if (is.null(id)) return("none")
   id <- as.character(id); ok <- !is.na(id) & id != ""
@@ -237,16 +237,16 @@ id_structure <- function(id, group = NULL) {
   if (any(per > 1) && !rep_within) "crossed" else if (any(per > 1) && rep_within) "crossed_sub" else "nested"
 }
 
-#' Column vector as the right R type for analysis (after fixes)
+# Column vector as the right R type for analysis (after fixes)
 as_role <- function(v, type, order = NULL) {
   if (type %in% c("number", "count")) suppressWarnings(as.numeric(v))
   else if (type == "binary" && is.numeric(v)) v
   else { s <- trimws(as.character(v)); s[s == ""] <- NA; if (!is.null(order)) factor(s, levels = order) else s }
 }
 
-#' Recommend an analysis from the roles. roles = list(outcome, predictors (character), id,
-#' time, event). Returns list(key, title, test, table_type, reasons, alternatives, n_used,
-#' n_dropped, ready = TRUE/FALSE).
+# Recommend an analysis from the roles. roles = list(outcome, predictors (character), id,
+# time, event). Returns list(key, title, test, table_type, reasons, alternatives, n_used,
+# n_dropped, ready = TRUE/FALSE).
 recommend_dataset <- function(d, prof, roles) {
   y <- roles$outcome; xs <- roles$predictors %||% character(); id <- roles$id
   ty <- function(c) prof[[c]]$type
@@ -318,7 +318,7 @@ recommend_dataset <- function(d, prof, roles) {
             t_cnt, "dataset",
             c(sprintf("'%s' is a non-negative count with %d predictors (%s): count regression estimates incidence rate ratios on the log scale.",
                       y, length(xs), paste(xs, collapse = ", ")),
-              if (isTRUE(od$overdispersed)) sprintf("Counts show overdispersion (variance > mean, φ = %.2f), so negative-binomial regression is safer than Poisson (Cameron & Trivedi 1990).", od$phi)
+              if (isTRUE(od$overdispersed)) sprintf("Counts show overdispersion (variance > mean, \u03c6 = %.2f), so negative-binomial regression is safer than Poisson (Cameron & Trivedi 1990).", od$phi)
               else "Count spread is consistent with Poisson regression (negative-binomial is also available).",
               if (st %in% c("crossed", "nested", "crossed_sub")) "Rows repeat the same ID; ordinary regression assumes independent rows." else unit_txt, miss_txt)),
             list(n_used = sum(cc), n_dropped = sum(!cc))))
@@ -382,7 +382,7 @@ recommend_dataset <- function(d, prof, roles) {
         "Compare one categorical predictor at a time (contingency table), or combine outcome categories into two groups if scientifically justified.", miss_txt), ready = FALSE),
       list(n_used = sum(cc), n_dropped = sum(!cc))))
     if (length(cats) == 1) return(c(r("association", "Association between two categories", "fisher", "contingency",
-      c(sprintf("'%s' and '%s' are both categories: a contingency table with Fisher's exact or chi-square test (odds ratio and relative risk for 2 × 2).", y, cats), unit_txt, miss_txt)),
+      c(sprintf("'%s' and '%s' are both categories: a contingency table with Fisher's exact or chi-square test (odds ratio and relative risk for 2 \u00d7 2).", y, cats), unit_txt, miss_txt)),
       list(group = cats, n_used = sum(cc), n_dropped = sum(!cc))))
     if (length(nums) == 1 && ty_y == "binary") return(c(r("roc", "Does the number separate the two outcomes? (ROC)", "roc", "column",
       c(sprintf("'%s' is yes/no and '%s' is a number: the ROC curve shows how well the number separates the outcomes (AUC, best cut-off).", y, nums),
@@ -396,7 +396,7 @@ recommend_dataset <- function(d, prof, roles) {
   r("none", "No recommendation for this combination", NA, NA, "Try a different outcome or predictor.", ready = FALSE)
 }
 
-#' Build the existing table type for a recommendation (complete cases only).
+# Build the existing table type for a recommendation (complete cases only).
 build_from_dataset <- function(d, prof, roles, rec) {
   used <- unique(c(roles$outcome, roles$predictors, roles$id, roles$time, roles$event)); used <- used[!is.na(used) & nzchar(used)]
   ok <- Reduce(`&`, lapply(used, function(c) { v <- trimws(as.character(d[[c]])); !is.na(v) & v != "" & !(prof[[c]]$type %in% c("number", "count") & is.na(suppressWarnings(as.numeric(v)))) }), TRUE)
@@ -464,8 +464,31 @@ build_from_dataset <- function(d, prof, roles, rec) {
 }
 
 # Data layout: long <-> wide -----------------------------------------------------------------
-#' Wide to long: each of `value_cols` becomes rows. id_cols are repeated on every row.
-#' Example: Mouse, Day 0, Day 7, Day 14  ->  Mouse, Day, Weight
+#' Change the layout of a data frame
+#'
+#' `reshape_to_long()` stacks several value columns into rows (for example the columns Day 0,
+#' Day 7 and Day 14 become a Day column and a Weight column), repeating the identifier columns.
+#' `reshape_to_wide()` does the reverse: one row per identifier, one column per condition.
+#' Several values for the same cell are an error unless `summarise` averages them; the number
+#' averaged is kept in `attr(, "averaged")`.
+#'
+#' @param d A data frame.
+#' @param id_cols Columns repeated on every row (for example the animal identifier).
+#' @param value_cols The columns to stack.
+#' @param names_to,values_to Names of the new condition and value columns.
+#' @param id_col The identifier column; `NULL` numbers the rows within each condition.
+#' @param names_from The column whose values become the new column names.
+#' @param values_from The column holding the values.
+#' @param summarise `"none"` (several values per cell are an error), `"mean"` or `"median"`.
+#' @return A data frame.
+#' @examples
+#' w <- data.frame(Mouse = c("M1", "M2"), `Day 0` = c(20.1, 21.3), `Day 7` = c(22.0, 23.1),
+#'                 check.names = FALSE)
+#' long <- reshape_to_long(w, id_cols = "Mouse", value_cols = c("Day 0", "Day 7"),
+#'                         names_to = "Day", values_to = "Weight")
+#' long
+#' reshape_to_wide(long, id_col = "Mouse", names_from = "Day", values_from = "Weight")
+#' @export
 reshape_to_long <- function(d, id_cols = character(), value_cols, names_to = "Condition", values_to = "Value") {
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
   if (!length(value_cols) || !all(value_cols %in% names(d))) stop("Choose the columns to stack (at least one).", call. = FALSE)
@@ -480,9 +503,8 @@ reshape_to_long <- function(d, id_cols = character(), value_cols, names_to = "Co
   out
 }
 
-#' Long to wide: one row per value of id_col (or per row number of each group when id_col is
-#' NULL), one column per value of names_from. Several values for the same cell are an error
-#' unless `summarise` is "mean" or "median" (then they are averaged, and reported).
+#' @rdname reshape_to_long
+#' @export
 reshape_to_wide <- function(d, id_col = NULL, names_from, values_from, summarise = c("none", "mean", "median")) {
   summarise <- match.arg(summarise)
   d <- as.data.frame(d, check.names = FALSE, stringsAsFactors = FALSE)
@@ -513,8 +535,8 @@ reshape_to_wide <- function(d, id_col = NULL, names_from, values_from, summarise
   out
 }
 
-#' Does the table look like repeated measurements spread over columns (wide)? Returns the
-#' value columns that share a pattern (e.g. "Day 0", "Day 7"; "T1", "T2"; "Before", "After").
+# Does the table look like repeated measurements spread over columns (wide)? Returns the
+# value columns that share a pattern (e.g. "Day 0", "Day 7"; "T1", "T2"; "Before", "After").
 suggest_long <- function(d, prof = profile_dataset(d)) {
   nums <- names(prof)[vapply(prof, function(c) c$type %in% c("number", "count"), TRUE)]
   if (length(nums) < 2) return(character())
