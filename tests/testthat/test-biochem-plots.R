@@ -238,11 +238,12 @@ test_that("Shiny server handles biochem module, Graph Origin controls & Composer
     session$flushReact()
     expect_match(output$bc_assay_tbl$html, "4PL", fixed = TRUE)
     expect_match(output$bc_a280_out$html, "1.359 mg/mL", fixed = TRUE)
-    expect_match(output$bc_kin_tbl$html, "Selected model", fixed = TRUE)
+    expect_match(output$bc_kin_tbl$html, "Model:", fixed = TRUE)
+    expect_match(output$bc_kin_tbl$html, "95% CI low", fixed = TRUE)
     expect_match(output$bc_bp_tbl$html, "Boltzmann fit", fixed = TRUE)
 
-    # Pin from biochem + launch FPLC Dual-Y template into Graph
-    session$setInputs(bc_pin_assay = 1, bc_tpl_fplc = 1)
+    # Pin from biochem + open the FPLC dual-Y example from the plot gallery (the former template)
+    session$setInputs(bc_pin_assay = 1, start_pick_plot = list(key = "xy:dual_y", example = TRUE))
     session$flushReact()
     expect_equal(rv$tbl$type, "xy")
     expect_length(rv$panels, 1L)
@@ -413,7 +414,7 @@ test_that("Per-tab biochem style panels remain completely isolated with zero cro
 
     # Cheng-Prusoff and Derivative Tm outputs render
     expect_match(output$bc_cp_out$html, "Competitive", fixed = TRUE)
-    expect_match(bc$bp_plot()$labels$title, "Derivative", fixed = TRUE)
+    expect_match(bc$bp_plot()$labels$title, "derivative", fixed = TRUE)
 
     # Switch to Arrhenius mode
     session$setInputs(bc_bp_mode = "arrhenius")
@@ -421,4 +422,23 @@ test_that("Per-tab biochem style panels remain completely isolated with zero cro
     expect_match(output$bc_bp_tbl$html, "Ea =", fixed = TRUE)
     expect_false(identical(bc$bp_plot()$labels$title, "Assay Custom"))
   }))
+})
+
+test_that("kinetics and biophysics report 95% confidence intervals and units", {
+  k <- run_enzyme_kinetics(biochem_example("kinetics_mm"), s_unit = "mM", v_unit = "uM/min")
+  sm <- summary(k$fit)$coefficients; q <- stats::qt(0.975, stats::df.residual(k$fit))
+  km <- k$params[k$params$Parameter == "Km", ]
+  expect_equal(km$`95% CI low`, sm["Km", "Estimate"] - q * sm["Km", "Std. Error"], tolerance = 1e-10)
+  expect_equal(km$`95% CI high`, sm["Km", "Estimate"] + q * sm["Km", "Std. Error"], tolerance = 1e-10)
+  expect_equal(km$Unit, "mM"); expect_equal(k$params$Unit[k$params$Parameter == "Vmax"], "uM/min")
+  # the Arrhenius slope interval equals confint() of the straight-line fit
+  a <- run_arrhenius(biochem_example("arrhenius"))
+  ci <- stats::confint(a$fit)["inv_t_1000", ]
+  row <- a$summary[a$summary$Metric == "Arrhenius slope (-Ea / (1000 R))", ]
+  expect_equal(unname(c(row$`95% CI low`, row$`95% CI high`)), unname(ci), tolerance = 1e-10)
+  # Tm has its interval; the kinetics example column check no longer asks for an Inhibitor column
+  t <- run_tm_melting(biochem_example("tm_melt"))
+  expect_true(all(is.finite(unlist(t$params[t$params$Parameter == "Tm", c("95% CI low", "95% CI high")]))))
+  expect_setequal(names(BC_ITEMS), c("assay", "progress", "kinetics", "inhibition", "tm", "arrhenius", "debye"))
+  for (k2 in names(BC_ITEMS)) expect_true(all(BC_ITEMS[[k2]]$examples %in% BIOCHEM_EXAMPLES), info = k2)
 })

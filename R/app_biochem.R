@@ -1,38 +1,29 @@
 # Enzyme kinetics, protein assays & biophysics UI + server ---------------------
 
 ui_biochem <- function() {
-  bc_tpl_card <- function(id, icon_name, title, desc) {
-    shiny::tags$button(
-      id = id, type = "button", class = "action-button pw-mod-card",
-      shiny::span(class = "pw-mod-icon", shiny::icon(icon_name)),
-      shiny::div(
-        shiny::div(class = "pw-mod-title", title),
-        shiny::div(class = "pw-mod-desc", desc)
-      )
-    )
-  }
   bslib::nav_panel("Enzyme kinetics & protein assays", value = "biochem", icon = shiny::icon("flask-vial"),
     bslib::layout_sidebar(
       sidebar = bslib::sidebar(width = 305, title = "Enzyme kinetics & protein assays",
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
                            onclick = "Shiny.setInputValue('goto_start', Date.now(), {priority: 'event'})",
                            shiny::icon("arrow-left"), " Back to Start"),
-        shiny::p(class = "small text-muted",
-          "Bradford/BCA calibration & recovery QC, Beer-Lambert A280, progress-curve slopes, enzyme kinetics & inhibition diagnostics, Boltzmann Tm, Arrhenius Ea, DLS Debye Mw and templates."),
-        shiny::selectInput("bc_example", "Example dataset", BIOCHEM_EXAMPLES, selected = "bradford"),
+        shiny::div(class = "pw-mod-nav", role = "tablist", `aria-label` = "Analyses",
+          shiny::div(class = "pw-mod-nav-head", "Analyses"),
+          lapply(names(BC_ITEMS), function(k) shiny::tags$button(type = "button", class = paste("pw-mod-nav-item", if (k == "assay") "active"),
+            `data-value` = k, onclick = sprintf("pwModNav('bc_item', '%s', this)", k),
+            shiny::icon(BC_ITEMS[[k]]$icon), shiny::span(BC_ITEMS[[k]]$label)))),
+        shiny::selectInput("bc_example", "Example dataset", bc_examples_for("assay"), selected = "bradford"),
         shiny::div(class = "d-flex gap-1 mb-2",
           shiny::actionButton("bc_load_ex", "Load example", class = "btn-sm btn-outline-primary", icon = shiny::icon("flask")),
-          shiny::actionButton("bc_blank_tbl", "Blank template", class = "btn-sm btn-outline-secondary")),
-        shiny::fileInput("bc_import", "Import CSV / Excel table", accept = c(".csv", ".xlsx", ".xls", ".txt")),
-        shiny::hr(class = "my-2"),
-        shiny::p(class = "small text-muted mb-0",
-          "Use each plot card's ", shiny::strong("Adjust the graph"), " panel to customise colours, point shapes, axis limits, titles, legends and themes independently.")
+          shiny::actionButton("bc_blank_tbl", "Blank table", class = "btn-sm btn-outline-secondary")),
+        shiny::fileInput("bc_import", "Import a CSV or Excel table", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::p(class = "small text-muted mb-0", "The example, blank table and import apply to the analysis selected above.")
       ),
-      bslib::navset_card_tab(id = "bc_tabs",
-        bslib::nav_panel("Protein Assays & A280", value = "assay",
+      bslib::navset_hidden(id = "bc_tabs",
+        bslib::nav_panel("Protein assay and A280", value = "assay",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Standard Curve Calibration (Bradford / BCA / Lowry)"),
+              bslib::card_header("Standard curve (Bradford, BCA or Lowry)"),
               bslib::card_body(
                 shiny::fluidRow(
                   shiny::column(6, shiny::selectInput("bc_assay_method", "Calibration model",
@@ -41,7 +32,7 @@ ui_biochem <- function() {
                 shiny::fluidRow(
                   shiny::column(6, shiny::textInput("bc_assay_ylabel", "Signal axis label", "Absorbance (595 nm)")),
                   shiny::column(6, shiny::div(class = "pt-2",
-                    shiny::checkboxInput("bc_assay_blank", "Subtract Blank / 0-std", TRUE),
+                    shiny::checkboxInput("bc_assay_blank", "Subtract the blank (0 standard)", TRUE),
                     shiny::checkboxInput("bc_assay_show_unk", "Highlight unknowns", TRUE)))),
                 shiny::p(class = "small text-muted mb-1", "Edit plate replicates directly below (right-click to add/remove rows)."),
                 shiny::uiOutput("bc_assay_hot_match"),
@@ -51,13 +42,13 @@ ui_biochem <- function() {
               )
             ),
             bslib::card(
-              bslib::card_header("Calibration Curve & Beer-Lambert A280"),
+              bslib::card_header("Calibration curve (Beer-Lambert A280)"),
               bslib::card_body(
                 shiny::radioButtons("bc_assay_view", "Plot view",
                   c("Calibration curve" = "calibration", "Standard % recovery QC" = "recovery"),
                   selected = "calibration", inline = TRUE),
                 preview_output("bc_assay_preview"),
-                export_ui("bc_assay_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_assay"),
+                export_ui("bc_assay_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_assay", open_id = "bc_open_assay"),
                 module_style_ui("bca_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::hr(class = "my-2"),
                 shiny::h6(class = "fw-bold mb-2", "Direct UV A280 Quantification (Beer-Lambert)"),
@@ -76,9 +67,9 @@ ui_biochem <- function() {
           )
         ),
 
-        bslib::nav_panel("Enzyme Kinetics", value = "kinetics",
-          bslib::accordion(open = FALSE, class = "mb-3",
-            bslib::accordion_panel("Step 1 (optional): Extract Initial Velocities (v\u2080) from Progress Curves", icon = shiny::icon("stopwatch"),
+        bslib::nav_panel("Enzyme kinetics", value = "kinetics",
+          bslib::accordion(id = "bc_prog_acc", open = FALSE, class = "mb-3",
+            bslib::accordion_panel("Step 1 (optional): initial velocities (v\u2080) from progress curves", value = "prog", icon = shiny::icon("stopwatch"),
               shiny::fluidRow(
                 shiny::column(2, shiny::numericInput("bc_prog_tmin", "t min", 0, step = 5)),
                 shiny::column(2, shiny::numericInput("bc_prog_tmax", "t max", 60, step = 5)),
@@ -87,8 +78,7 @@ ui_biochem <- function() {
                   shiny::checkboxInput("bc_prog_tangents", "Show linear-window tangents", TRUE),
                   shiny::checkboxInput("bc_prog_vary_shapes", "Distinct symbols per trace", FALSE))),
                 shiny::column(3, shiny::div(class = "pt-2 d-flex flex-wrap gap-1",
-                  shiny::actionButton("bc_prog_to_kin", "Send v\u2080 to Kinetics", class = "btn-sm btn-primary", icon = shiny::icon("arrow-right")),
-                  shiny::actionButton("bc_open_prog", "Open in Graph", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square"))))),
+                  shiny::actionButton("bc_prog_to_kin", "Send v\u2080 to Kinetics", class = "btn-sm btn-primary", icon = shiny::icon("arrow-right"))))),
               bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
                 shiny::div(
                   shiny::uiOutput("bc_prog_hot_match"),
@@ -96,14 +86,14 @@ ui_biochem <- function() {
                   shiny::uiOutput("bc_prog_tbl")),
                 shiny::div(
                   preview_output("bc_prog_preview"),
-                  export_ui("bc_prog_plot", w = 7, h = 4.2, pin_id = "bc_pin_prog"),
+                  export_ui("bc_prog_plot", w = 7, h = 4.2, pin_id = "bc_pin_prog", open_id = "bc_open_prog"),
                   module_style_ui("bcp_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE))
               )
             )
           ),
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Kinetic Data & Model Selection"),
+              bslib::card_header("Kinetic data and model"),
               bslib::card_body(
                 shiny::fluidRow(
                   shiny::column(6, shiny::selectInput("bc_kin_model", "Kinetic model",
@@ -121,104 +111,88 @@ ui_biochem <- function() {
                       "Cornish-Bowden ([S]/v\u2080 vs [I])" = "cornish_bowden",
                       "Hill plot (log[v/(Vmax-v)] vs log[S])" = "hill_plot")))),
                 shiny::fluidRow(
-                  shiny::column(6, shiny::conditionalPanel("input.bc_kin_model == 'inhibition'",
-                    shiny::selectInput("bc_kin_inh", "Inhibition mechanism",
-                      c("Auto (select lowest AIC)" = "auto",
-                        "Competitive" = "competitive",
-                        "Non-competitive" = "noncompetitive",
-                        "Uncompetitive" = "uncompetitive",
-                        "Mixed" = "mixed")))),
-                  shiny::column(6, shiny::numericInput("bc_kin_etot", "Total enzyme [E]\u209C (for kcat, optional)", NA, min = 0))),
+                  shiny::column(6,
+                    shiny::conditionalPanel("input.bc_kin_model == 'inhibition'",
+                      shiny::selectInput("bc_kin_inh", "Inhibition mechanism",
+                        c("Auto (lowest AIC)" = "auto",
+                          "Competitive" = "competitive",
+                          "Non-competitive" = "noncompetitive",
+                          "Uncompetitive" = "uncompetitive",
+                          "Mixed" = "mixed"))),
+                    shiny::textInput("bc_kin_s_unit", "Substrate unit", "mM", placeholder = "e.g. mM")),
+                  shiny::column(6,
+                    shiny::numericInput("bc_kin_etot", "Total enzyme [E]\u209C (for kcat, optional)", NA, min = 0),
+                    shiny::textInput("bc_kin_v_unit", "Velocity unit", "", placeholder = "e.g. \u00B5M/min"))),
                 shiny::div(class = "d-flex flex-wrap gap-3 mb-2",
                   shiny::checkboxInput("bc_kin_reps", "Show replicates", TRUE),
-                  shiny::checkboxInput("bc_kin_guides", "Show Km / Vmax guides", TRUE),
+                  shiny::checkboxInput("bc_kin_guides", "Show Km and Vmax guides", TRUE),
                   shiny::checkboxInput("bc_kin_eq", "Show fit equation", TRUE),
                   shiny::checkboxInput("bc_kin_extend", "Extend linear axes to intercepts", TRUE)),
                 shiny::uiOutput("bc_kin_hot_match"),
                 rhandsontable::rHandsontableOutput("bc_kin_hot"),
                 shiny::uiOutput("bc_kin_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
-                  shiny::downloadButton("bc_kin_xlsx", "Export kinetics to Excel", class = "btn-sm btn-outline-primary"),
-                  shiny::actionButton("bc_open_kin", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                  shiny::downloadButton("bc_kin_xlsx", "Export kinetics to Excel", class = "btn-sm btn-outline-primary"))
               )
             ),
             bslib::card(
-              bslib::card_header("Kinetics Plot & Cheng-Prusoff Calculator"),
+              bslib::card_header("Kinetics graph and Cheng-Prusoff calculator"),
               bslib::card_body(
                 preview_output("bc_kin_preview"),
-                export_ui("bc_kin_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_kin"),
+                export_ui("bc_kin_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_kin", open_id = "bc_open_kin"),
                 module_style_ui("bck_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::hr(class = "my-2"),
-                shiny::h6(class = "fw-bold mb-2", "Cheng-Prusoff IC\u2085\u2080 \u2192 K\u1D62 Converter"),
+                shiny::h6(class = "mb-1", "Cheng-Prusoff: IC\u2085\u2080 to K\u1D62"),
+                shiny::p(class = "small text-muted mb-2", "Km starts from the fit above. Enter IC\u2085\u2080 and [S] in the same unit as Km; K\u1D62 is in that unit too."),
                 shiny::fluidRow(
-                  shiny::column(4, shiny::numericInput("bc_cp_ic50", "IC\u2085\u2080 (\u00B5M)", 12.5, min = 1e-9, step = 0.5)),
-                  shiny::column(4, shiny::numericInput("bc_cp_s", "Substrate [S] (\u00B5M)", 50, min = 0, step = 5)),
-                  shiny::column(4, shiny::numericInput("bc_cp_km", "Km (\u00B5M)", 25, min = 1e-9, step = 5))),
+                  shiny::column(4, shiny::numericInput("bc_cp_ic50", "IC\u2085\u2080", 12.5, min = 1e-9, step = 0.5)),
+                  shiny::column(4, shiny::numericInput("bc_cp_s", "Substrate [S]", 50, min = 0, step = 5)),
+                  shiny::column(4, shiny::numericInput("bc_cp_km", "Km", 25, min = 1e-9, step = 5))),
                 shiny::uiOutput("bc_cp_out")
               )
             )
           )
         ),
 
-        bslib::nav_panel("Protein Biophysics (Tm, Arrhenius & DLS)", value = "biophys",
+        bslib::nav_panel("Protein biophysics", value = "biophys",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Biophysics Dataset & Model"),
+              bslib::card_header("Biophysics data and model"),
               bslib::card_body(
-                shiny::radioButtons("bc_bp_mode", "Analysis",
+                # the analysis is picked in the sidebar list; this input keeps the server logic unchanged
+                shiny::div(class = "d-none", shiny::radioButtons("bc_bp_mode", NULL,
                   c("Thermal melting Tm (Boltzmann two-state fit)" = "tm",
                     "Arrhenius activation energy (Ea from ln k vs 1/T)" = "arrhenius",
                     "DLS Debye plot (Molecular mass Mw & A2)" = "debye"),
-                  inline = FALSE),
+                  inline = FALSE)),
+                shiny::uiOutput("bc_bp_heading"),
                 shiny::conditionalPanel("input.bc_bp_mode == 'tm'",
                   shiny::fluidRow(
-                    shiny::column(6, shiny::checkboxInput("bc_tm_norm", "Normalise to Fraction Native [0..1]", TRUE)),
+                    shiny::column(6, shiny::checkboxInput("bc_tm_norm", "Scale to fraction native (0 to 1)", TRUE)),
                     shiny::column(6, shiny::textInput("bc_tm_label", "Protein name", "TgH at pH 6.0"))),
                   shiny::fluidRow(
                     shiny::column(6, shiny::radioButtons("bc_tm_view", "Tm plot view",
                       c("Melting curve" = "sigmoidal", "First derivative (-dY/dT)" = "derivative"),
                       selected = "sigmoidal", inline = TRUE)),
                     shiny::column(6, shiny::div(class = "pt-2",
-                      shiny::checkboxInput("bc_tm_guides", "Show Tm drop-line guides", TRUE),
-                      shiny::checkboxInput("bc_tm_labels", "Show Tm & state labels", TRUE))))),
+                      shiny::checkboxInput("bc_tm_guides", "Show Tm guide lines", TRUE),
+                      shiny::checkboxInput("bc_tm_labels", "Show Tm and state labels", TRUE))))),
                 shiny::conditionalPanel("input.bc_bp_mode == 'arrhenius'",
                   shiny::radioButtons("bc_arr_unit", "Input temperature unit",
                     c("Celsius (\u00B0C)" = "C", "Kelvin (K)" = "K"), selected = "C", inline = TRUE)),
                 shiny::uiOutput("bc_bp_hot_match"),
                 rhandsontable::rHandsontableOutput("bc_bp_hot"),
                 shiny::uiOutput("bc_bp_tbl"),
-                shiny::div(class = "mt-2",
-                  shiny::actionButton("bc_open_bp", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                shiny::div(class = "mt-2")
               )
             ),
             bslib::card(
-              bslib::card_header("Biophysics Publication Plot"),
+              bslib::card_header("Biophysics graph"),
               bslib::card_body(
                 preview_output("bc_bp_preview"),
-                export_ui("bc_bp_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_bp"),
+                export_ui("bc_bp_plot", w = 6.5, h = 4.2, pin_id = "bc_pin_bp", open_id = "bc_open_bp"),
                 module_style_ui("bcb_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE)
               )
-            )
-          )
-        ),
-
-        bslib::nav_panel("Plot Templates", value = "templates",
-          bslib::card_body(
-            shiny::p(class = "small text-muted mb-3",
-              "Launch any publication biochemistry template directly in the main Graph editor with pre-configured axes, box frames, minor ticks and legends."),
-            shiny::div(class = "pw-mod-grid",
-              bc_tpl_card("bc_tpl_uvvis", "wave-square", "UV-Vis Spectrum + Peak Arrows",
-                "Wavelength scan (280/340 nm) with automatic peak detection, dashed callout arrows and minor ticks."),
-              bc_tpl_card("bc_tpl_fplc", "chart-line", "FPLC Dual-Y Chromatogram",
-                "Absorbance (mAu) left axis + Buffer-B (% B) right axis + top Fraction X-axis + inside framed legend."),
-              bc_tpl_card("bc_tpl_plddt", "dna", "AlphaFold Predicted LDDT",
-                "Continuous confidence curve dynamically coloured by <50, 50-70, 70-90 and >90 cut-off bands."),
-              bc_tpl_card("bc_tpl_progress", "shapes", "Multi-Series Progress Curves",
-                "Enzyme time-course traces with 15 distinct point symbols, solid lines and inside-frame legend."),
-              bc_tpl_card("bc_tpl_tm", "temperature-half", "Boltzmann Thermal Melting Curve",
-                "Two-state melting curve with dashed crosshair drop-line to Tm and embedded fit summary box."),
-              bc_tpl_card("bc_tpl_bar", "chart-bar", "Thermal Stability Bar + Trendline",
-                "Significance-shaded grey bars, upper-only error bars and red top-centre connecting polyline.")
             )
           )
         )
@@ -229,6 +203,27 @@ ui_biochem <- function() {
 
 biochem_server <- function(input, output, session, ctx) {
   shiny::observeEvent(input$start_biochem, bslib::nav_select("nav", "biochem"))
+
+  # Sidebar list: each analysis opens its page (tab + mode) and offers its own examples
+  bc_item <- shiny::reactiveVal("assay")
+  bc_select_item <- function(k, load_if_needed = TRUE) {
+    it <- BC_ITEMS[[k]]; shiny::req(it)
+    bc_item(k)
+    bslib::nav_select("bc_tabs", it$tab)
+    if (!is.null(it$mode)) shiny::updateRadioButtons(session, "bc_bp_mode", selected = it$mode)
+    if (identical(k, "progress")) bslib::accordion_panel_open("bc_prog_acc", "prog")
+    if (identical(k, "inhibition")) shiny::updateSelectInput(session, "bc_kin_model", selected = "inhibition")
+    else if (identical(k, "kinetics") && identical(input$bc_kin_model, "inhibition")) shiny::updateSelectInput(session, "bc_kin_model", selected = "mm")
+    ex <- bc_examples_for(k); shiny::updateSelectInput(session, "bc_example", choices = ex, selected = ex[[1]])
+    # inhibition needs an Inhibitor column: start from its example if the current table has none
+    if (load_if_needed && identical(k, "inhibition") && is.na(pick_col(rv_bc$kin, c("Inhibitor", "I", "[I]", "Inh")) %||% NA)) {
+      rv_bc$kin <- biochem_example("kinetics_inh")
+      shiny::showNotification("Loaded the inhibition example (the table needs an Inhibitor column).", duration = 4)
+    }
+    shinyjs::runjs(sprintf("document.querySelectorAll('.pw-mod-nav-item[onclick*=\"bc_item\"]').forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-value') === '%s'); });", k))
+  }
+  shiny::observeEvent(input$bc_item_pick, bc_select_item(input$bc_item_pick))
+  output$bc_bp_heading <- shiny::renderUI(shiny::h6(class = "mb-2", BC_ITEMS[[bc_item()]]$label %||% ""))
 
   # Mutable state per module sub-workflow
   rv_bc <- shiny::reactiveValues(
@@ -278,6 +273,7 @@ biochem_server <- function(input, output, session, ctx) {
       bslib::nav_select("bc_tabs", "kinetics")
     } else if (startsWith(id, "kinetics_")) {
       rv_bc$kin <- d
+      shiny::updateTextInput(session, "bc_kin_s_unit", value = "mM")   # the bundled kinetics examples are in mM
       mod_map <- c(kinetics_mm = "mm", kinetics_hill = "hill", kinetics_sub_inh = "substrate_inh", kinetics_inh = "inhibition")
       shiny::updateSelectInput(session, "bc_kin_model", selected = mod_map[[id]] %||% "mm")
       bslib::nav_select("bc_tabs", "kinetics")
@@ -307,6 +303,7 @@ biochem_server <- function(input, output, session, ctx) {
         Concentration = c(0, 50, 100, 250, 500, 1000, NA_real_, NA_real_, NA_real_),
         Dilution = rep(1, 9), Rep1 = rep(NA_real_, 9), Rep2 = rep(NA_real_, 9), stringsAsFactors = FALSE)
     } else if (tab == "kinetics") {
+      shiny::updateTextInput(session, "bc_kin_s_unit", value = ""); shiny::updateTextInput(session, "bc_kin_v_unit", value = "")
       rv_bc$kin <- if (identical(input$bc_kin_model, "inhibition")) {
         data.frame(Substrate = rep(NA_real_, 8), Inhibitor = rep(NA_real_, 8), Rep1 = rep(NA_real_, 8), Rep2 = rep(NA_real_, 8))
       } else {
@@ -329,7 +326,8 @@ biochem_server <- function(input, output, session, ctx) {
     shiny::req(is.data.frame(df), nrow(df) > 0)
     tab <- input$bc_tabs %||% "assay"
     if (tab == "assay") rv_bc$assay <- df
-    else if (tab == "kinetics") rv_bc$kin <- df
+    else if (tab == "kinetics") { rv_bc$kin <- df
+      shiny::updateTextInput(session, "bc_kin_s_unit", value = ""); shiny::updateTextInput(session, "bc_kin_v_unit", value = "") }
     else {
       mode <- input$bc_bp_mode %||% "tm"
       if (mode == "debye") rv_bc$debye <- df
@@ -359,6 +357,16 @@ biochem_server <- function(input, output, session, ctx) {
       ),
       error = function(e) list(.err = conditionMessage(e))
     )
+  })
+  # the standards (blank-corrected means) as an XY table with the same fit, for the Graph editor
+  shiny::observeEvent(input$bc_open_assay, {
+    r <- assay_res(); if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
+    st <- r$standards; shiny::req(is.data.frame(st), nrow(st) >= 3)
+    d <- stats::setNames(data.frame(st$Concentration, st$Mean_Signal), c(sprintf("Concentration (%s)", r$x_unit), r$y_label %||% "Signal"))
+    four <- identical(r$method, "4pl")
+    launch_tpl(list(type = "xy", paired = FALSE, data = d),
+      bc_to_graph_spec(get_bca_spec(), list(graph_type = if (four) "curve_fit" else "scatter", curve_model = if (four) "4pl" else NULL,
+                                            fit_line = !four, panel_border = "box", minor_ticks = TRUE)), p = assay_plot_obj())
   })
   assay_plot_obj <- shiny::reactive({
     r <- assay_res()
@@ -466,7 +474,7 @@ biochem_server <- function(input, output, session, ctx) {
       bc_to_graph_spec(get_bcp_spec(), list(
         graph_type = "line", vary_shapes = isTRUE(input$bc_prog_vary_shapes),
         panel_border = get_bcp_spec()$panel_border %||% "box", minor_ticks = TRUE))
-    )
+    , p = prog_plot_obj())
   })
   output$bc_prog_tbl <- shiny::renderUI({
     r <- prog_res()
@@ -499,7 +507,8 @@ biochem_server <- function(input, output, session, ctx) {
         bc_mapped("kin"),
         model = input$bc_kin_model %||% "mm",
         inh_type = input$bc_kin_inh %||% "auto",
-        e_tot = input$bc_kin_etot %||% NA_real_
+        e_tot = input$bc_kin_etot %||% NA_real_,
+        s_unit = input$bc_kin_s_unit %||% "", v_unit = input$bc_kin_v_unit %||% ""
       ),
       error = function(e) list(.err = conditionMessage(e))
     )
@@ -524,6 +533,8 @@ biochem_server <- function(input, output, session, ctx) {
   output$bc_kin_plot_dl <- export_handler(input, "bc_kin_plot", kin_plot_obj, "enzyme_kinetics")
   shiny::observeEvent(input$bc_pin_kin, ctx$pin_plot("Enzyme kinetics", kin_plot_obj(), list(source = "biochem")))
   shiny::observeEvent(input$bc_open_kin, {
+    if (!identical(input$bc_kin_view %||% "saturation", "saturation"))
+      shiny::showNotification("The Graph page draws the saturation curve (v\u2080 against [S]); the linear and diagnostic views stay in this module.", duration = 6)
     r <- kin_res()
     if (!is.null(r$.err)) {
       shiny::showNotification(r$.err, type = "warning", duration = 4)
@@ -540,7 +551,7 @@ biochem_server <- function(input, output, session, ctx) {
       launch_tpl(
         list(type = "xy", paired = FALSE, data = wide),
         bc_to_graph_spec(get_bck_spec(), list(graph_type = "line", panel_border = get_bck_spec()$panel_border %||% "box", minor_ticks = TRUE))
-      )
+      , p = kin_plot_obj())
     } else {
       gt_open <- if (identical(input$bc_kin_model, "mm") || identical(input$bc_kin_model, "hill")) "curve_fit" else "scatter"
       cm_open <- if (identical(input$bc_kin_model, "hill")) "hill" else "mm"
@@ -549,7 +560,7 @@ biochem_server <- function(input, output, session, ctx) {
         bc_to_graph_spec(get_bck_spec(), list(
           graph_type = gt_open, curve_model = cm_open,
           panel_border = get_bck_spec()$panel_border %||% "box", minor_ticks = TRUE))
-      )
+      , p = kin_plot_obj())
     }
   })
   output$bc_kin_tbl <- shiny::renderUI({
@@ -557,8 +568,9 @@ biochem_server <- function(input, output, session, ctx) {
     if (!is.null(r$.err)) return(shiny::div(class = "alert alert-warning mt-2 mb-0 small", r$.err))
     shiny::tagList(
       shiny::p(class = "small text-muted mt-2 mb-1",
-               sprintf("Selected model: %s | R\u00B2 = %.4f | RMSE = %.4f | AIC = %.1f", r$model_label, r$r2 %||% NA_real_, r$rmse %||% NA_real_, r$aic %||% NA_real_)),
-      shiny::HTML(knitr_table(mod_fmt(r$params, list(Estimate = 4, SE = 4)))),
+               sprintf("Model: %s. R\u00B2 = %.4f, RMSE = %.4g, AIC = %.1f. Intervals are 95%% Wald intervals (t on the residual degrees of freedom).",
+                       r$model_label, r$r2 %||% NA_real_, r$rmse %||% NA_real_, r$aic %||% NA_real_)),
+      shiny::HTML(knitr_table(mod_fmt(r$params, list(Estimate = "g", SE = "g", `95% CI low` = "g", `95% CI high` = "g")))),
       if (!is.null(r$compare) && nrow(r$compare) > 1L) shiny::tagList(
         shiny::strong(class = "small d-block mt-2 mb-1", "Model comparison (AIC)"),
         shiny::HTML(knitr_table(mod_fmt(r$compare, list(AIC = 1, Delta_AIC = 2, Weight = 3, R2 = 4, RMSE = 4))))
@@ -571,7 +583,15 @@ biochem_server <- function(input, output, session, ctx) {
       error = function(e) list(.err = conditionMessage(e))
     )
     if (!is.null(r$.err)) return(shiny::div(class = "alert alert-warning small mb-0", r$.err))
-    shiny::HTML(knitr_table(mod_fmt(r, list(Ki = 4))))
+    u <- trimws(input$bc_kin_s_unit %||% "")
+    if (nzchar(u)) names(r)[names(r) == "Ki"] <- sprintf("Ki (%s)", u)
+    shiny::HTML(knitr_table(mod_fmt(r, stats::setNames(list("g"), names(r)[2]))))
+  })
+  # Km for the calculator follows the fitted Km (or K_half), so the two never disagree silently
+  shiny::observeEvent(kin_res(), {
+    r <- kin_res(); if (!is.null(r$.err)) return()
+    km <- r$coefs[["Km"]] %||% r$coefs[["K_half"]]
+    if (is.numeric(km) && is.finite(km)) shiny::updateNumericInput(session, "bc_cp_km", value = signif(km, 4))
   })
   output$bc_kin_xlsx <- shiny::downloadHandler(
     filename = function() "enzyme_kinetics_results.xlsx",
@@ -598,10 +618,13 @@ biochem_server <- function(input, output, session, ctx) {
   BC_FUN <- c(assay = "run_protein_assay", prog = "extract_initial_velocities", kin = "run_enzyme_kinetics",
               tm = "run_tm_melting", arrhenius = "run_arrhenius", debye = "run_debye")
   bc_schemas <- lapply(BC_FUN, assay_schema)
-  bc_mapped <- function(k) col_match_data(input, "bcmap_", k, rv_bc[[k]], bc_schemas[[k]])$data
+  bc_schema <- function(k) { sc <- bc_schemas[[k]]
+    if (identical(k, "kin") && !identical(input$bc_kin_model, "inhibition") && is.data.frame(sc)) sc <- sc[sc$role != "Inhibitor", , drop = FALSE]
+    sc }
+  bc_mapped <- function(k) col_match_data(input, "bcmap_", k, rv_bc[[k]], bc_schema(k))$data
   for (gk in list(c("bc_assay_hot", "assay"), c("bc_prog_hot", "prog"), c("bc_kin_hot", "kin"))) local({
     g <- gk[1]; k <- gk[2]
-    col_match_server(input, output, g, function() k, function(x) rv_bc[[x]], function(x) bc_schemas[[x]], "bcmap_")
+    col_match_server(input, output, g, function() k, function(x) rv_bc[[x]], bc_schema, "bcmap_")
   })
   # right-click column menu on every assay table (R/app_modules.R, mod_grid_edit())
   mod_grid_edit(input, output, session, "bc_assay_hot", function() rv_bc$assay, function(d) rv_bc$assay <- d)
@@ -609,7 +632,7 @@ biochem_server <- function(input, output, session, ctx) {
   mod_grid_edit(input, output, session, "bc_kin_hot", function() rv_bc$kin, function(d) rv_bc$kin <- d)
   bp_key <- function() switch(input$bc_bp_mode %||% "tm", debye = "debye", arrhenius = "arrhenius", "tm")
   mod_grid_edit(input, output, session, "bc_bp_hot", function() rv_bc[[bp_key()]], function(d) rv_bc[[bp_key()]] <- d)
-  col_match_server(input, output, "bc_bp_hot", bp_key, function(x) rv_bc[[x]], function(x) bc_schemas[[x]], "bcmap_")
+  col_match_server(input, output, "bc_bp_hot", bp_key, function(x) rv_bc[[x]], bc_schema, "bcmap_")
   shiny::observeEvent(input$bc_bp_hot, {
     d <- tryCatch(rhandsontable::hot_to_r(input$bc_bp_hot), error = function(e) NULL)
     if (is.data.frame(d)) {
@@ -653,22 +676,24 @@ biochem_server <- function(input, output, session, ctx) {
   output$bc_bp_plot_dl <- export_handler(input, "bc_bp_plot", bp_plot_obj, "biophysics_plot")
   shiny::observeEvent(input$bc_pin_bp, ctx$pin_plot("Protein biophysics", bp_plot_obj(), list(source = "biochem")))
   shiny::observeEvent(input$bc_open_bp, {
+    if (identical(input$bc_bp_mode, "tm") && identical(input$bc_tm_view, "derivative"))
+      shiny::showNotification("The Graph page draws the melting curve with its fit; the first-derivative view stays in this module.", duration = 6)
     mode <- input$bc_bp_mode %||% "tm"
     sp <- get_bcb_spec()
     if (mode == "debye") {
       launch_tpl(list(type = "xy", paired = FALSE, data = rv_bc$debye),
-        bc_to_graph_spec(sp, list(graph_type = "scatter", fit_line = TRUE, panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)))
+        bc_to_graph_spec(sp, list(graph_type = "scatter", fit_line = TRUE, panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)), p = bp_plot_obj())
     } else if (mode == "arrhenius") {
       r <- bp_res()
       if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning", duration = 4); return() }
       df_arr <- data.frame(`1000/T (1/K)` = r$data$invT_1000, `ln(k)` = r$data$ln_k, check.names = FALSE)
       launch_tpl(list(type = "xy", paired = FALSE, data = df_arr),
-        bc_to_graph_spec(sp, list(graph_type = "scatter", fit_line = TRUE, panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)))
+        bc_to_graph_spec(sp, list(graph_type = "scatter", fit_line = TRUE, panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)), p = bp_plot_obj())
     } else {
       launch_tpl(list(type = "xy", paired = FALSE, data = rv_bc$tm),
         bc_to_graph_spec(sp, list(graph_type = "curve_fit", curve_model = "boltzmann",
           curve_drop_mid = TRUE, curve_eq_box = TRUE,
-          panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)))
+          panel_border = sp$panel_border %||% "box", minor_ticks = TRUE)), p = bp_plot_obj())
     }
   })
   output$bc_bp_tbl <- shiny::renderUI({
@@ -695,7 +720,7 @@ biochem_server <- function(input, output, session, ctx) {
     }
   })
 
-  # 4. One-click Protein & Origin Plot Templates -> 4 Graph ---------------------
+  # Hand-off to the Graph editor (shared by the Edit in Graph editor buttons) ------
   bc_to_graph_spec <- function(sp, extra) {
     keep <- intersect(c("palette", "theme", "font_family", "base_size", "panel_border", "frame_lwd",
                         "minor_ticks", "grid", "legend_pos", "legend_x", "legend_y", "legend_frame",
@@ -708,65 +733,19 @@ biochem_server <- function(input, output, session, ctx) {
     }
     utils::modifyList(st, extra)
   }
-  launch_tpl <- function(tbl, st) {
+  # p: the module graph as drawn, so its titles travel with it; the Graph page links back to this tab
+  launch_tpl <- function(tbl, st, p = NULL) {
+    if (inherits(p, "ggplot")) for (nm in c("title", "subtitle", "x_title", "y_title")) {
+      lab <- p$labels[[c(title = "title", subtitle = "subtitle", x_title = "x", y_title = "y")[[nm]]]]
+      if (is.null(st[[nm]]) && is.character(lab) && length(lab) == 1L && nzchar(lab)) st[[nm]] <- lab
+    }
     ctx$load_table(tbl, popup = FALSE, goal = NULL, graph = st$graph_type)
     if (!is.null(ctx$apply_spec)) ctx$apply_spec(st)
+    k <- bc_item()
+    if (is.function(ctx$came_from)) ctx$came_from(sprintf("Enzyme kinetics: %s", BC_ITEMS[[k]]$label), "biochem", list(bc_tabs = BC_ITEMS[[k]]$tab),
+      sprintf("Shiny.setInputValue('bc_item_pick', '%s', {priority: 'event'});", k))
     bslib::nav_select("nav", "graph")
   }
-  shiny::observeEvent(input$bc_tpl_uvvis, {
-    launch_tpl(example_table("uvvis_spectrum"), list(
-      graph_type = "spectrum", show_points = FALSE, panel_border = "box", minor_ticks = TRUE,
-      peak_auto = TRUE, peak_n = 4, peak_arrow = TRUE, legend_pos = "none",
-      title = "UV-Vis Absorbance Spectrum"))
-  })
-  shiny::observeEvent(input$bc_tpl_fplc, {
-    launch_tpl(example_table("fplc_dual_y"), list(
-      graph_type = "dual_y", show_points = FALSE, palette = "Colour-blind safe (Okabe-Ito)",
-      panel_border = "box", minor_ticks = TRUE,
-      legend_pos = "inside_tr", legend_frame = TRUE, y2_linetype = "dotted",
-      top_x_label = "Fraction", top_x_scale = 0.6, top_x_offset = 0,
-      title = "FPLC Elution Profile & Buffer-B Gradient"))
-  })
-  shiny::observeEvent(input$bc_tpl_plddt, {
-    launch_tpl(example_table("alphafold_plddt"), list(
-      graph_type = "threshold_line", show_points = FALSE, panel_border = "box", minor_ticks = TRUE,
-      thresh_preset = "plddt", legend_pos = "right",
-      title = "Predicted LDDT Confidence Profile"))
-  })
-  shiny::observeEvent(input$bc_tpl_progress, {
-    tb <- list(type = "xy", paired = FALSE, data = biochem_example("progress"))
-    launch_tpl(tb, list(
-      graph_type = "line", vary_shapes = TRUE, panel_border = "box", minor_ticks = TRUE,
-      legend_pos = "inside_tl", legend_frame = TRUE,
-      title = "Substrate Reaction Progress Curves"))
-  })
-  shiny::observeEvent(input$bc_tpl_tm, {
-    launch_tpl(example_table("boltzmann_melt"), list(
-      graph_type = "curve_fit", curve_model = "boltzmann", curve_drop_mid = TRUE, curve_eq_box = TRUE,
-      panel_border = "box", minor_ticks = TRUE, legend_pos = "none",
-      title = "Melting Temperature (Tm) Determination"))
-  })
-  shiny::observeEvent(input$bc_tpl_bar, {
-    tb <- list(
-      type = "column", paired = FALSE,
-      data = data.frame(
-        Control       = c(0.1, 0.2, 0.0),
-        `Native TgH`  = c(0.2, 0.1, 0.2),
-        `TgH 25 C`    = c(99.1, 98.4, 99.6),
-        `TgH 40 C`    = c(94.2, 96.1, 93.8),
-        `TgH 55 C`    = c(97.5, 98.0, 96.9),
-        `TgH 65 C`    = c(87.4, 89.2, 90.1),
-        `TgH 75 C`    = c(16.2, 18.1, 17.4),
-        `TgH 85 C`    = c(0.0, 0.1, 0.0),
-        check.names = FALSE
-      )
-    )
-    launch_tpl(tb, list(
-      graph_type = "bar", show_points = FALSE, err_upper = TRUE, bar_connect = TRUE,
-      bar_connect_col = "#DC2626", bar_sig_shade = TRUE, x_angle = 45,
-      legend_pos = "inside_tr", legend_frame = TRUE,
-      title = "Thermal Stability Activity Profile"))
-  })
   invisible(list(
     assay_plot = assay_plot_obj, prog_plot = prog_plot_obj,
     kin_plot = kin_plot_obj, bp_plot = bp_plot_obj,

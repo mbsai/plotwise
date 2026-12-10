@@ -42,7 +42,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Lifespan & Stress Survival", value = "lifespan",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Lifespan / Stress Tally & Survival Models"),
+              bslib::card_header("Lifespan and stress survival data"),
               bslib::card_body(
                 shiny::fluidRow(
                   shiny::column(6, shiny::selectInput("dr_life_weight", "Survival curve test",
@@ -64,15 +64,14 @@ ui_drosophila <- function() {
                 rhandsontable::rHandsontableOutput("dr_life_hot"),
                 shiny::uiOutput("dr_life_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
-                  shiny::downloadButton("dr_life_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
-                  shiny::actionButton("dr_open_life", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                  shiny::downloadButton("dr_life_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
             ),
             bslib::card(
-              bslib::card_header("Survival, Max Lifespan & Gompertz Mortality Plot"),
+              bslib::card_header("Survival, maximum lifespan and Gompertz mortality"),
               bslib::card_body(
                 preview_output("dr_life_preview"),
-                export_ui("dr_life_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_life"),
+                export_ui("dr_life_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_life", open_id = "dr_open_life"),
                 module_style_ui("drl_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_lifespan")
               )
@@ -84,7 +83,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Sleep & Circadian (DAM)", value = "dam",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Activity Counts & Circadian Parameters"),
+              bslib::card_header("Activity counts and circadian rhythm"),
               bslib::card_body(
                 shiny::fluidRow(
                   shiny::column(6, shiny::selectInput("dr_dam_view", "Plot view",
@@ -107,10 +106,10 @@ ui_drosophila <- function() {
               )
             ),
             bslib::card(
-              bslib::card_header("Sleep Profile, Actogram & Periodogram"),
+              bslib::card_header("Sleep profile, actogram and periodogram"),
               bslib::card_body(
                 preview_output("dr_dam_preview"),
-                export_ui("dr_dam_plot", w = 6.8, h = 4.4, pin_id = "dr_pin_dam"),
+                export_ui("dr_dam_plot", w = 6.8, h = 4.4, pin_id = "dr_pin_dam", open_id = "dr_open_dam"),
                 module_style_ui("drd_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_dam")
               )
@@ -122,7 +121,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Locomotion, Feeding & Behaviour", value = "behavior",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Assay Selection & Replicate Data"),
+              bslib::card_header("Assay and replicate data"),
               bslib::card_body(
                 shiny::radioButtons("dr_beh_mode", "Behaviour / feeding workflow",
                   c("Climbing / RING negative geotaxis (A50)" = "climbing",
@@ -149,15 +148,14 @@ ui_drosophila <- function() {
                 rhandsontable::rHandsontableOutput("dr_beh_hot"),
                 shiny::uiOutput("dr_beh_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
-                  shiny::downloadButton("dr_beh_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
-                  shiny::actionButton("dr_open_beh", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                  shiny::downloadButton("dr_beh_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
             ),
             bslib::card(
-              bslib::card_header("Behavioural Assay Plot & Citations"),
+              bslib::card_header("Behaviour graph and methods"),
               bslib::card_body(
                 preview_output("dr_beh_preview"),
-                export_ui("dr_beh_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_beh"),
+                export_ui("dr_beh_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_beh", open_id = "dr_open_beh"),
                 module_style_ui("drb_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_behavior")
               )
@@ -169,7 +167,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Metabolism & Body Weight", value = "metab",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Assay & replicate data"),
+              bslib::card_header("Assay and replicate data"),
               bslib::card_body(
                 shiny::radioButtons("dr_met_mode", "Assay", c("Body weight & water content" = "body_weight", "Glucose, trehalose, glycogen & TAG" = "metabolites"), inline = FALSE),
                 shiny::conditionalPanel("input.dr_met_mode == 'body_weight'",
@@ -182,15 +180,14 @@ ui_drosophila <- function() {
                 rhandsontable::rHandsontableOutput("dr_met_hot"),
                 shiny::uiOutput("dr_met_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
-                  shiny::downloadButton("dr_met_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
-                  shiny::actionButton("dr_open_met", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                  shiny::downloadButton("dr_met_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
             ),
             bslib::card(
-              bslib::card_header("Plot & citations"),
+              bslib::card_header("Graph and methods"),
               bslib::card_body(
                 preview_output("dr_met_preview"),
-                export_ui("dr_met_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_met"),
+                export_ui("dr_met_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_met", open_id = "dr_open_met"),
                 module_style_ui("drm_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_metab")
               )
@@ -201,7 +198,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Neurological Assays", value = "neuro",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Assay & replicate data"),
+              bslib::card_header("Assay and replicate data"),
               bslib::card_body(
                 shiny::radioButtons("dr_neu_mode", "Assay", c("Y-maze spontaneous alternation" = "ymaze", "Open-field locomotion" = "openfield", "Bang sensitivity (seizures)" = "bang", "Eye degeneration score" = "eye"), inline = FALSE),
                 shiny::conditionalPanel("input.dr_neu_mode == 'ymaze'",
@@ -220,15 +217,14 @@ ui_drosophila <- function() {
                 rhandsontable::rHandsontableOutput("dr_neu_hot"),
                 shiny::uiOutput("dr_neu_tbl"),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
-                  shiny::downloadButton("dr_neu_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"),
-                  shiny::actionButton("dr_open_neu", "Open in Graph Editor", class = "btn-sm btn-outline-secondary", icon = shiny::icon("up-right-from-square")))
+                  shiny::downloadButton("dr_neu_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
             ),
             bslib::card(
-              bslib::card_header("Plot & citations"),
+              bslib::card_header("Graph and methods"),
               bslib::card_body(
                 preview_output("dr_neu_preview"),
-                export_ui("dr_neu_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_neu"),
+                export_ui("dr_neu_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_neu", open_id = "dr_open_neu"),
                 module_style_ui("drn_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_neuro")
               )
@@ -240,7 +236,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Development, Fecundity & Smurf", value = "dev",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Developmental Kinetics, Reproduction & Gut Aging"),
+              bslib::card_header("Development, reproduction and gut ageing"),
               bslib::card_body(
                 shiny::radioButtons("dr_dev_mode", "Assay workflow",
                   c("Developmental timing (Pupariation & Eclosion T50)" = "development",
@@ -263,10 +259,10 @@ ui_drosophila <- function() {
               )
             ),
             bslib::card(
-              bslib::card_header("Development, Fecundity & Smurf Plot"),
+              bslib::card_header("Development, fecundity and Smurf graph"),
               bslib::card_body(
                 preview_output("dr_dev_preview"),
-                export_ui("dr_dev_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_dev"),
+                export_ui("dr_dev_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_dev", open_id = "dr_open_dev"),
                 module_style_ui("drv_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_dev")
               )
@@ -278,7 +274,7 @@ ui_drosophila <- function() {
         bslib::nav_panel("Fly Crosses & Templates", value = "cross",
           bslib::layout_column_wrap(width = 1 / 2, fill = FALSE,
             bslib::card(
-              bslib::card_header("Genetics Cross Ratios & Linkage Mapping"),
+              bslib::card_header("Cross ratios and linkage mapping"),
               bslib::card_body(
                 shiny::radioButtons("dr_cross_mode", "Genetics analysis",
                   c("Balancer / Mendelian segregation & Relative Viability (%)" = "viability",
@@ -292,10 +288,10 @@ ui_drosophila <- function() {
               )
             ),
             bslib::card(
-              bslib::card_header("Cross Segregation / Linkage Map Plot"),
+              bslib::card_header("Cross ratios and linkage map"),
               bslib::card_body(
                 preview_output("dr_cross_preview"),
-                export_ui("dr_cross_plot", w = 6.5, h = 4.0, pin_id = "dr_pin_cross"),
+                export_ui("dr_cross_plot", w = 6.5, h = 4.0, pin_id = "dr_pin_cross", open_id = "dr_open_cross"),
                 module_style_ui("drc_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
                 shiny::uiOutput("dr_refs_cross")
               )
@@ -401,9 +397,38 @@ drosophila_server <- function(input, output, session, ctx) {
     utils::modifyList(st, extra)
   }
 
-  launch_dr_tpl <- function(tbl, st) {
+  # Edit in Graph editor: the graph's values and settings from droso_handoff() (R/droso_handoff.R);
+  # every assay opens as a graph, never as raw data on the Data page
+  dr_open <- function(key, r, view, sp, p) {
+    if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
+    h <- tryCatch(droso_handoff(key, r, view), error = function(e) NULL)
+    if (is.null(h)) { shiny::showNotification("This graph has no Graph page version; use Adjust the graph under it to change its look.", type = "warning", duration = 6); return() }
+    launch_dr_tpl(h$tbl, droso_to_graph_spec(sp, h$spec), p = p)
+    if (length(h$note)) shiny::showNotification(h$note, duration = 6)
+  }
+
+  # The tab the user is on, so the Graph page can link back to it
+  DR_TAB_LABELS <- c(lifespan = "Lifespan & stress survival", dam = "Sleep & circadian (DAM)", behavior = "Locomotion, feeding & behaviour",
+                     metab = "Metabolism & body weight", neuro = "Neurological assays", dev = "Development, fecundity & Smurf",
+                     cross = "Fly crosses & templates")
+  dr_came_from <- function() {
+    tab <- input$dr_tabs %||% "lifespan"
+    if (is.function(ctx$came_from)) ctx$came_from(sprintf("Drosophila: %s", DR_TAB_LABELS[[tab]] %||% tab), "drosophila", list(dr_tabs = tab),
+      sprintf("var b = Array.prototype.find.call(document.querySelectorAll('.pw-mod-nav-item[data-value=\"%s\"]'), function (x) { return /dr_tabs/.test(x.getAttribute('onclick') || ''); }); pwModNav('dr_tabs', '%s', b);", tab, tab))
+  }
+  # p: the module graph as drawn, so its titles travel with it (the editor would otherwise use column names)
+  launch_dr_tpl <- function(tbl, st, p = NULL) {
+    if (inherits(p, "ggplot")) for (k in c(title = "title", subtitle = "subtitle", x_title = "x", y_title = "y")) {
+      nm <- names(which(c(title = "title", subtitle = "subtitle", x_title = "x", y_title = "y") == k))
+      lab <- p$labels[[k]]
+      if (is.null(st[[nm]]) && is.character(lab) && length(lab) == 1L && nzchar(lab)) st[[nm]] <- lab
+    }
+    # error bars as the module drew them (its subtitle names them), so the subtitle stays true
+    if (is.null(st$error) && is.character(st$subtitle)) st$error <- if (grepl("95% CI", st$subtitle, fixed = TRUE)) "ci95"
+      else if (grepl("SEM", st$subtitle, fixed = TRUE)) "sem" else if (grepl("\\bSD\\b", st$subtitle)) "sd" else NULL
     ctx$load_table(tbl, popup = FALSE, goal = NULL, graph = st$graph_type)
     if (!is.null(ctx$apply_spec)) ctx$apply_spec(st)
+    dr_came_from()
     bslib::nav_select("nav", "graph")
   }
 
@@ -582,7 +607,8 @@ drosophila_server <- function(input, output, session, ctx) {
     if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
     df_s <- data.frame(Time = r$indiv$time, Event = r$indiv$event, Group = as.character(r$indiv$group), stringsAsFactors = FALSE)
     launch_dr_tpl(list(type = "survival", paired = FALSE, data = df_s),
-      droso_to_graph_spec(get_drl_spec(), list(graph_type = "km", km_ci = isTRUE(input$dr_life_ci), km_censor = isTRUE(input$dr_life_censor))))
+      droso_to_graph_spec(get_drl_spec(), list(graph_type = "km", km_ci = isTRUE(input$dr_life_ci), km_censor = isTRUE(input$dr_life_censor), km_risk = FALSE)),
+      p = life_plot_obj())
   })
   output$dr_life_tbl <- shiny::renderUI({
     r <- life_res()
@@ -627,6 +653,11 @@ drosophila_server <- function(input, output, session, ctx) {
       rv_dr$dam <- d
     }
   })
+  shiny::observeEvent(input$dr_open_dam, dr_open("dam", dam_res(), input$dr_dam_view %||% "sleep_profile", get_drd_spec(), tryCatch(dam_plot_obj(), error = function(e) NULL)))
+  shiny::observeEvent(input$dr_open_dev, { m <- input$dr_dev_mode %||% "development"
+    dr_open(m, dev_res(), switch(m, development = input$dr_dev_view, fecundity = input$dr_fec_view, NULL), get_drv_spec(), tryCatch(dev_plot_obj(), error = function(e) NULL)) })
+  shiny::observeEvent(input$dr_open_cross, { m <- input$dr_cross_mode %||% "viability"
+    dr_open(m, cross_res(), NULL, get_drc_spec(), tryCatch(cross_plot_obj(), error = function(e) NULL)) })
   dam_res <- shiny::reactive({
     tryCatch(
       run_droso_dam(dr_mapped("dam"), period_method = input$dr_dam_period %||% "chisq",
@@ -706,24 +737,9 @@ drosophila_server <- function(input, output, session, ctx) {
   output$dr_beh_plot_dl <- export_handler(input, "dr_beh_plot", beh_plot_obj, "drosophila_behavior")
   shiny::observeEvent(input$dr_pin_beh, ctx$pin_plot("Drosophila behavior assay", beh_plot_obj(), list(source = "drosophila")))
   shiny::observeEvent(input$dr_open_beh, {
-    r <- beh_res(); if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
-    m <- input$dr_beh_mode %||% "climbing"; sp <- get_drb_spec()
-    if (m == "ccrt") {
-      df_s <- data.frame(Time = r$data$time, Event = r$data$event, Group = as.character(r$data$Group), stringsAsFactors = FALSE)
-      launch_dr_tpl(list(type = "survival", paired = FALSE, data = df_s), droso_to_graph_spec(sp, list(graph_type = "cum_incidence")))
-    } else if (m == "tmaze") {
-      cols_w <- split(r$data$PI, r$data$Group)
-      mx <- max(lengths(cols_w))
-      wide <- as.data.frame(lapply(cols_w, function(x) c(x, rep(NA_real_, mx - length(x)))), check.names = FALSE)
-      launch_dr_tpl(list(type = "column", paired = FALSE, data = wide), droso_to_graph_spec(sp, list(graph_type = "dot", hline_y = 0)))
-    } else if (m == "climbing") {
-      df_g <- data.frame(Age = paste("Day", r$vial_data$Age_Days), Group = as.character(r$vial_data$Group), Value = r$vial_data$Value, Subject = r$vial_data$Vial, stringsAsFactors = FALSE)
-      launch_dr_tpl(list(type = "grouped", paired = FALSE, data = df_g), droso_to_graph_spec(sp, list(graph_type = "rm_spaghetti", rm_numeric_x = TRUE)))
-    } else {
-      shiny::showNotification("Opened raw summary data in Plotwise Data tab.", duration = 2.5)
-      ctx$load_table(list(type = "dataset", paired = FALSE, data = r$summary), popup = FALSE, goal = NULL)
-      bslib::nav_select("nav", "data")
-    }
+    m <- input$dr_beh_mode %||% "climbing"
+    view <- switch(m, cafe = input$dr_cafe_view, courtship = input$dr_court_view, NULL)
+    dr_open(m, beh_res(), view, get_drb_spec(), tryCatch(beh_plot_obj(), error = function(e) NULL))
   })
   output$dr_beh_tbl <- shiny::renderUI({
     r <- beh_res()
@@ -799,19 +815,7 @@ drosophila_server <- function(input, output, session, ctx) {
         sh <- Filter(Negate(is.null), list(Data = as.data.frame(r$data)[setdiff(names(r$data), "group")], Summary = r$summary, Tests = r$tests, Pairwise = r$pairwise))
         writexl::write_xlsx(droso_xlsx_sheets(sh, r, mode()), file) })
     shiny::observeEvent(input[[sprintf("dr_open_%s", key)]], {
-      r <- res(); if (!is.null(r$.err)) { shiny::showNotification(r$.err, type = "warning"); return() }
-      sp <- get_spec()
-      if (!is.null(r$fit)) {   # censored recovery times
-        launch_dr_tpl(list(type = "survival", paired = FALSE, data = data.frame(Time = r$data$time, Event = r$data$event, Group = as.character(r$data$Group), stringsAsFactors = FALSE)),
-                      droso_to_graph_spec(sp, list(graph_type = "cum_incidence")))
-      } else if (is.null(r$data$Facet) || length(unique(r$data$Facet)) <= 1) {
-        cols_w <- split(r$data$Value, r$data$Group); mx <- max(lengths(cols_w))
-        wide <- as.data.frame(lapply(cols_w, function(x) c(x, rep(NA_real_, mx - length(x)))), check.names = FALSE)
-        launch_dr_tpl(list(type = "column", paired = FALSE, data = wide), droso_to_graph_spec(sp, list(graph_type = "dot")))
-      } else {
-        ctx$load_table(list(type = "dataset", paired = FALSE, data = data.frame(Facet = r$data$Facet, Group = as.character(r$data$Group), Value = r$data$Value)), popup = FALSE, goal = NULL)
-        shiny::showNotification("Opened the replicate values in the Data tab (one row per replicate).", duration = 3); bslib::nav_select("nav", "data")
-      }
+      md <- mode(); dr_open(if (identical(md, "eye_score")) "eye" else md, res(), NULL, get_spec(), tryCatch(plot_obj(), error = function(e) NULL))
     })
     res
   }

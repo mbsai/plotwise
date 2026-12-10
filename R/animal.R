@@ -152,7 +152,7 @@ run_an_bodyweight <- function(d, roles, o) {
     notes <- c(notes, "The model assumes the same correlation between any two time points of one animal (random intercept). With many time points, consider the 'average change (AUC)' option or a model with an autoregressive correlation.")
   }
   xx <- x; xx$Group <- factor(xx$Group, levels = levels(g))
-  adv_result("Body weight over time", summary = summ,
+  adv_result("Body weight over time", handoff = an_handoff_time(x, "Change from baseline weight (%)", "Day"), summary = summ,
     tables = c(list(`Summary by time` = sm), tests, list(`Humane end points` = ep)),
     plots = list(`Weight change` = an_time_plot(xx, "Change from baseline weight (%)", roles$time, hline = thr)),
     methods = paste(meth, adv_software("nlme")), refs = c("workman2010", "pinheiro_bates", "nlme_pkg", "lazic2018", "arrive2020"), notes = notes)
@@ -214,7 +214,7 @@ run_an_tumour <- function(d, roles, o) {
             if (is.finite(plr)) sprintf("Time to reach %s: log-rank p = %s.", thr, adv_p(plr)))
   notes <- c(notes, "TGI (tumour growth inhibition) = 100 \u00d7 (1 \u2212 change in treated mean volume / change in control mean volume) from the first day. It uses group means, so it has no confidence interval; the growth-rate model gives the test.",
              "Animals removed at a humane end point stop contributing; the growth-rate model uses all measurements up to then, and time-to-end-point treats them as events.")
-  adv_result("Tumour growth", summary = summ,
+  adv_result("Tumour growth", handoff = an_handoff_time(x, "Tumour volume", "Day"), summary = summ,
     tables = list(`Volume by day` = sm, `Growth inhibition (TGI)` = tgi, `Growth rate` = gr, `Growth rate vs control` = cmp, `Time to end point` = med),
     plots = list(`Growth curves` = an_time_plot(xx, "Tumour volume", "Day", individual = FALSE), `Individual tumours` = an_time_plot(xx, "Tumour volume (log scale)", "Day", log_y = TRUE),
                  `Time to end point` = kmp),
@@ -252,7 +252,7 @@ run_an_gtt <- function(d, roles, o) {
     if (kind == "incremental") "Incremental AUC is the area above each animal's own baseline (it can be negative). It removes differences in fasting glucose but answers a different question from the total AUC; report which one you used and decide before looking at the data."
     else "Total AUC includes the fasting level, so a group with higher fasting glucose has a larger AUC even if the rise is the same. Check the baseline comparison, or use the incremental AUC.",
     "Fasting length, the glucose dose (per body weight or per lean mass) and the route all change the result; report them (Andrikopoulos et al. 2008).")
-  adv_result(if (itt) "Insulin tolerance test" else "Glucose tolerance test", summary = summ,
+  adv_result(if (itt) "Insulin tolerance test" else "Glucose tolerance test", handoff = an_handoff_time(x, "Blood glucose", "Time (min)"), summary = summ,
     tables = list(`Per animal` = per[, c("ID", "Group", "Baseline", "Peak", "Total", "Incremental")], `Summary` = an_summary(u$Value, u$Group),
                   `Group comparison` = rbind(cmp$overall, bcmp$overall), Pairwise = cmp$pairwise),
     plots = list(Curves = an_time_plot(xx, lab, sprintf("%s (min)", roles$time)), AUC = an_dot_plot(u, sprintf("%s AUC", tools::toTitleCase(kind)))),
@@ -274,7 +274,7 @@ run_an_rotarod <- function(d, roles, o) {
   u <- uv$data; u$Group <- factor(u$Group, levels = levels(g)); cmp <- an_compare(u$Value, u$Group, "Latency to fall (s)")
   notes <- c(uv$notes, sprintf("%.0f%% of trials reached the %s s cut-off. Latencies at the cut-off are censored (the true value is larger), so means are underestimated; if many animals reach it, rely on the rank-based p value.", 100 * at_cut, cut),
              sprintf("Each animal's %s of its %s trials was analysed (one value per animal).", if (identical(o$summary, "max")) "best" else "mean", paste(range(trials$Value), collapse = "-")))
-  adv_result("Rotarod", summary = c(sprintf("Latency to fall: %s.", paste(sprintf("%s %.0f s", levels(g), tapply(u$Value, u$Group, mean)), collapse = "; ")), sprintf("%s: p = %s.", cmp$overall$Test, adv_p(cmp$p))),
+  adv_result("Rotarod", handoff = an_handoff_units(u, "Latency to fall (s)"), summary = c(sprintf("Latency to fall: %s.", paste(sprintf("%s %.0f s", levels(g), tapply(u$Value, u$Group, mean)), collapse = "; ")), sprintf("%s: p = %s.", cmp$overall$Test, adv_p(cmp$p))),
     tables = list(Summary = an_summary(u$Value, u$Group), `Group comparison` = cmp$overall, Pairwise = cmp$pairwise),
     plots = list(`Latency to fall` = an_dot_plot(u, "Latency to fall (s)", hline = cut)),
     methods = paste(sprintf("Latency to fall was summarised per animal as the %s of its trials (cut-off %s s).", if (identical(o$summary, "max")) "longest" else "mean", cut), an_methods_compare(nlevels(g)), adv_software()),
@@ -307,7 +307,7 @@ run_an_mwm <- function(d, roles, o) {
     summ <- c(summ, sprintf("Probe trial, %% time in the target quadrant: %s; group comparison p = %s.", paste(sprintf("%s %.0f%% (p vs 25%% = %s)", one$Group, one$`Mean % in target`, adv_p(one$`p (vs 25% chance)`)), collapse = "; "), adv_p(cmpp$p)))
     plots$Probe <- an_dot_plot(pr, "% time in target quadrant", hline = 25)
   }
-  adv_result("Morris water maze", summary = summ, tables = tabs, plots = plots,
+  adv_result("Morris water maze", handoff = an_handoff_time(per, "Escape latency (s)", "Day"), summary = summ, tables = tabs, plots = plots,
     methods = paste("Escape latencies were averaged over the trials of each day for each animal and analysed with a linear mixed model with group, day (factor) and their interaction as fixed effects and a random intercept per animal (nlme).",
                     if (!is.null(roles$probe) && nzchar(roles$probe %||% "")) "In the probe trial, the % time in the target quadrant was compared with chance (25%) by one-sample t tests in each group, and between groups with Welch tests." else "", adv_software("nlme")),
     refs = refs, notes = c("Swim speed differences can change latencies without any change in learning; check path length or swim speed too (Vorhees & Williams 2006).",
@@ -343,7 +343,7 @@ run_an_maze <- function(d, roles, o) {
   sm <- do.call(rbind, lapply(names(res), function(m) cbind(Measure = m, an_summary(res[[m]]$u$Value, res[[m]]$u$Group))))
   pw <- do.call(rbind, lapply(names(res), function(m) cbind(Measure = m, res[[m]]$cmp$pairwise)))
   plots <- stats::setNames(lapply(names(res), function(m) an_dot_plot(res[[m]]$u, m)), names(res))
-  adv_result(title, summary = sprintf("%s: p = %s.", ov$Outcome, adv_p(ov$p)), tables = list(Summary = sm, `Group comparisons` = ov, Pairwise = pw), plots = plots,
+  adv_result(title, handoff = an_handoff_units(res[[1]]$u, names(res)[1]), summary = sprintf("%s: p = %s.", ov$Outcome, adv_p(ov$p)), tables = list(Summary = sm, `Group comparisons` = ov, Pairwise = pw), plots = plots,
     methods = paste(sprintf("%s measures were calculated per animal (%s).", title, paste(names(ms), collapse = ", ")), an_methods_compare(nlevels(g)),
                     if (length(ms) > 1) "Each measure was tested separately; they are related, so they are not independent pieces of evidence." else "", adv_software()),
     refs = c(refs, "lazic2018", "welch", "holm"), notes = c(unique(unlist(lapply(res, `[[`, "notes"))), note))
@@ -393,7 +393,7 @@ run_zf_fet <- function(d, roles, o) {
     ggplot2::scale_x_log10() + ggplot2::labs(x = "Concentration (log scale)", y = sprintf("%% %s", o$endpoint %||% "affected"),
       caption = sprintf("Points: %% affected with Wilson 95%% CI; line: fitted curve with 95%% band; dotted line: %s", lcx$Estimate)) + adv_theme()
   names(ag) <- c("Concentration", "Exposed", "Affected", "% affected", "95% CI low", "95% CI high")
-  adv_result("Zebrafish embryo toxicity", summary = sprintf("%s = %s (95%% CI %s to %s).", lcx$Estimate, signif(lcx$Concentration, 3), signif(lcx$`95% CI low`, 3), signif(lcx$`95% CI high`, 3)),
+  adv_result("Zebrafish embryo toxicity", handoff = list(tbl = list(type = "xy", paired = FALSE, data = stats::setNames(data.frame(x$conc, 100 * x$y / x$n), c("Concentration", "% affected"))), spec = list(graph_type = "dose_curve", x_title = "Concentration", y_title = "% affected")), summary = sprintf("%s = %s (95%% CI %s to %s).", lcx$Estimate, signif(lcx$Concentration, 3), signif(lcx$`95% CI low`, 3), signif(lcx$`95% CI high`, 3)),
     tables = list(`By concentration` = ag, `Concentration-response` = lcx), plots = list(`Concentration-response` = p),
     methods = paste(sprintf("The proportion of embryos with the end point (%s) was modelled against log10 concentration with a %s generalised linear model (%s link); the %s and its 95%% confidence interval were obtained by the delta method on the log scale (MASS::dose.p).",
                             o$endpoint %||% "affected", fam, link, lcx$Estimate), "Concentration-zero controls were used to check test validity, not in the fit.", adv_software("MASS")),
@@ -413,7 +413,7 @@ run_zf_rates <- function(d, roles, o) {
   pooled <- stats::aggregate(cbind(n, y) ~ Group, x, sum); pooled$`Pooled %` <- 100 * pooled$y / pooled$n
   sm <- an_summary(x$Value, x$Group); sm$`Pooled %` <- pooled$`Pooled %`[match(sm$Group, pooled$Group)]; sm$Embryos <- pooled$n[match(sm$Group, pooled$Group)]
   u <- data.frame(ID = x$Replicate, Group = x$Group, Value = x$Value)
-  adv_result(sprintf("Zebrafish %s rate", o$endpoint %||% "outcome"),
+  adv_result(sprintf("Zebrafish %s rate", o$endpoint %||% "outcome"), handoff = an_handoff_units(u, sprintf("%% %s per replicate", o$endpoint %||% "with the outcome")),
     summary = c(sprintf("%% %s (mean of replicates): %s.", o$endpoint %||% "affected", paste(sprintf("%s %.0f%%", sm$Group, sm$Mean), collapse = "; ")),
                 sprintf("Replicate-level %s: p = %s; quasi-binomial model: p = %s.", cmp$overall$Test, adv_p(cmp$p), adv_p(pqb))),
     tables = list(Summary = sm, `Group comparison` = rbind(cmp$overall, data.frame(Outcome = "Counts per replicate", Test = "Quasi-binomial GLM (F test)", Statistic = qb$F[2], df = sprintf("%d, %d", qb$Df[2], qb$`Resid. Df`[2]),
@@ -452,7 +452,7 @@ run_zf_locomotion <- function(d, roles, o) {
     ggplot2::geom_line(data = sm, ggplot2::aes(Time, m, colour = Group), linewidth = 0.9) +
     ggplot2::scale_colour_manual(values = an_cols(nlevels(g)), name = NULL) + ggplot2::scale_fill_manual(values = an_cols(nlevels(g)), name = NULL) +
     ggplot2::labs(x = roles$time, y = "Distance per time bin", caption = "Grey: dark periods; line and band: group mean \u00b1 SEM") + adv_theme()
-  adv_result("Zebrafish larval locomotion (light-dark)", summary = sprintf("%s: p = %s.", ov$Outcome, adv_p(ov$p)),
+  adv_result("Zebrafish larval locomotion (light-dark)", handoff = an_handoff_time(x, "Distance per bin", "Time"), summary = sprintf("%s: p = %s.", ov$Outcome, adv_p(ov$p)),
     tables = list(`Per larva` = per, `Group comparisons` = ov, Pairwise = do.call(rbind, lapply(names(res), function(m) cbind(Measure = m, res[[m]]$cmp$pairwise)))),
     plots = list(`Activity over time` = p, "Dark \u2212 light" = if (!is.null(res$"Dark \u2212 light")) an_dot_plot(res$"Dark \u2212 light"$u, "Dark \u2212 light distance per bin", hline = 0)),
     methods = paste("For each larva, the mean distance per time bin was calculated in light and dark periods, with their difference and the change at each light-to-dark switch.", an_methods_compare(nlevels(g), if (is.null(unit)) "larva" else "plate or clutch"),
@@ -478,7 +478,7 @@ run_zf_morph <- function(d, roles, o) {
   cmp <- an_compare(u$Value, u$Group, m)
   notes <- c(uv$notes, if (is.null(unit)) "Each larva was treated as independent. Larvae from one clutch share parents and conditions; with a clutch column the clutch means are analysed, which is safer when clutches differ.")
   if (!is.null(idc)) notes <- c(notes, "Repeated readings of the same larva were averaged first.")
-  adv_result(sprintf("Zebrafish: %s", m), summary = c(sprintf("%s: %s.", m, paste(sprintf("%s %.3g", levels(g), tapply(u$Value, u$Group, mean)), collapse = "; ")), sprintf("%s: p = %s.", cmp$overall$Test, adv_p(cmp$p))),
+  adv_result(sprintf("Zebrafish: %s", m), handoff = an_handoff_units(u, o$measure %||% "Value"), summary = c(sprintf("%s: %s.", m, paste(sprintf("%s %.3g", levels(g), tapply(u$Value, u$Group, mean)), collapse = "; ")), sprintf("%s: p = %s.", cmp$overall$Test, adv_p(cmp$p))),
     tables = list(Summary = an_summary(u$Value, u$Group), `Group comparison` = cmp$overall, Pairwise = cmp$pairwise), plots = list(Values = an_dot_plot(u, m)),
     methods = paste(sprintf("%s was compared between groups.", m), an_methods_compare(nlevels(g), if (uv$unit) "clutch" else "larva"), adv_software()),
     refs = c("lazic2018", "welch", "holm"), notes = notes)
@@ -567,6 +567,30 @@ an_example <- function(id) learn_with_seed(2026, switch(id,
         `Heart rate (bpm)` = round(lv + stats::rnorm(1, 0, 3)), check.names = FALSE) } }
     do.call(rbind, out) },
   stop("Unknown animal example: ", id, call. = FALSE)))
+
+# ---- hand-off to the Graph editor ("Edit in Graph editor") ------------------------------------
+# The values each analysis actually used, as a Plotwise table: repeated values per animal over time
+# as a grouped table (one line per animal + group means), one value per unit as a column table.
+an_handoff_time <- function(x, y_label, x_label = "Time") {
+  x <- x[is.finite(x$Time) & is.finite(x$Value), , drop = FALSE]
+  # the Graph editor's grouped tables need 2+ values in every group x time cell; time points where a
+  # group has fewer animals left (e.g. after a tumour end point) are left out of the editor copy only
+  tab <- table(x$Time, droplevels(as.factor(x$Group))); keep <- rownames(tab)[apply(tab, 1, min) >= 2]
+  x <- x[as.character(x$Time) %in% keep, , drop = FALSE]
+  if (!nrow(x)) return(NULL)
+  dd <- data.frame(Time = as.character(x$Time), Group = as.character(x$Group), Value = x$Value, Subject = as.character(x$ID), stringsAsFactors = FALSE)
+  names(dd)[1] <- x_label
+  list(tbl = list(type = "grouped", paired = FALSE, data = dd),
+       spec = list(graph_type = "rm_spaghetti", rm_numeric_x = TRUE, x_title = x_label, y_title = y_label))
+}
+an_handoff_units <- function(u, y_label) {
+  u <- u[is.finite(u$Value) & !is.na(u$Group), , drop = FALSE]
+  if (!nrow(u)) return(NULL)
+  lv <- if (is.factor(u$Group)) levels(droplevels(u$Group)) else unique(as.character(u$Group))
+  cols <- lapply(lv, function(l) u$Value[as.character(u$Group) == l]); mx <- max(lengths(cols))
+  wide <- as.data.frame(stats::setNames(lapply(cols, function(v) c(v, rep(NA_real_, mx - length(v)))), lv), check.names = FALSE)
+  list(tbl = list(type = "column", paired = FALSE, data = wide), spec = list(graph_type = "dot", y_title = y_label))
+}
 
 an_ctrl_opt <- function() opt_text("control", "Control group (reference; blank = first group)", "", help = "Other groups are compared with this group.")
 

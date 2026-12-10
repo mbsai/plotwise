@@ -464,3 +464,45 @@ layout_svg_icon <- function(type) {
   )
   paste0('<svg viewBox="0 0 36 28" width="36" height="28" aria-hidden="true">', body, '</svg>')
 }
+
+# ---- Start page search -------------------------------------------------------------------------
+# Everything a user can open, as one list for the Start page search box (filtered in the browser):
+# tests, graphs, modules, each module analysis or assay, Learn lessons and graph guides, data
+# decisions and the example datasets. `a` is the value sent to input$pw_search_pick, handled by
+# open_search_item() in app_server.R. Built once with the page.
+start_search_catalogue <- function() {
+  it <- function(kind, label, desc, keywords, action) list(k = kind, l = label, d = desc %||% "", w = keywords %||% "", a = action)
+  one <- function(x) if (length(x)) paste(x, collapse = " ") else ""
+  out <- list()
+  goal_lab <- unlist(unname(lapply(GOALS, function(g) stats::setNames(names(g), g))))  # goal id -> its question
+  for (id in quick_jump_catalog()) { gl <- goal_lab[goal_for_test(id)]
+    out[[length(out) + 1]] <- it("Test", TESTS[[id]]$label %||% id, if (length(gl) && !is.na(gl[1])) unname(gl[1]) else "",
+                                 one(unique(c(id, TESTS[[id]]$family, TESTS[[id]]$kind))), paste0("test:", id)) }
+  for (g in plot_gallery_start_lookup()) out[[length(out) + 1]] <- it("Graph", g$label, g$desc, one(c(g$keywords, g$type_label)), paste0("plot:", g$key))
+  for (m in names(QUICK_JUMP_MODULES)) out[[length(out) + 1]] <- it("Module", sub(" \\(.*$|:.*$", "", QUICK_JUMP_MODULES[[m]]), QUICK_JUMP_MODULES[[m]], sub("^mod:", "", m), m)
+  for (id in names(ADV_METHODS)) { m <- ADV_METHODS[[id]]
+    where <- switch(m$family, mouse = "Mouse & rat", zebrafish = "Zebrafish", arrive = "Model organisms", "Advanced analyses")
+    out[[length(out) + 1]] <- it(if (m$family %in% ANIMAL_FAMILIES) "Assay" else "Analysis", m$label, paste0(where, ". ", m$help %||% ""), one(c(id, m$family)), paste0("adv:", id)) }
+  for (k in names(DROSO_TABS)) out[[length(out) + 1]] <- it("Assay", k, "Drosophila assays", "fly drosophila", paste0("dr:", DROSO_TABS[[k]]))
+  for (k in names(BC_ITEMS)) out[[length(out) + 1]] <- it("Analysis", BC_ITEMS[[k]]$label, "Enzyme kinetics & protein assays", "enzyme protein biochemistry", paste0("bc:", k))
+  for (k in names(LESSONS)) out[[length(out) + 1]] <- it("Lesson", LESSONS[[k]]$title, LESSONS[[k]]$idea, "learn lesson", paste0("lesson:", k))
+  for (k in names(GRAPH_CONCEPTS)) { g <- plot_gallery_start_lookup()[[k]]
+    out[[length(out) + 1]] <- it("Graph guide", sprintf("About: %s", g$label %||% k), GRAPH_CONCEPTS[[k]]$shows, "learn explain read", paste0("guide:", k)) }
+  for (k in names(DECISION_TOPICS)) out[[length(out) + 1]] <- it("Decision", DECISION_TOPICS[[k]]$title, DECISION_TOPICS[[k]]$why, one(DECISION_TOPICS[[k]]$keywords), paste0("dec:", k))
+  for (k in names(EXAMPLES)) out[[length(out) + 1]] <- it("Example data", EXAMPLES[[k]]$label, EXAMPLES[[k]]$what, one(c(EXAMPLES[[k]]$field, TABLE_TYPES[[EXAMPLES[[k]]$type]]$label)), paste0("ex:", k))
+  out
+}
+
+# The search box (UI): the catalogue travels with the page as JSON; app.js filters it while typing
+start_search_ui <- function() {
+  shiny::div(class = "pw-search", role = "search",
+    shiny::div(class = "pw-search-box",
+      shiny::icon("magnifying-glass"),
+      shiny::tags$input(id = "pw-search-q", type = "search", class = "form-control", autocomplete = "off", spellcheck = "false",
+                        placeholder = "Search tests, graphs, assays, lessons and example data",
+                        `aria-label` = "Search everything in Plotwise", `aria-controls` = "pw-search-results", `aria-expanded` = "false"),
+      shiny::tags$kbd(class = "pw-search-key", "/")),
+    shiny::div(id = "pw-search-results", class = "pw-search-results", role = "listbox", hidden = NA),
+    shiny::tags$script(id = "pw-search-data", type = "application/json",
+                       shiny::HTML(gsub("</", "<\\/", jsonlite::toJSON(start_search_catalogue(), auto_unbox = TRUE), fixed = TRUE))))
+}

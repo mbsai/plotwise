@@ -125,14 +125,20 @@ graph_concept_card <- function(key, with_buttons = TRUE) {
       shiny::div(shiny::h4(class = "mb-1", it$label %||% key),
         shiny::span(class = "badge text-bg-light", sprintf("%s table", it$type_label %||% "")),
         if (nzchar(cc$analysis)) shiny::span(class = "small text-muted ms-2", shiny::icon("calculator"), " ", cc$analysis))),
-    sec("eye", "What it shows", cc$shows),
-    sec("book-open-reader", "How to read it", cc$read),
-    sec("circle-check", "Use it when", cc$use, "ok"),
-    sec("triangle-exclamation", "Watch out for", cc$watch, "warn"),
+    # on the Learn page the worked example is drawn beside the explanation (output lg_example)
+    shiny::div(class = if (with_buttons) "pw-gc-body" else NULL,
+      shiny::div(
+        sec("eye", "What it shows", cc$shows),
+        sec("book-open-reader", "How to read it", cc$read),
+        sec("circle-check", "Use it when", cc$use, "ok"),
+        sec("triangle-exclamation", "Watch out for", cc$watch, "warn")),
+      if (with_buttons) shiny::div(class = "pw-gc-example",
+        shiny::plotOutput("lg_example", height = "380px"),
+        shiny::p(class = "pw-gc-example-note", "Example data: ", EXAMPLES[[it$example %||% ""]]$label %||% "built-in example"))),
     if (with_buttons) shiny::div(class = "d-flex flex-wrap gap-2 mt-2",
       shiny::tags$button(type = "button", class = "btn btn-sm btn-primary",
-        onclick = sprintf("Shiny.setInputValue('start_pick_plot', {key: '%s', example: true}, {priority: 'event'})", key),
-        shiny::icon("flask"), " Open with example data"),
+        onclick = sprintf("Shiny.setInputValue('start_pick_plot', {key: '%s', example: true, from: 'learn'}, {priority: 'event'})", key),
+        shiny::icon("pen-ruler"), " Edit this graph"),
       lapply(cc$idea, function(i) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
         onclick = sprintf("Shiny.setInputValue('lg_idea', '%s', {priority: 'event'})", i),
         shiny::icon("lightbulb"), " ", GRAPH_IDEAS[[i]]$title))),
@@ -167,6 +173,12 @@ ui_learn_graphs <- function() {
 learn_graphs_server <- function(input, output, session) {
   pick <- shiny::reactive({ k <- input$lg_pick %||% ""; if (k %in% names(GRAPH_CONCEPTS)) k else names(GRAPH_CONCEPTS)[1] })
   output$lg_card <- shiny::renderUI(graph_concept_card(pick()))
+  # the selected card's example graph; drawn only for the card that is open, and kept per graph
+  output$lg_example <- shiny::bindCache(shiny::renderPlot({
+    p <- learn_graph_example(pick())
+    shiny::validate(shiny::need(!is.null(p), "This example could not be drawn here. Use Edit this graph to open it."))
+    p
+  }, res = 80), pick())   # a little below screen resolution so the example's text fits the card
   shiny::observeEvent(input$lg_go_guide, {
     bslib::nav_select("nav", "learn"); bslib::nav_select("learn_tabs", "graphs"); bslib::nav_select("lg_tabs", "guide")
     session$sendCustomMessage("pwLgActive", pick())

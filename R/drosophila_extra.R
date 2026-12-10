@@ -291,7 +291,7 @@ run_droso_bang <- function(df, alpha = 0.05) {
   }
   refs <- c("ganetzky_wu1982", "kuebler_tanouye2000", "kaplan_meier", "mantel", "wilson1927")
   methods_txt <- sprintf("Bang sensitivity was tested by vortexing flies and recording paralysis and the time to recover (Ganetzky & Wu 1982; Kuebler & Tanouye 2000). Flies still paralysed at the end of observation were censored; recovery curves were estimated by Kaplan-Meier and compared with the log-rank test%s, and the share paralysed (Wilson 95%% CI) with Fisher's exact test.",
-    if (!is.null(tests)) sprintf(" (p = %s)", format.pval(tests$p_value[1], digits = 3)) else "")
+    if (!is.null(tests)) sprintf(" (p %s)", p_eq(tests$p_value[1])) else "")
   list(data = d, fit = fit, summary = sm, tests = tests, pairwise = pairwise, refs = refs, methods_text = methods_txt)
 }
 
@@ -300,7 +300,7 @@ plot_droso_bang <- function(res, spec = NULL) {
   km <- km_curves(res$fit, lv); km$group <- factor(km$group, levels = lv); km$rec_pct <- (1 - km$surv) * 100
   p <- ggplot2::ggplot(km, ggplot2::aes(time, rec_pct, colour = group)) + ggplot2::geom_step(linewidth = lw * 1.35) +
     ggplot2::scale_colour_manual(values = cols, name = NULL)
-  sub <- if (!is.null(res$tests)) sprintf("Log-rank p = %s", format.pval(res$tests$p_value[1], digits = 3)) else ""
+  sub <- if (!is.null(res$tests)) sprintf("Log-rank p %s", p_eq(res$tests$p_value[1])) else ""
   droso_finalize_plot(p, sp, def_title = "Bang sensitivity: recovery after vortexing", def_sub = sub,
                       def_x = "Time after vortexing (s)", def_y = "Flies recovered (%)")
 }

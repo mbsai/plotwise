@@ -1064,3 +1064,27 @@ QPCR_EXAMPLE_INFO <- list(
   what = "HSPA1A and DNAJB1 after 1 h and 4 h at 42 \u00b0C vs 37 \u00b0C; 4 biological \u00d7 3 technical replicates; ACTB, GAPDH and RPL13A as candidate reference genes; standard curves, NTC and no-RT controls; two plates linked by an inter-run calibrator.",
   source = "Simulated by Plotwise with realistic efficiencies, Poisson sampling at low copy numbers and plate-specific threshold offsets. Not real measurements: use it to learn the workflow, not as evidence."
 )
+
+# "Edit in Graph editor" for the expression graph: log2 relative quantities (control mean = 0) per
+# biological sample, one panel per gene when several genes are shown. Means and 95% CIs of log2
+# values are the geometric means and CIs the qPCR page draws; the axis is labelled as fold change
+# (y_num_fmt = "fold_log2"). Significance stays on the qPCR page (per-gene tests on log2 values).
+qpcr_handoff <- function(res, genes = NULL, error = "ci") {
+  x <- res$nrq; if (is.null(x) || !nrow(x)) return(NULL)
+  genes <- intersect(genes %||% res$targets, res$targets); if (!length(genes)) return(NULL)
+  x <- x[x$Gene %in% genes & is.finite(x$log2NRQ), , drop = FALSE]
+  ctrl <- tapply(x$log2NRQ[x$Group == res$control], as.character(x$Gene[x$Group == res$control]), mean)
+  x$rel <- x$log2NRQ - unname(ctrl[as.character(x$Gene)])
+  grp <- factor(as.character(x$Group), levels = unique(c(res$control, levels(factor(x$Group)))))
+  spec <- list(error = switch(error, ci = "ci95", sd = "sd", none = "none", "ci95"), center = "mean", y_num_fmt = "fold_log2",
+               y_title = sprintf("Relative expression (%s = 1)", res$control), hline_y = 0, y_from_zero = FALSE, sig_show = FALSE,
+               caption_custom = switch(error, sd = "Geometric mean with geometric SD (log2 scale)", none = "Geometric mean (log2 scale)", "Geometric mean with 95% CI (log2 scale)"))
+  if (length(genes) == 1L) {
+    cols <- split(x$rel, droplevels(grp)); mx <- max(lengths(cols))
+    wide <- as.data.frame(lapply(cols, function(v) c(v, rep(NA_real_, mx - length(v)))), check.names = FALSE)
+    return(list(tbl = list(type = "column", paired = FALSE, data = wide), spec = c(spec, list(graph_type = "dot", title = genes))))
+  }
+  d <- data.frame(Gene = factor(as.character(x$Gene), levels = genes), Group = grp, Value = x$rel)
+  d <- d[order(d$Gene, d$Group), ]; d$Gene <- as.character(d$Gene); d$Group <- as.character(d$Group)
+  list(tbl = list(type = "grouped", paired = FALSE, data = d), spec = c(spec, list(graph_type = "grouped_dot", panels = TRUE)))
+}

@@ -226,7 +226,8 @@ Y_NUM_FMTS <- c(
   "Percent suffix (50 \u2192 50%)" = "percent_raw",
   "Scientific (1e+03)" = "scientific",
   "Scientific (a \u00D7 10\u207F)" = "sci_math",
-  "Log10 powers (10\u00B3)" = "log10"
+  "Log10 powers (10\u00B3)" = "log10",
+  "Fold change (values are log2: 1, 2, 4 \u2026)" = "fold_log2"
 )
 
 #' Graph settings
@@ -249,7 +250,7 @@ Y_NUM_FMTS <- c(
 default_spec <- function(type) {
   list(
     graph_type = unname(GRAPH_TYPES[[type]][1]),
-    flip = FALSE,
+    flip = FALSE, panels = FALSE,
     center = "mean", error = "sd",
     show_points = TRUE, show_values = FALSE, point_size = 2.5, point_alpha = 0.85, point_shape = 16, point_stroke = 0.6, jitter = 0.12,
     bar_width = 0.6, bar_alpha = 0.35, fill_style = "filled", outline_mode = "group", outline_col = "#000000", patterns = character(), pattern_spacing = 2.2, pattern_lwd = 0.8, line_width = 0.7, err_width = 0.25,
@@ -474,7 +475,7 @@ build_plot <- function(tbl, spec, result = NULL) {
                ct <- units_to_column(tbl); ct$data <- ct$data[ord_levels(names(ct$data), spec$group_order)]
                plot_column(ct, spec, result) },
     xy = if (spec$graph_type == "dose_curve") plot_dose(tbl, spec, result) else plot_xy(tbl, spec),
-    grouped = plot_grouped(tbl, spec, result),
+    grouped = panel_split(plot_grouped(tbl, spec, result), tbl, spec),
     contingency = plot_contingency(tbl, spec),
     survival = return(plot_survival(tbl, spec, result)),   # themes its own panels
     multivariable = if (identical(spec$graph_type, "volcano")) plot_volcano(tbl, spec, result)
@@ -483,6 +484,7 @@ build_plot <- function(tbl, spec, result = NULL) {
                     else plot_pca(tbl, spec, result))
   p <- apply_theme(add_annotations(add_ref_lines(p, spec), spec), spec)
   if (flip_ok(spec) && inherits(p, "ggplot") && !inherits(p, "patchwork")) p <- p + ggplot2::coord_flip()
+  p <- panel_split_theme(p, tbl, spec)
   p <- apply_inset(p, spec)
   p <- fit_legend_row(p, spec)
   if (isTRUE(spec$y_break) && axis_break_ok(tbl, spec)) p <- axis_break(p, spec$y_break_from, spec$y_break_to, spec$y_break_upper %||% 0.35)
@@ -817,8 +819,13 @@ y_label_fun <- function(fmt) {
     scientific = scales::label_scientific(),
     sci_math = sci_math_labels,
     log10 = scales::label_log(base = 10),
+    fold_log2 = fold_log2_labels,
     ggplot2::waiver())
 }
+# log2 values shown as fold change: ticks at whole log2 steps (0.5, 1, 2, 4 ...), e.g. qPCR log2 NRQ
+fold_log2_labels <- function(x) ifelse(is.finite(x), format(2^x, trim = TRUE, drop0trailing = TRUE, digits = 3), NA_character_)
+fold_log2_breaks <- function(lim) { lo <- floor(lim[1]); hi <- ceiling(lim[2]); seq(lo, hi, by = max(1, ceiling((hi - lo) / 7))) }
+y_breaks_fun <- function(fmt) if (identical(fmt, "fold_log2")) fold_log2_breaks else ggplot2::waiver()
 
 y_scale <- function(p, spec, from_zero = FALSE) {
   lims <- c(spec$y_min, spec$y_max)
@@ -835,9 +842,9 @@ y_scale <- function(p, spec, from_zero = FALSE) {
     p + ggplot2::scale_y_log10(limits = lims, oob = scales::oob_keep, labels = labs_fun)
   } else if (isTRUE(spec$y_reverse)) {
     rev_lims <- if (is.null(lims)) NULL else rev(lims)
-    p + ggplot2::scale_y_continuous(limits = rev_lims, oob = scales::oob_keep, expand = expand, labels = labs_fun, transform = "reverse")
+    p + ggplot2::scale_y_continuous(limits = rev_lims, oob = scales::oob_keep, expand = expand, labels = labs_fun, breaks = y_breaks_fun(spec$y_num_fmt), transform = "reverse")
   } else {
-    p + ggplot2::scale_y_continuous(limits = lims, oob = scales::oob_keep, expand = expand, labels = labs_fun)
+    p + ggplot2::scale_y_continuous(limits = lims, oob = scales::oob_keep, expand = expand, labels = labs_fun, breaks = y_breaks_fun(spec$y_num_fmt))
   }
 }
 
@@ -1640,3 +1647,21 @@ graph_gallery_meta <- function(type) {
     list(id = id, label = lbl, full_label = names(ch)[i], svg = graph_svg_icon(id))
   })
 }
+
+# Grouped tables: one panel per level of the first factor, each with its own Y scale (e.g. one panel
+# per sex, or per metabolite measured in different units). The panel title replaces the X tick label.
+panel_split_ok <- function(tbl, spec) identical(tbl$type, "grouped") && isTRUE(spec$panels) &&
+  spec$graph_type %in% c("grouped_dot", "grouped_bar", "grouped_box", "grouped_violin", "interaction")
+panel_split <- function(p, tbl, spec) {
+  if (!panel_split_ok(tbl, spec) || !inherits(p, "ggplot") || !"A" %in% names(p$data)) return(p)
+  p + ggplot2::facet_wrap(ggplot2::vars(.data$A), scales = "free") + ggplot2::labs(x = NULL)
+}
+# applied after apply_theme(): the panel title replaces the X tick label (the axis is flipped with coord_flip)
+panel_split_theme <- function(p, tbl, spec) {
+  if (!panel_split_ok(tbl, spec) || !inherits(p, "ggplot")) return(p)
+  fl <- flip_ok(spec)
+  p + ggplot2::theme(strip.background = ggplot2::element_blank(), strip.text = ggplot2::element_text(face = "bold", size = ggplot2::rel(1)),
+                     axis.text.x = if (fl) NULL else ggplot2::element_blank(), axis.ticks.x = if (fl) NULL else ggplot2::element_blank(),
+                     axis.text.y = if (fl) ggplot2::element_blank() else NULL, axis.ticks.y = if (fl) ggplot2::element_blank() else NULL)
+}
+

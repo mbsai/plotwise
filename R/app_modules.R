@@ -26,13 +26,21 @@ notes_ui <- function(notes) {
     shiny::div(class = paste("pw-check", cl[[notes$level[i]]]), shiny::icon(ic[[notes$level[i]]]), shiny::div(class = "small", notes$text[i]))))
 }
 
-export_ui <- function(id, w = 7, h = 4, pin_id = NULL) shiny::div(class = "d-flex flex-wrap gap-2 align-items-end pw-mod-export",
-  shiny::numericInput(paste0(id, "_w"), "Width (in)", w, min = 2, max = 20, step = 0.5, width = "95px"),
-  shiny::numericInput(paste0(id, "_h"), "Height (in)", h, min = 2, max = 20, step = 0.5, width = "95px"),
-  shiny::sliderInput(paste0(id, "_dpi"), "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE, width = "180px"),
-  shiny::selectInput(paste0(id, "_fmt"), "Format", c(PNG = "png", TIFF = "tiff", PDF = "pdf", SVG = "svg"), width = "90px"),
-  shiny::downloadButton(paste0(id, "_dl"), "Download graph", class = "btn-sm btn-primary mb-3"),
-  if (!is.null(pin_id)) shiny::actionButton(pin_id, "Pin to figure", icon = shiny::icon("thumbtack"), class = "btn-sm btn-outline-secondary mb-3"))
+# Download and pin a module graph. The size and format sit behind "Size and format" so the graph,
+# not its export settings, fills the card (redesign 9 Dec 2026); every input keeps its id.
+export_ui <- function(id, w = 7, h = 4, pin_id = NULL, open_id = NULL) shiny::div(class = "pw-mod-export",
+  shiny::div(class = "d-flex flex-wrap align-items-center gap-2",
+    shiny::downloadButton(paste0(id, "_dl"), "Download graph", class = "btn-sm btn-primary"),
+    if (!is.null(pin_id)) shiny::actionButton(pin_id, "Pin to figure", icon = shiny::icon("thumbtack"), class = "btn-sm btn-outline-secondary"),
+    if (!is.null(open_id)) shiny::actionButton(open_id, "Edit in Graph editor", icon = shiny::icon("pen-ruler"), class = "btn-sm btn-outline-secondary",
+                                               title = "Open this graph's data on the Graph page, with every setting; a link there brings you back"),
+    shiny::tags$details(class = "pw-export-more",
+      shiny::tags$summary("Size and format"),
+      shiny::div(class = "d-flex flex-wrap gap-2 align-items-end mt-2",
+        shiny::numericInput(paste0(id, "_w"), "Width (in)", w, min = 2, max = 20, step = 0.5, width = "96px"),
+        shiny::numericInput(paste0(id, "_h"), "Height (in)", h, min = 2, max = 20, step = 0.5, width = "96px"),
+        shiny::sliderInput(paste0(id, "_dpi"), "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE, width = "180px"),
+        shiny::selectInput(paste0(id, "_fmt"), "Format", c(PNG = "png", TIFF = "tiff", PDF = "pdf", SVG = "svg"), width = "96px")))))
 
 export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
   filename = function() sprintf("%s.%s", name, input[[paste0(id, "_fmt")]] %||% "png"),
@@ -46,7 +54,7 @@ export_handler <- function(input, id, plot_fun, name) shiny::downloadHandler(
 # prefix ends with "_" (e.g. "btp_"); bars = offer bar fills and patterns; sig = significance panel.
 module_style_ui <- function(prefix, palette = "Colour-blind safe (Okabe-Ito)", base_size = 12, bars = FALSE, sig = FALSE, order = FALSE, x_limits = FALSE) {
   bslib::accordion(open = FALSE, class = "mb-2 pw-mod-style",
-    bslib::accordion_panel("Adjust the graph (same options as the Graph page)", icon = shiny::icon("sliders"),
+    bslib::accordion_panel("Adjust the graph", icon = shiny::icon("sliders"),
       bslib::accordion(open = FALSE, multiple = TRUE, !!!style_panels(prefix, module = TRUE, palette = palette, base_size = base_size, bars = bars, sig = sig, order = order, x_limits = x_limits))))
 }
 
@@ -857,6 +865,7 @@ modules_server <- function(input, output, session, ctx) {
       if (length(r$curves)) shiny::tagList(
         shiny::h5(class = "mt-3", "Standard curves"),
         shiny::p(class = "small text-muted", "Dark band: 95% confidence interval of the line (precision of the efficiency). Light band: 95% prediction interval (precision of a quantity read from the curve). Open circles: levels outside the quantifiable range, not used for the fit."),
+        module_style_ui("qpcs_"),
         preview_output("qp_curve_plot"),
         export_ui("qpc", 9, 3 * ceiling(length(r$curves) / 3)),
         shiny::h6("Limits (provisional, from the dilution series)"),
@@ -875,7 +884,9 @@ modules_server <- function(input, output, session, ctx) {
         shiny::h6("Reproducibility between plates (calibrator, before calibration)"),
         mod_table(r$irc, digits = list(Plates = 0, `SD of Cq between plates` = 2, `CV of quantity between plates (%)` = 1))))
   })
-  qp_curve_obj <- shiny::reactive({ shiny::req(qp$res, length(qp$res$curves)); qpcr_plot_curves(qp$res, list(base_size = 11)) })
+  qp_curve_raw <- shiny::reactive({ shiny::req(qp$res, length(qp$res$curves)); qpcr_plot_curves(qp$res, list(base_size = 11)) })
+  qp_curve_style <- module_style_server(input, output, "qpcs_", shiny::reactive(plot_discrete_levels(qp_curve_raw())))
+  qp_curve_obj <- shiny::reactive(restyle_plot(qp_curve_raw(), qp_curve_style()))   # "Adjust the graph" (R/restyle.R)
   output$qp_curve_plot <- preview_image(qp_curve_obj, input, session, "qpc")
   output$qpc_dl <- export_handler(input, "qpc", qp_curve_obj, "plotwise_qpcr_standard_curves")
 
@@ -895,13 +906,15 @@ modules_server <- function(input, output, session, ctx) {
             if (length(ri$V)) shiny::p(class = "small", shiny::strong("Pairwise variation: "), paste(sprintf("%s = %.3f", names(ri$V), ri$V), collapse = ", "),
               ". Values below 0.15 mean adding another reference gene changes little (Vandesompele et al. 2002)."),
             shiny::p(class = "small text-muted", "Acceptable: geNorm M < 0.5 and CV < 0.25 for similar samples (e.g. one cell line); M < 1 and CV < 0.5 for heterogeneous samples (e.g. tissues, patients) (Hellemans et al. 2007).")),
-          shiny::div(preview_output("qp_ref_plot"), export_ui("qpr", 5, 4))),
+          shiny::div(module_style_ui("qprs_"), preview_output("qp_ref_plot"), export_ui("qpr", 5, 4))),
         if (!is.null(nf)) shiny::div(class = paste("alert small", if (nf$p < r$opts$alpha) "alert-warning" else "alert-success"),
           shiny::strong("Does the normalisation factor change with the treatment? "),
           sprintf("One-way ANOVA on log2 normalisation factor: F(%d, %d) = %.2f, %s; groups differ by up to %.2f-fold. ", nf$df1, nf$df2, nf$F, paste("p", p_eq(nf$p)), nf$fold),
           if (nf$p < r$opts$alpha) "The reference genes may respond to the treatment (or input differed): validate them before trusting small fold changes." else "No evidence that it does.")))
   })
-  qp_ref_obj <- shiny::reactive({ shiny::req(qp$res, qp$res$ref_info); qpcr_plot_refs(qp$res, list(base_size = 12)) })
+  qp_ref_raw <- shiny::reactive({ shiny::req(qp$res, qp$res$ref_info); qpcr_plot_refs(qp$res, list(base_size = 12)) })
+  qp_ref_style <- module_style_server(input, output, "qprs_", shiny::reactive(plot_discrete_levels(qp_ref_raw())))
+  qp_ref_obj <- shiny::reactive(restyle_plot(qp_ref_raw(), qp_ref_style()))
   output$qp_ref_plot <- preview_image(qp_ref_obj, input, session, "qpr")
   output$qpr_dl <- export_handler(input, "qpr", qp_ref_obj, "plotwise_qpcr_reference_genes")
 
@@ -938,12 +951,9 @@ modules_server <- function(input, output, session, ctx) {
       shiny::div(class = "small text-muted mb-2", "Error bars come from the biological replicates on the log scale, so they are asymmetric. Fold change \u00B1 SEM is not offered: it hides the spread of the data and is often computed from technical replicates."),
       module_style_ui("qpe_", bars = TRUE, sig = TRUE, order = TRUE),
       preview_output("qp_expr_plot"),
-      export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4, pin_id = "qpe_pin"),
+      export_ui("qpe", min(12, 3.2 * length(r$targets) + 0.8), 4, pin_id = "qpe_pin", open_id = "qp_send"),
       shiny::div(class = "pw-report small mb-1", id = "qp-legend-now", shiny::uiOutput("qp_legend_now", inline = TRUE)),
       shiny::tags$button(class = "btn btn-sm btn-outline-secondary mb-3", onclick = "pwCopy('qp-legend-now')", shiny::icon("copy"), " Copy legend for this graph"),
-      shiny::div(class = "d-flex gap-2 flex-wrap mb-3",
-        shiny::selectInput("qp_send_gene", NULL, r$targets, width = "160px"),
-        shiny::actionButton("qp_send", "Open this gene in the Graph editor", class = "btn-sm btn-outline-primary", icon = shiny::icon("pen-ruler"))),
       bslib::accordion(open = FALSE,
         bslib::accordion_panel("Group summaries", mod_table(sm, digits = list(n = 0, `Mean log2 NRQ` = 2, `SD log2 NRQ` = 2, `Relative expression` = 2, `95% CI low` = 2, `95% CI high` = 2))),
         bslib::accordion_panel("Normalised relative quantities per sample",
@@ -982,16 +992,17 @@ modules_server <- function(input, output, session, ctx) {
     p <- tryCatch(qp_main_plot(), error = function(e) NULL)
     if (!is.null(p)) ctx$pin_plot("qPCR expression", p, list(source = "module", module = "qpcr"))
   })
+  # Edit in Graph editor: every gene shown, one panel each, as log2 relative quantities with a fold-change
+  # axis (qpcr_handoff()), so the means and CIs are the ones on this page
   shiny::observeEvent(input$qp_send, {
-    r <- qp$res; shiny::req(r, input$qp_send_gene)
-    x <- r$nrq[r$nrq$Gene == input$qp_send_gene & is.finite(r$nrq$NRQ), ]
-    d <- wide_by(signif(x$NRQ, 4), x$Group, levels = levels(droplevels(x$Group)))
-    ctx$load_table(list(type = "column", paired = FALSE, data = d), popup = FALSE, graph = "dot")
-    shiny::updateCheckboxInput(session, "g_y_log", value = TRUE)
-    shiny::updateTextInput(session, "g_title", value = input$qp_send_gene)
-    shiny::updateTextInput(session, "g_y_title", value = sprintf("Relative expression (%s = 1)", r$control))
+    r <- qp$res; shiny::req(r)
+    h <- qpcr_handoff(r, input$qp_plot_genes %||% r$targets, input$qp_error %||% "ci")
+    if (is.null(h)) { shiny::showNotification("Choose at least one gene to show.", type = "warning"); return() }
+    ctx$load_table(h$tbl, popup = FALSE, graph = h$spec$graph_type)
+    if (is.function(ctx$apply_spec)) ctx$apply_spec(h$spec)
+    if (is.function(ctx$came_from)) ctx$came_from("qPCR results", "qpcr", list(qp_tabs = "results"))
     bslib::nav_select("nav", "graph")
-    shiny::showNotification("Loaded the normalised relative quantities (one value per biological replicate). Use the qPCR page for the statistics: it tests log2 values, as MIQE 2.0 recommends.", duration = 10)
+    shiny::showNotification("Opened as log2 relative quantities with a fold-change axis, so the means and 95% CIs match the qPCR page. Significance stays on the qPCR page, which tests log2 values within each gene.", duration = 10)
   })
 
   # ---- Report tab
@@ -1484,6 +1495,7 @@ modules_server <- function(input, output, session, ctx) {
                                     c(t_vals, rep(NA_real_, nmax - length(t_vals))), check.names = FALSE),
                          c(r$prep$control, r$prep$treated))
     ctx$load_table(list(type = "column", paired = FALSE, data = d), popup = FALSE, goal = "compare", graph = "raincloud")
+    if (is.function(ctx$came_from)) ctx$came_from("Propensity score matching", "psm", list(ps_tabs = input$ps_tabs %||% "data"))
     shiny::showNotification("Matched outcome loaded into the main Graph editor.", duration = 6)
   })
 

@@ -374,8 +374,11 @@ if (window.Shiny && typeof Shiny.addCustomMessageHandler === "function") {
 // Works on top of the bslib accordion #graph_acc: a rail shows one section at a time, a search
 // box filters every control by its label, and "Essentials" shows the settings used most often.
 var PW_ESSENTIALS = ["g_title", "g_x_title", "g_y_title", "g_y_min", "g_y_max", "g_palette", "g_base_size", "g_font_family",
-                     "g_legend_pos", "g_show_points", "g_point_size", "g_error", "g_width", "g_height", "g_dpi", "g_format", "dl_plot"];
+                     "g_legend_pos", "g_show_points", "g_point_size", "g_error"];
+// the options of the current graph type always show in Essentials (redesign 9 Dec 2026)
+var PW_TYPE_SECTION = "Options for this graph";
 var pwGsState = { section: "*essentials*" };
+function pwGsHeading(text) { var h = document.getElementById("pw-gs-heading"); if (h) h.textContent = text; }
 
 // Shiny pauses outputs it cannot see (colour pickers, group order...). Showing or hiding parts of
 // the page by changing classes does not tell Shiny, so announce it, as Bootstrap's own panels do.
@@ -416,6 +419,7 @@ function pwGraphSection(section, focusId) {
   var acc = document.getElementById("graph_acc"); if (!acc) return;
   var q = document.getElementById("pw-gs-q"); if (q && !focusId) q.value = "";
   pwGsReset(); pwGsState.section = section; pwGsRail(section);
+  pwGsHeading(section === "*essentials*" ? "Essentials" : section);
   if (section === "*essentials*") { pwGsFilter(function (u) { var i = u.querySelector("[id]") || u; return PW_ESSENTIALS.indexOf(u.id) >= 0 || PW_ESSENTIALS.indexOf(i.id) >= 0 || (u.querySelector("input,select,textarea") && PW_ESSENTIALS.indexOf(u.querySelector("input,select,textarea").id) >= 0); }, true); }
   else {
     var found = false;
@@ -423,6 +427,7 @@ function pwGraphSection(section, focusId) {
     document.querySelectorAll(".pw-gs-essential-extra").forEach(function (e) { e.classList.add("pw-gs-hidden"); });
     if (!found) pwGraphSection("*essentials*");
   }
+  pwSetView(section === "Export" ? "print" : "interactive");   // Export shows the graph at its saved size
   pwVis();
   var sb = acc.closest(".sidebar-content") || acc.closest(".sidebar"); if (sb && !focusId) sb.scrollTop = 0;
   if (focusId) {
@@ -437,7 +442,7 @@ function pwGsFilter(match, essentials) {
   var acc = document.getElementById("graph_acc"); if (!acc) return 0;
   acc.classList.add("pw-gs-filter"); var total = 0;
   pwGsItems().forEach(function (it) {
-    var units = pwGsUnits(it), n = 0, secHit = !essentials && match(null, pwGsTitle(it));
+    var units = pwGsUnits(it), n = 0, secHit = essentials ? pwGsTitle(it) === PW_TYPE_SECTION : match(null, pwGsTitle(it));
     var keep = [];
     units.forEach(function (u) { var ok = pwGsLive(u, it) && (secHit || match(u)); u.classList.toggle("pw-gs-hit", ok && !essentials && !secHit); if (ok) { n++; keep.push(u); } });
     if (!secHit) { var body = it.querySelector(".accordion-body"); if (body) pwGsPrune(body, keep); }   // hide everything that is not a match
@@ -463,7 +468,7 @@ function pwGsPrune(node, keep) {
 function pwGraphSearch(q) {
   q = (q || "").trim().toLowerCase();
   if (!q) { pwGraphSection(pwGsState.section === "*search*" ? "*essentials*" : pwGsState.section); return; }
-  pwGsReset(); pwGsRail("*search*");
+  pwGsReset(); pwGsRail("*search*"); pwGsHeading("Settings matching \u201c" + q + "\u201d");
   document.querySelectorAll(".pw-gs-essential-extra").forEach(function (e) { e.classList.add("pw-gs-hidden"); });
   var words = q.split(/\s+/);
   pwGsFilter(function (u, title) { var t = u ? pwGsUnitText(u) : (title || "").toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }, false);
@@ -496,7 +501,10 @@ function pwViewClass() {
   var v = $("input[name='g_view_mode']:checked").val() || "interactive";
   var card = document.querySelector(".pw-canvas-card"); if (card) { card.classList.toggle("pw-view-print", v === "print"); card.classList.toggle("pw-view-interactive", v !== "print"); }
 }
-function pwSetView(v) { var r = document.querySelector("input[name='g_view_mode'][value='" + v + "']"); if (r) { r.checked = true; $(r).trigger("change"); } }
+// the one-line hint above the interactive graph can be hidden for good (kept in this browser only)
+function pwHideHint() { try { localStorage.setItem("pw-hint-iv", "1"); } catch (e) {} document.body.classList.add("pw-hint-hidden"); }
+$(function () { try { if (localStorage.getItem("pw-hint-iv") === "1") document.body.classList.add("pw-hint-hidden"); } catch (e) {} });
+function pwSetView(v) { var r = document.querySelector("input[name='g_view_mode'][value='" + v + "']"); if (r && !r.checked) { r.checked = true; $(r).trigger("change"); } }
 $(document).on("change", "input[name='g_view_mode']", pwViewClass);
 
 // ---- Module sub-sections listed in the sidebar (Drosophila) -------------------------------------------
@@ -572,3 +580,88 @@ window.pwModColOp = function (hot, selection, op) {
   if (!id || !window.Shiny || typeof Shiny.setInputValue !== "function") return;
   Shiny.setInputValue("pw_modgrid_op", { grid: id, op: op, col: colIdx + 1, nonce: Date.now() }, { priority: "event" });
 };
+
+// window height for fitting the interactive graph (redesign 9 Dec 2026)
+(function () {
+  var t = null;
+  function send() { if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue("pw_vh", window.innerHeight); }
+  $(document).on("shiny:connected", send);
+  window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(send, 250); });
+})();
+
+// ---- Start page search (10 Dec 2026): type to list every matching test, graph, assay, lesson, decision
+// and example dataset; arrows move, Enter opens, Escape clears. "/" focuses the box on the Start page.
+(function () {
+  var DATA = null, hits = [], cur = -1;
+  var ORDER = ["Test", "Graph", "Assay", "Analysis", "Module", "Lesson", "Graph guide", "Decision", "Example data"];
+  function data() {
+    if (DATA) return DATA;
+    var el = document.getElementById("pw-search-data");
+    try { DATA = el ? JSON.parse(el.textContent) : []; } catch (e) { DATA = []; }
+    DATA.forEach(function (d) { d._l = (d.l || "").toLowerCase(); d._h = [d.l, d.d, d.w, d.k].join(" ").toLowerCase(); });
+    return DATA;
+  }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function mark(t, words) {
+    var s = esc(t);
+    words.forEach(function (w) { if (w.length < 2) return; s = s.replace(new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"); });
+    return s;
+  }
+  function search(q) {
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return [];
+    var res = [];
+    data().forEach(function (d) {
+      if (!words.every(function (w) { return d._h.indexOf(w) >= 0; })) return;
+      var sc = 0;
+      words.forEach(function (w) { if (d._l.indexOf(w) === 0) sc += 6; else if (d._l.indexOf(" " + w) >= 0) sc += 4; else if (d._l.indexOf(w) >= 0) sc += 3; else sc += 1; });
+      res.push({ d: d, s: sc - ORDER.indexOf(d.k) * 0.01 });
+    });
+    res.sort(function (a, b) { return b.s - a.s; });
+    return res.slice(0, 60).map(function (r) { return r.d; });
+  }
+  function render(q) {
+    var box = document.getElementById("pw-search-results"), inp = document.getElementById("pw-search-q"); if (!box) return;
+    hits = search(q); cur = hits.length ? 0 : -1;
+    if (!q.trim()) { box.hidden = true; box.innerHTML = ""; inp.setAttribute("aria-expanded", "false"); return; }
+    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!hits.length) { box.innerHTML = '<div class="pw-search-none">Nothing matches “' + esc(q) + '”. Try another word, or browse the cards below.</div>'; box.hidden = false; return; }
+    var groups = {}; hits.forEach(function (d, i) { (groups[d.k] = groups[d.k] || []).push(i); });
+    var html = '<div class="pw-search-count">' + hits.length + (hits.length === 60 ? "+" : "") + (hits.length === 1 ? " result" : " results") + "</div>";
+    ORDER.forEach(function (k) {
+      if (!groups[k]) return;
+      var GL = { "Test": "Tests", "Graph": "Graphs", "Assay": "Assays", "Analysis": "Analyses", "Module": "Modules", "Lesson": "Lessons",
+                 "Graph guide": "Graph guides", "Decision": "Decisions", "Example data": "Example datasets" };
+      html += '<div class="pw-search-group">' + esc(GL[k] || k) + "</div>";
+      groups[k].forEach(function (i) { var d = hits[i];
+        html += '<div class="pw-search-item" role="option" id="pw-sr-' + i + '" data-i="' + i + '">' +
+          '<div class="pw-search-label">' + mark(d.l, words) + "</div>" +
+          (d.d ? '<div class="pw-search-desc">' + mark(d.d.length > 140 ? d.d.slice(0, 137) + "…" : d.d, words) + "</div>" : "") + "</div>"; });
+    });
+    box.innerHTML = html; box.hidden = false; inp.setAttribute("aria-expanded", "true"); highlight();
+  }
+  function highlight() {
+    document.querySelectorAll(".pw-search-item").forEach(function (el) { el.classList.toggle("active", +el.getAttribute("data-i") === cur); });
+    var a = document.getElementById("pw-sr-" + cur); if (a) { a.scrollIntoView({ block: "nearest" }); document.getElementById("pw-search-q").setAttribute("aria-activedescendant", a.id); }
+  }
+  function open(i) {
+    var d = hits[i]; if (!d || !window.Shiny) return;
+    Shiny.setInputValue("pw_search_pick", d.a, { priority: "event" });
+    var inp = document.getElementById("pw-search-q"); inp.value = ""; render("");
+  }
+  $(document).on("input", "#pw-search-q", function () { render(this.value); });
+  $(document).on("keydown", "#pw-search-q", function (e) {
+    if (e.key === "ArrowDown" && hits.length) { cur = Math.min(hits.length - 1, cur + 1); highlight(); e.preventDefault(); }
+    else if (e.key === "ArrowUp" && hits.length) { cur = Math.max(0, cur - 1); highlight(); e.preventDefault(); }
+    else if (e.key === "Enter" && cur >= 0) { open(cur); e.preventDefault(); }
+    else if (e.key === "Escape") { this.value = ""; render(""); }
+  });
+  $(document).on("mousedown", ".pw-search-item", function (e) { e.preventDefault(); open(+this.getAttribute("data-i")); });
+  $(document).on("blur", "#pw-search-q", function () { setTimeout(function () { var b = document.getElementById("pw-search-results"); if (b && document.activeElement !== document.getElementById("pw-search-q")) b.hidden = true; }, 150); });
+  $(document).on("focus", "#pw-search-q", function () { if (this.value.trim()) render(this.value); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "/" || e.metaKey || e.ctrlKey) return;
+    var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    var inp = document.getElementById("pw-search-q"); if (inp && inp.offsetParent) { inp.focus(); e.preventDefault(); }
+  });
+})();
+

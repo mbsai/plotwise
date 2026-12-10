@@ -13,7 +13,8 @@ test_that("Graph settings rail matches the accordion sections and Essentials ids
   for (i in ids) expect_true(grepl(sprintf('id="%s"', i), page, fixed = TRUE), info = i)
   expect_match(page, 'id="pw-gs-q"', fixed = TRUE)
   expect_match(page, 'id="pw-type-drawer"', fixed = TRUE)
-  expect_match(page, "Print preview", fixed = TRUE)
+  expect_match(page, 'id="g_view_mode"', fixed = TRUE)                              # hidden; Export switches it
+  expect_match(as.character(graph_controls()), 'id="dl_plot"', fixed = TRUE)        # export is a settings section
   expect_false(grepl('pw-gallery', as.character(graph_controls()), fixed = TRUE))   # the gallery lives above the graph
 })
 

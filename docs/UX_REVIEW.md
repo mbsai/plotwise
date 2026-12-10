@@ -142,3 +142,135 @@ Tests: `tests/testthat/test-ux-phase1.R`. Every rail section must exist as a pan
 - **Merged: Drosophila assays into Model organisms**, at the owner's request. Each fly assay is listed under "Drosophila (fruit fly) assays" and opens the existing workspace at that assay; the workspace's back link returns to Model organisms. There is no separate Start card, and its menu item is hidden.
 - Drosophila now uses a fruit-fly icon (an inline SVG, because Font Awesome has no fly) instead of the bug icon.
 - The page HTML is now rendered once and cached (`cached_page_ui()`). Rendering took about 2 s per request, so repeated requests to "/" (reloads, launcher checks) could keep R busy.
+
+## Modules and Learn: audit (10 Dec 2026)
+
+Checked in the browser at 1440 × 900 (Drosophila lifespan workspace, Open in Graph Editor, Learn → Graphs explained) and in code. For every Drosophila graph, a script drew the graph twice, changing one setting, and compared the drawn layers, labels and theme.
+
+### Which module graphs can be edited
+
+| Module | Graph | "Adjust the graph" panel | Open in the Graph editor |
+|---|---|---|---|
+| Drosophila | lifespan, sleep (DAM), behaviour, metabolism, neurological, development, crosses (7 tabs, 18 assays) | yes, one per tab | lifespan, behaviour, metabolism, neurological; not sleep, development, crosses |
+| Enzyme kinetics | protein assay, progress, kinetics, biophysics | yes (4) | progress, kinetics, biophysics; not protein assay |
+| qPCR | expression | yes | "Open this gene" |
+| qPCR | amplification curves, reference-gene stability | no | no |
+| Batch correction | PCA, variance | yes (2) | no |
+| Propensity matching | histogram, Love plot | yes (2) | "Compare matched outcome" |
+| Advanced analyses, Mouse & rat, Zebrafish | one preview per method (about 36 methods) | **no** | no |
+| Study design | study plot | **no** | no |
+| Sample size | power curve | **no** | no |
+
+What the panel offers in modules: colours (scheme + one colour per group), point size/shape, line thickness, titles, axis limits, X label angle, style, font, size, footnote, legend position and frame, group order (some), bars/patterns and significance offset (some).
+
+Never offered in a module (hidden behind `if (!module)`): annotations and inset, log/reversed/broken Y axis, Y number format, show or hide points, choosing significance pairs, size of labels inside the plot.
+
+Probe result for the 18 Drosophila graphs: title, axis titles, line thickness, colours, Y limit, legend, font size and font change the graph in every case. Point size and shape do nothing on CCRT, viability, bang sensitivity and eye score (no points there). The eye-score plot also ignores colours and line thickness (it colours by score). The lifespan curve ignores point shape.
+
+### Problems found
+
+1. **Legends are hidden by default in every module graph with a panel.** The legend `selectInput` has no `selected`, so it takes the first choice, "Hidden". The builders default to "right", but the input overrides them. Example: the lifespan curve shows three coloured groups with no key.
+2. **No way back from the Graph editor.** `back_link_ui()` only knows the Start sub-pages, so after "Open in Graph Editor" the user has to find the module again through the Modules menu.
+3. **The hand-off rebuilds the graph, and things change on the way.** Lifespan → editor: the confidence bands were on and are off, the X title "Day" becomes "Time", the title and statistics subtitle are dropped, a number-at-risk table appears, and the legend is still hidden. Changes in the editor never reach the module's Excel export or methods.
+4. **The button is hard to find.** On the lifespan tab "Open in Graph Editor" sits about 3,900 px down the page, below the results.
+5. **The panel label is not true.** "Adjust the graph (same options as the Graph page)" offers a subset.
+6. **Raw R number format in Drosophila.** 13 places use `format.pval()` ("p = <2e-16") and write "chi^2", in plot subtitles and in the methods text. The rest of the app uses `fmt_p()` ("p < 0.0001") and χ².
+7. **Copy and type.** Module card headers are in Title Case ("Lifespan / Stress Tally & Survival Models"); the default plot title is bold Title Case ("Drosophila Lifespan Survival Curve").
+
+### Learn
+
+- Lessons and "Ideas behind good graphs" already draw their plots in place.
+- The Graph guide (61 cards) shows only the small icon. "Open with example data" leaves Learn for the Graph page, with no link back.
+- Proposal: draw the selected card's example graph inside the card (one graph, drawn when the card is opened and kept, not all 61, to avoid the page-render CPU problem of 28 Nov). Keep a button to edit it in the Graph editor, with a link back to the card.
+
+### What was changed (owner's choices, 10 Dec 2026: a panel on every graph, a back link, the graph in the Learn card)
+- **Legend:** shown on the right by default in every module panel (`style_panels(module = TRUE)`).
+- **Panel on every module graph.** New Shiny-free `restyle_plot()` (`R/restyle.R`) applies a panel's settings to a finished graph: titles, colours of a discrete scale, axis limits as a zoom, style, font and legend. Point size, shape and line thickness change only once those controls are moved. Added to:
+  - Advanced analyses and Mouse & rat / Zebrafish (one panel for all their methods);
+  - the study-design graph;
+  - the power curve, which also gained Download and Pin;
+  - the qPCR standard-curve and reference-gene graphs.
+  - Checked on all 46 Advanced and organism example graphs.
+- **Back link.** New `came_from` record in `app_server.R`. After Drosophila, enzyme kinetics, qPCR, propensity matching or a Learn card sends a graph to the Graph editor, the Data and Graph pages show "← Back to …". The link reopens the same tab, assay or card.
+- **Hand-off.** "Edit in Graph editor" now sits next to Download graph. The graph's own title, subtitle and axis titles travel with it. Kaplan-Meier bands, censor marks and the risk table are carried over (`apply_spec_to_inputs` now sets `km_*`).
+- **Text.**
+  - The panel is called "Adjust the graph".
+  - Module card headers and default graph titles are in sentence case.
+  - Drosophila p values use `p_eq()` ("p < 0.0001") and χ² in subtitles and methods.
+- **Learn.** Each Graph guide card draws its worked example beside the explanation (`learn_graph_example()`; drawn for the open card only, cached per graph). "Edit this graph" links back to the card.
+
+### Follow-up (10 Dec 2026): Edit in Graph editor for Mouse & rat and Zebrafish
+- Each organism result now carries `handoff`: the values the analysis used, as a Plotwise table (`an_handoff_time()`, `an_handoff_units()` in `R/animal.R`).
+  - Over time (body weight % change, tumour volume, GTT/ITT, water-maze daily latency, larval locomotion): a grouped table drawn as one line per animal plus group means.
+  - One value per animal or unit (rotarod, plus maze / open field, rates, per-larva measures): a column table drawn as a dot plot.
+  - FET: an XY table drawn as a dose-response curve.
+- The editor's grouped tables need 2+ values in every group × time cell. Time points where a group has fewer animals left (tumour end point) are left out of the editor copy only.
+- The FET copy is drawn with the Graph page's 4-parameter curve. The module's LC50 comes from a binomial model, so the two curves can differ slightly.
+- Advanced analyses methods have no hand-off (their graphs are model outputs, not a table layout).
+
+## Enzyme kinetics & protein assays: audit (10 Dec 2026)
+
+Checked in the browser at 1440 × 900 (all four tabs with their examples) and in code.
+
+### Function and correctness
+1. **No confidence intervals.** Km, Vmax, Tm, Ea and Mw are reported as estimate ± SE only (no 95% CI anywhere in `R/biochem.R`). Kinetics papers usually report 95% CIs.
+2. **No units on the kinetic constants.** The substrate axis reads "Substrate (conc.)" and Km is a bare number; the module never asks for the substrate or velocity unit.
+3. **The Cheng-Prusoff calculator ignores the fit.** Its Km box defaults to 25 µM while the fitted Km on the same card is 0.285. It should start from the fitted Km and its unit.
+4. **"Match your columns (1 of 2 found)" on the module's own example.** The schema counts the Inhibitor column as required for every model, but only the inhibition model uses it.
+5. **The protein assay graph has no Edit in Graph editor button** (progress, kinetics and biophysics have one).
+6. **Labels overlap on the calibration graph** (unknown sample names) and on the Tm graph ("(Folded)", "(Unfolded)" clipped).
+
+### Layout and navigation
+7. **One example list for four tabs.** The sidebar shows "Bradford BSA standard curve" while on Kinetics or Biophysics. Choosing an example switches tabs, which is unexpected. Import and Blank template act on whichever tab is open, which the sidebar does not say.
+8. **Tabs on top, unlike Drosophila and Model organisms** (an assay list in the sidebar). The sidebar description is a run-on list of methods.
+9. **Kinetics tab:** "Step 1 (optional): Extract Initial Velocities (v₀) from Progress Curves" is a collapsed bar above everything. The left card has an empty column under "Kinetic model".
+10. **Plot Templates** mix FPLC, UV-Vis and AlphaFold pLDDT with enzyme work; they are graph presets rather than enzyme analyses.
+
+### Copy and type
+11. Title Case tabs and labels ("Protein Assays & A280", "Normalise to Fraction Native [0..1]", "Cheng-Prusoff IC₅₀ → Kᵢ Converter").
+12. Em-dash titles ("Enzyme Kinetics — Michaelis-Menten", "Melting temperature (Tm) — TgH at pH 6.0", "Residual Diagnostics — …").
+13. Numbers in mixed formats: Ki 4.1667 vs 12.5000 vs 8.3333 (4 decimals, trailing zeros); "R² fit | R² = 0.9994 | RMSE = …" repeats R²; bold "fw-bold" headings.
+
+### Enzyme kinetics: what was changed (owner: all fixes, sidebar list, templates to the gallery; 10 Dec 2026)
+- **Intervals.** `bc_add_ci()` adds 95% Wald intervals (t on the residual df) to every kinetics, inhibition and Tm parameter, and to Ea and Mw. They are checked against `confint()` for the straight-line fits. The Tm label reads "Tm = 77.91 °C (95% CI 76.97 to 78.85)".
+- **Units.** New "Substrate unit" and "Velocity unit" fields. The parameter table has a Unit column (K constants take the substrate unit, Vmax the velocity unit) and the axis titles carry the units. The bundled examples set mM; a blank table or an import clears the units.
+- **Cheng-Prusoff.** Km follows the fitted Km. Ki is shown in the same unit, with 3 significant figures.
+- **Column check.** The Inhibitor column counts only for the inhibition model, so the example reads "1 of 1 found".
+- **Graphs.** The protein assay graph has "Edit in Graph editor". Unknown labels are pushed apart with a white halo. The calibration subtitle runs on two lines. The Tm state labels sit clear of the curve.
+- **Layout.** Analyses are listed in the sidebar (`BC_ITEMS`: protein assay and A280, progress curves, enzyme kinetics, inhibition, Tm, Arrhenius, DLS Debye), as in Drosophila and Model organisms. Each analysis has its own example list. Import and blank table act on the analysis selected (said in the sidebar). The back link returns to the analysis.
+- **Templates.** The Plot Templates tab was removed. Four of its six graphs were already in Start → Choose a plot with the same data: spectrum, dual Y, threshold line and Boltzmann curve fit. The other two are options of existing graphs: points connected by lines with distinct symbols, and bars with a connecting line.
+- **Text.** Sentence-case labels; colons instead of em dashes in titles; "Fraction native".
+
+## Start page search (10 Dec 2026)
+- A search box under the Start heading lists every match while typing, grouped by kind: tests, graphs, assays, analyses, modules, lessons, graph guides, decisions and example datasets (274 items; `start_search_catalogue()` in `R/quick_jump.R`).
+- The catalogue is sent once with the page and filtered in the browser; all typed words must match, and label matches rank first.
+- Keys: arrows move, Enter opens, Escape clears, "/" focuses the box.
+- Opening a result goes straight there (`open_search_item()` in `app_server.R`):
+  - tests and graphs open with example data;
+  - assays and analyses open their workspace;
+  - lessons and graph guides open in Learn;
+  - decisions open in a dialog;
+  - example datasets load.
+
+## Graphs with panels and the Graph editor (10 Dec 2026)
+- **Problem (owner):** Drosophila → Metabolism & body weight → "Edit in Graph editor" opened the raw data on the Data page instead of the graph. The graph has panels (by sex, or by metabolite), and the Graph page could not draw panels. The same fallback hit CAFE and courtship. Sleep (DAM), development/fecundity/Smurf and crosses had no button at all.
+- **Graph page: "Split into panels by the first factor (each with its own Y axis)"**:
+  - for grouped dot, bar, box, violin and interaction graphs (`spec$panels`, `panel_split()` in `R/plots.R`);
+  - included in the exported R script;
+  - also useful on its own.
+- **Drosophila:** `droso_handoff()` (`R/droso_handoff.R`) maps every graph view to a Graph page table:
+  - panels by sex or metabolite → grouped table with panels;
+  - values over time per vial or fly (climbing, CAFE intake, fecundity, development, DAM profiles) → one line per vial or fly;
+  - eye scores → stacked percentage bars;
+  - recovery and latency → cumulative incidence;
+  - cross ratios → observed vs expected bars;
+  - Smurf → means joined by lines;
+  - the actogram and periodogram open as the daily profile, with a note;
+  - the linkage map has no Graph page version and says so.
+- **Error bars** are carried over as the module drew them. `apply_spec_to_inputs()` had been updating the error-bar drop-down as if it were radio buttons, so the setting never applied. Reset had the same bug.
+- **qPCR:**
+  - The expression graph's "Edit in Graph editor" (next to Download) now sends every gene shown, one panel each (`qpcr_handoff()`). It replaces the one-gene-at-a-time selector.
+  - Values go across as log2 relative quantities (control mean = 0), so the editor's means and 95% CIs are the geometric means and CIs of the qPCR page; tested equal to the module's fold changes.
+  - New Y number format "Fold change (values are log2)" labels the axis 1, 2, 4 …
+  - Significance stays on the qPCR page (per-gene tests on log2 values), and a note says so.
+- **Enzyme kinetics:** opening a Lineweaver-Burk or other linear view, or the Tm first derivative, now says that the Graph page draws the fitted curve instead.

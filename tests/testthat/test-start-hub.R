@@ -211,8 +211,10 @@ test_that("Excel-style column helpers rename_table_cols and edit_table_cols pres
 test_that("Server handles inline grid rename/column ops, fixed-aspect Power curve, and clean browser tab title", {
   ui <- app_ui()
   html <- paste(as.character(ui), collapse = "\n")
-  expect_match(html, "Rename columns (sidebar)", fixed = TRUE)
-  expect_match(html, "Double-click a column header to rename", fixed = TRUE)
+  # column edits live on the table itself (redesign 9 Dec 2026), so the hint names them
+  expect_match(html, "Right-click to add or remove rows and columns", fixed = TRUE)
+  expect_match(html, "double-click a header to rename", fixed = TRUE)
+  expect_false(grepl("Rename columns (sidebar)", html, fixed = TRUE))
 
   # Rendered document <title> contains Plotwise without raw <svg>
   head_html <- paste(as.character(htmltools::renderTags(ui)$head), collapse = "\n")
@@ -245,8 +247,27 @@ test_that("Server handles inline grid rename/column ops, fixed-aspect Power curv
                       pw_power = 80, pw_dropout = 10, ss_sd = 10, ss_diff = 5, ss_m = 1)
     session$flushReact()
     expect_match(as.character(output$power_curve_ui$html), "pw-power-curve-wrap", fixed = TRUE)
-    pc <- output$power_curve
-    expect_match(pc$style, "max-width:650px", fixed = TRUE)
-    expect_match(pc$style, "aspect-ratio:680/380", fixed = TRUE)
+    pc <- output$power_curve   # drawn at the export size (Size and format), so the preview keeps that shape
+    session$setInputs(pwc_w = 6.8, pwc_h = 3.8); session$flushReact(); pc <- output$power_curve
+    expect_match(pc$style, "max-width:653px", fixed = TRUE)
+    expect_match(pc$style, "aspect-ratio:6.8/3.8", fixed = TRUE)
   }))
+})
+
+test_that("the Start page search lists every kind of item, and each opens something real", {
+  x <- start_search_catalogue()
+  kinds <- vapply(x, `[[`, "", "k")
+  expect_true(all(c("Test", "Graph", "Module", "Assay", "Analysis", "Lesson", "Graph guide", "Decision", "Example data") %in% kinds))
+  acts <- vapply(x, `[[`, "", "a"); expect_false(any(duplicated(acts)))
+  key <- function(p) sub(paste0("^", p, ":"), "", acts[startsWith(acts, paste0(p, ":"))])
+  expect_true(all(key("test") %in% names(TESTS)))
+  expect_true(all(key("plot") %in% names(plot_gallery_start_lookup())))
+  expect_true(all(key("adv") %in% names(ADV_METHODS)))
+  expect_true(all(key("bc") %in% names(BC_ITEMS)))
+  expect_true(all(key("lesson") %in% names(LESSONS)))
+  expect_true(all(key("ex") %in% names(EXAMPLES)))
+  expect_true(all(key("dec") %in% names(DECISION_TOPICS)))
+  html <- as.character(start_search_ui())
+  expect_match(html, 'id="pw-search-q"', fixed = TRUE)
+  expect_false(grepl("</script>.*</script>", sub('<script id="pw-search-data"', "", html)))   # no early script close inside the data
 })

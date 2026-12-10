@@ -54,7 +54,8 @@ app_server <- function(input, output, session) {
   }
   apply_spec_to_inputs <- function(st) {
     if (is.null(st) || !is.list(st)) return(invisible())
-    for (k in intersect(c("error", "center", "fill_style", "sig_style", "outline_mode", "title_align", "caption_align", "hm_label_align",
+    if (!is.null(st$error)) shiny::updateSelectInput(session, "g_error", selected = st$error)   # a drop-down, not radio buttons
+    for (k in intersect(c("center", "fill_style", "sig_style", "outline_mode", "title_align", "caption_align", "hm_label_align",
                           "legend_layout", "legend_align", "legend_box", "sp_colour", "hm_triangle", "fo_sort",
                           "panel_border", "panel_bg", "waterfall_mode", "dumbbell_sort", "parallel_scale", "thresh_preset"), names(st)))
       shiny::updateRadioButtons(session, paste0("g_", k), selected = st[[k]])
@@ -72,10 +73,10 @@ app_server <- function(input, output, session) {
     if (!is.null(st$legend_text_scale)) shiny::updateSliderInput(session, "g_legend_text_scale", value = round(as.numeric(st$legend_text_scale) * 100))
     if (!is.null(st$sig_spacing)) shiny::updateSliderInput(session, "g_sig_spacing", value = as.numeric(st$sig_spacing))
     if (!is.null(st$sig_offset))  shiny::updateSliderInput(session, "g_sig_offset",  value = round(as.numeric(st$sig_offset) * 100))
-    for (k in intersect(c("flip", "show_points", "show_values", "bold_titles", "bold_axis_text", "show_caption", "legend_title",
+    for (k in intersect(c("flip", "panels", "show_points", "show_values", "bold_titles", "bold_axis_text", "show_caption", "legend_title",
                           "y_log", "x_log", "y_reverse", "x_reverse", "y_from_zero", "ridge_median", "sig_show", "sig_hide_ns", "sig_custom",
                           "minor_ticks", "legend_frame", "vary_shapes", "custom_linetypes", "bar_connect", "err_upper", "bar_sig_shade",
-                          "ba_mean", "rm_numeric_x",
+                          "ba_mean", "rm_numeric_x", "km_ci", "km_censor", "km_risk", "km_median",
                           "peak_auto", "peak_arrow", "curve_drop_mid", "curve_eq_box"), names(st)))
       shiny::updateCheckboxInput(session, paste0("g_", k), value = isTRUE(st[[k]]))
     for (k in intersect(c("palette", "theme", "font_family", "grid", "aspect", "legend_pos", "y_num_fmt", "x_num_fmt", "ref_linetype",
@@ -137,7 +138,7 @@ app_server <- function(input, output, session) {
     key <- if (grepl("Mac", session$request$HTTP_USER_AGENT %||% "")) c("\u2318Z", "\u21E7\u2318Z") else c("Ctrl+Z", "Ctrl+Y")
     btn <- function(id, icon, label, n, tip) shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-secondary",
       title = tip, disabled = if (n == 0) NA, onclick = sprintf("Shiny.setInputValue('%s', Date.now(), {priority: 'event'})", id),
-      shiny::icon(icon), " ", label)
+      shiny::icon(icon), shiny::span(class = "pw-undo-label", paste0(" ", label)))
     shiny::div(class = "pw-undo d-flex gap-1 mb-2",
       btn("pw_undo", "rotate-left", "Undo", nu, sprintf("Undo (%s)%s", key[1], if (nu) paste0(": ", hist$undo[[nu]]$what) else "")),
       btn("pw_redo", "rotate-right", "Redo", nr, sprintf("Redo (%s)%s", key[2], if (nr) paste0(": ", hist$redo[[nr]]$what) else "")))
@@ -210,7 +211,7 @@ app_server <- function(input, output, session) {
     } else if (id == "tune_colors") {
       shiny::updateSelectInput(session, "g_palette", selected = "Colour-blind safe (Okabe-Ito)")
     } else if (id == "export") {
-      bslib::accordion_panel_open("graph_acc", "Size & export")
+      shinyjs::runjs("pwGraphSection('Export');")
     } else if (startsWith(id, "jump_example:")) {
       jump_to_test(sub("jump_example:", "", id), with_example = TRUE)
     } else if (startsWith(id, "jump_plot_example:")) {
@@ -221,6 +222,7 @@ app_server <- function(input, output, session) {
   # ---- start page ------------------------------------------------------------
   load_table <- function(tbl, popup = TRUE, goal = NULL, graph = NULL, preset_test = NULL) {
     from_view(NULL)   # a Start pick sets it again when the page changes; other routes (Quick Jump, import) have no Start page to go back to
+    came_from(NULL)   # a module or Learn hand-off sets it again right after loading
     pw_log("INFO", "table_loaded", shape = pw_table_shape(tbl), sample = popup)
     old_type <- shiny::isolate(rv$tbl$type)
     gr <- graph %||% unname(GRAPH_TYPES[[tbl$type]][1])
@@ -345,8 +347,20 @@ app_server <- function(input, output, session) {
     }
     last_nav(input$nav)
   }, ignoreInit = TRUE)
-  back_link_ui <- function() { v <- from_view(); if (is.null(v)) return(NULL)
+  # A module page or a Learn card that sent its graph to the Graph editor: label, top-level page,
+  # sub-tabs to reselect (navset id = value) and optional JavaScript (e.g. reopen a Learn card).
+  came_from <- shiny::reactiveVal(NULL)
+  set_came_from <- function(label, nav, subs = list(), js = NULL) came_from(list(label = label, nav = nav, subs = subs, js = js))
+  back_link_ui <- function() {
+    cf <- came_from()
+    if (!is.null(cf)) return(shiny::div(class = "pw-backbar",
+      shiny::actionLink("back_to_origin", shiny::span(shiny::icon("arrow-left"), sprintf(" Back to %s", cf$label)))))
+    v <- from_view(); if (is.null(v)) return(NULL)
     shiny::div(class = "pw-backbar", shiny::actionLink("back_to_start_view", shiny::span(shiny::icon("arrow-left"), sprintf(" Back to %s", START_VIEW_LABELS[[v]])))) }
+  shiny::observeEvent(input$back_to_origin, { cf <- came_from(); shiny::req(cf)
+    bslib::nav_select("nav", cf$nav)
+    for (k in names(cf$subs)) bslib::nav_select(k, cf$subs[[k]])
+    if (length(cf$js)) shinyjs::runjs(cf$js) })
   output$back_to_start_data <- shiny::renderUI(back_link_ui())
   output$back_to_start_graph <- shiny::renderUI(back_link_ui())
   keep_start_view <- shiny::reactiveVal(FALSE)     # the Back link opens a Start sub-page, not the Start home
@@ -367,7 +381,45 @@ app_server <- function(input, output, session) {
     x <- input$start_pick_plot
     shiny::req(is.list(x), is.character(x$key), length(x$key) == 1L, nzchar(x$key))
     jump_to_plot(x$key, with_example = isTRUE(x$example))
+    if (identical(x$from, "learn"))   # opened from Learn: the Graph page links back to the same card
+      set_came_from("Graphs explained", "learn", list(learn_tabs = "graphs", lg_tabs = "guide"),
+                    sprintf("Shiny.setInputValue('lg_pick', '%s', {priority: 'event'});", x$key))
   })
+  # ---- Start page search: open whatever was picked (catalogue: start_search_catalogue()) ------------------
+  js_set <- function(id, val, delay = 0) sprintf("setTimeout(function(){ Shiny.setInputValue('%s', '%s', {priority: 'event'}); }, %d);", id, val, delay)
+  open_search_item <- function(a) {
+    kind <- sub(":.*$", "", a); key <- sub("^[a-z]+:", "", a)
+    pw_log("INFO", "start_search", target = a)
+    switch(kind,
+      test = jump_to_test(key, with_example = TRUE),
+      plot = jump_to_plot(key, with_example = TRUE),
+      mod = jump_to_test(a),
+      adv = {
+        m <- ADV_METHODS[[key]]; shiny::req(m)
+        if (!is.null(m$workspace)) {   # e.g. Drosophila assays and propensity matching have their own page
+          ws <- strsplit(m$workspace, ":", fixed = TRUE)[[1]]; bslib::nav_select("nav", ws[1])
+          if (length(ws) > 1 && ws[1] == "drosophila") bslib::nav_select("dr_tabs", ws[2])
+        } else if (m$family %in% ANIMAL_FAMILIES) {
+          org <- names(Filter(function(o) m$family %in% (o$families %||% character()), ANIMAL_ORGS))[1] %||% "mouse"
+          bslib::nav_select("nav", "animal")
+          shinyjs::runjs(paste0(js_set("anm_org", org), js_set("anm_method", key, 600)))
+        } else {
+          bslib::nav_select("nav", "advanced"); shiny::updateSelectInput(session, "adv_method", selected = key)
+        }
+      },
+      dr = { bslib::nav_select("nav", "drosophila"); bslib::nav_select("dr_tabs", key)
+        shinyjs::runjs(sprintf("setTimeout(function(){ var b = Array.prototype.find.call(document.querySelectorAll('.pw-mod-nav-item[data-value=\"%s\"]'), function (x) { return /dr_tabs/.test(x.getAttribute('onclick') || ''); }); if (b) pwModNav('dr_tabs', '%s', b); }, 300);", key, key)) },
+      bc = { bslib::nav_select("nav", "biochem"); shinyjs::runjs(js_set("bc_item_pick", key, 300)) },
+      lesson = { bslib::nav_select("nav", "learn"); bslib::nav_select("learn_tabs", "Lessons"); bslib::nav_select("learn_lesson", key) },
+      guide = { bslib::nav_select("nav", "learn"); bslib::nav_select("learn_tabs", "graphs"); bslib::nav_select("lg_tabs", "guide")
+        shinyjs::runjs(paste0(js_set("lg_pick", key, 300), "setTimeout(function(){ Shiny.setInputValue('lg_go_guide', Date.now(), {priority: 'event'}); }, 500);")) },
+      dec = shiny::showModal(shiny::modalDialog(title = DECISION_TOPICS[[key]]$title, easyClose = TRUE, size = "m",
+        decision_topic_ui(key), footer = shiny::modalButton("Close"))),
+      ex = load_example(key),
+      NULL)
+  }
+  shiny::observeEvent(input$pw_search_pick, open_search_item(input$pw_search_pick))
+
   shiny::observeEvent(input$open_quick_jump, {
     shiny::showModal(shiny::modalDialog(
       title = shiny::span(shiny::icon("bolt"), " Quick Jump to any test or tool"),
@@ -472,11 +524,12 @@ app_server <- function(input, output, session) {
       "No table yet. ", shiny::actionLink("goto_start", "Choose a table type on the Start page.")))
     t <- TABLE_TYPES[[rv$tbl$type]]
     e <- if (!is.null(rv$tbl$example)) EXAMPLES[[rv$tbl$example]]
-    shiny::div(shiny::span(class = "badge bg-primary", paste(t$label, "table")),
-               shiny::p(class = "small text-muted mt-1", t$what),
-               if (!is.null(e)) shiny::div(class = "alert alert-light small p-2",
-                 shiny::strong("Example: "), e$label, shiny::br(), e$what,
-                 shiny::div(class = "fst-italic mt-1", "Source: ", e$source)))
+    shiny::div(shiny::div(class = "pw-table-kind", paste(t$label, "table")),
+               shiny::p(class = "pw-side-note", t$what),
+               if (!is.null(e)) shiny::tags$details(class = "pw-example-note",
+                 shiny::tags$summary(shiny::span(class = "text-muted", "Example: "), e$label),
+                 shiny::p(class = "mb-1", e$what),
+                 shiny::p(class = "mb-0 text-muted", "Source: ", e$source)))
   })
   shiny::observeEvent(input$goto_start, {
     bslib::nav_select("start_views", "home")
@@ -973,9 +1026,9 @@ app_server <- function(input, output, session) {
     if (is.null(r)) return(bslib::card(class = "pw-placeholder", bslib::card_body(
       shiny::icon("chart-line", class = "fa-2x text-muted"),
       shiny::p(class = "text-muted mt-2", "Results will appear here. Each one includes a plain-language summary and a ready-to-use sentence for your report."))))
-    verdict <- if (is.na(r$p)) NULL else if (isTRUE(r$significant))
-      shiny::span(class = "badge bg-success fs-6", paste("Significant \u00b7", p_phrase(r$p)))
-      else shiny::span(class = "badge bg-secondary fs-6", paste("Not significant \u00b7", p_phrase(r$p)))
+    verdict <- if (is.na(r$p)) NULL else   # quiet marker: a coloured dot and plain text; the headline tile carries the result
+      shiny::span(class = paste("pw-verdict", if (isTRUE(r$significant)) "is-sig" else "not-sig"),
+                  if (isTRUE(r$significant)) "Significant" else "Not significant", shiny::span(class = "pw-verdict-p", p_phrase(r$p)))
     tiles <- result_headline(r, rv$tbl)
     shiny::tagList(
       if (length(tiles)) shiny::div(class = "pw-headline", lapply(tiles, function(tile)
@@ -1000,7 +1053,6 @@ app_server <- function(input, output, session) {
       ),
       bslib::card(
         bslib::card_header(shiny::span(shiny::icon("comment-dots"), " Interpretation and reporting")),
-        combo_why_ui(r$test, rv$tbl, compact = TRUE, opts = rv$last_run$opts %||% list()),
         shiny::h6("What this means"),
         shiny::tags$ul(class = "pw-summary", lapply(r$summary, shiny::tags$li)),
         if (!is.null(r$effect)) shiny::p(class = "small", help_tip("Effect size"), " ",
@@ -1064,7 +1116,7 @@ app_server <- function(input, output, session) {
       shiny::updateNumericInput(session, "g_height", value = h)
       if (input$g_graph_type == "corr_heatmap") shiny::updateNumericInput(session, "g_width", value = h + 1)
       rv$g_auto_size <- TRUE
-      shiny::showNotification(sprintf("Graph size increased to fit %d variables (Size & export).", k), duration = 4)
+      shiny::showNotification(sprintf("Graph size increased to fit %d variables (change it under Export).", k), duration = 4)
     }
   }, ignoreInit = TRUE)
 
@@ -1432,7 +1484,7 @@ app_server <- function(input, output, session) {
     n <- length(group_names())
     npat <- if (identical(input$g_fill_style, "pattern")) length(tryCatch(colour_groups(rv$tbl), error = function(e) character())) else 0
     s <- c(style_spec_from(input, "g_", n, npat), list(
-      graph_type = input$g_graph_type, flip = input$g_flip, error = input$g_error, center = input$g_center,
+      graph_type = input$g_graph_type, flip = input$g_flip, panels = isTRUE(input$g_panels), error = input$g_error, center = input$g_center,
       show_points = input$g_show_points, show_values = input$g_show_values,
       label_repel = input$g_label_repel, label_scale = (input$g_label_scale %||% 100) / 100,
       hm_label_align = input$g_hm_label_align, y_log = input$g_y_log, y_reverse = input$g_y_reverse, y_from_zero = input$g_y_from_zero,
@@ -1524,7 +1576,8 @@ app_server <- function(input, output, session) {
 
   output$iplot <- shiny::renderPlot(highlight_point(plot_obj(), pmap(), rv$sel_point, spec()), res = 96, height = function() {
     w <- session$clientData$output_iplot_width %||% 640; s <- spec()
-    round(max(260, min(620, w * s$height / s$width)))
+    avail <- (input$pw_vh %||% 900) - 250            # fit the window: navbar, canvas header, hint and padding
+    round(max(260, min(720, avail, w * s$height / s$width)))
   })
 
   # Selections are keys: "all", "col:<group>", "a:<A>", "ab:<A>||<B>", "row:<label>",
@@ -1738,7 +1791,7 @@ app_server <- function(input, output, session) {
     if (!table_ok()) return(shiny::div(class = "alert alert-warning", "Fix the data problems on the Data page first."))
     if (rv$tbl$type == "column" && is.null(rv$result))
       return(shiny::div(class = "alert alert-light small", shiny::icon("circle-info"),
-        " Tip: run an analysis first and significance stars are added to this graph automatically."))
+        " Run an analysis first and its significance brackets appear on this graph."))
     NULL
   })
 
@@ -1749,7 +1802,7 @@ app_server <- function(input, output, session) {
     if (input$nav == "graph" && !rv$graph_seen && !is.null(rv$tbl)) {
       rv$graph_seen <- TRUE
       show_next("Make it publication-ready",
-                "Pick a journal preset or fine-tune controls on the left. Switch to 'Print size (100%)' to check exact export dimensions.",
+                "Pick a journal preset or change the settings on the left. Print preview shows the graph exactly as it will be exported.",
                 next_steps_after_graph(), page = "graph")
     }
   })
@@ -1775,7 +1828,8 @@ app_server <- function(input, output, session) {
 
   shiny::observeEvent(input$g_reset, {
     d <- default_spec(rv$tbl$type %||% "column")
-    for (k in c("error", "center", "fill_style", "sig_style", "outline_mode", "panel_border", "panel_bg", "title_align",
+    shiny::updateSelectInput(session, "g_error", selected = d$error)
+    for (k in c("center", "fill_style", "sig_style", "outline_mode", "panel_border", "panel_bg", "title_align",
                 "waterfall_mode", "dumbbell_sort", "parallel_scale")) shiny::updateRadioButtons(session, paste0("g_", k), selected = d[[k]])
     for (k in c("point_size", "point_alpha", "point_stroke", "jitter", "bar_width", "bar_alpha", "line_width", "err_width", "base_size", "x_angle", "sig_size",
                 "gap_title_x", "gap_title_y", "gap_ticks", "gap_legend", "ridge_overlap", "loess_span"))
@@ -1795,7 +1849,7 @@ app_server <- function(input, output, session) {
     shiny::updateSliderInput(session, "g_legend_text_scale", value = 100); shiny::updateCheckboxInput(session, "g_legend_title", value = TRUE)
     shiny::updateSliderInput(session, "g_sig_offset", value = 0); shiny::updateSliderInput(session, "g_sig_spacing", value = 1)
     shiny::updateSliderInput(session, "g_axis_title_scale", value = 100); shiny::updateSliderInput(session, "g_axis_text_scale", value = 100)
-    for (k in c("flip", "show_points", "show_values", "bold_titles", "bold_axis_text", "y_log", "x_log", "y_reverse", "x_reverse",
+    for (k in c("flip", "panels", "show_points", "show_values", "bold_titles", "bold_axis_text", "y_log", "x_log", "y_reverse", "x_reverse",
                 "y_from_zero", "sig_show", "sig_hide_ns", "sig_custom", "fit_line", "fit_ci", "ellipses", "point_labels", "y_break"))
       shiny::updateCheckboxInput(session, paste0("g_", k), value = d[[k]])
     for (k in c("palette", "theme", "font_family", "grid", "aspect", "legend_pos", "y_num_fmt", "x_num_fmt", "ref_linetype"))
@@ -2361,29 +2415,29 @@ app_server <- function(input, output, session) {
     r <- power_res()
     if (!is.null(r$error) || is.null(r$curve)) return(NULL)
     bslib::card(bslib::card_header("How power changes with sample size"),
-                shiny::div(class = "pw-power-curve-wrap", shiny::imageOutput("power_curve", height = "auto")))
+                module_style_ui("pwcs_"),
+                shiny::div(class = "pw-power-curve-wrap", preview_output("power_curve")),
+                export_ui("pwc", 6.8, 3.8, pin_id = "pwc_pin"))
   })
-
-  # Drawn at a fixed 6.8 x 3.8 in (680:380) aspect ratio and capped at 650px wide so
-  # resizing the window scales proportionally without horizontal stretching.
-  output$power_curve <- shiny::renderImage({
+  power_plot_raw <- shiny::reactive({
     r <- power_res(); shiny::req(is.null(r$error), r$curve)
     d <- r$curve[is.finite(r$curve$n), ]
     nn <- if (!is.null(r$power)) r$p$n else r$groups[[1]]
     lab <- names(r$groups)[1]
-    p <- ggplot2::ggplot(d, ggplot2::aes(n, power)) +
+    ggplot2::ggplot(d, ggplot2::aes(n, power)) +
       ggplot2::geom_hline(yintercept = 0.8, linetype = 2, colour = "grey50") +
       ggplot2::geom_line(linewidth = 1, colour = "#254EDB") +
       ggplot2::geom_vline(xintercept = nn, colour = "#D55E00") +
       ggplot2::annotate("label", x = nn, y = 0.1, label = paste("n =", nn), colour = "#D55E00") +
       ggplot2::scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
       ggplot2::coord_cartesian(xlim = c(0, max(nn * 2, stats::quantile(d$n, 0.9, na.rm = TRUE)))) +
-      ggplot2::labs(x = paste("Sample size \u2014", tolower(lab)), y = "Power") + ggplot2::theme_classic(base_size = 13)
-    f <- tempfile(fileext = ".png"); pr <- min(3, max(2, session$clientData$pixelratio %||% 2))
-    ggplot2::ggsave(f, p, width = 6.8, height = 3.8, dpi = 96 * pr, device = "png", bg = "white")
-    list(src = f, contentType = "image/png", alt = "Power curve",
-         style = "width:100%;max-width:650px;height:auto;aspect-ratio:680/380;display:block;")
-  }, deleteFile = TRUE)
+      ggplot2::labs(x = paste("Sample size:", tolower(lab)), y = "Power") + ggplot2::theme_classic(base_size = 13)
+  })
+  power_style <- module_style_server(input, output, "pwcs_", shiny::reactive(character()))
+  power_plot_obj <- shiny::reactive(restyle_plot(power_plot_raw(), power_style()))   # "Adjust the graph" (R/restyle.R)
+  output$power_curve <- preview_image(power_plot_obj, input, session, "pwc")
+  output$pwc_dl <- export_handler(input, "pwc", power_plot_obj, "plotwise_power_curve")
+  shiny::observeEvent(input$pwc_pin, pin_panel("Power curve", power_plot_obj(), list(source = "power")))
 
   # ---- experimental design: declaration, analysis level, override -------------------------
   dz <- design_server(input, output, session, rv, list(load_table = load_table, remember = remember, rerun_last = rerun_last))
@@ -2396,7 +2450,7 @@ app_server <- function(input, output, session) {
       rv$tbl$prep_log <- rbind(rv$tbl$prep_log, log); rv$result <- NULL; refresh_grid() }))
 
   # ---- specialised modules (qPCR, batch correction, enzyme kinetics & protein assays) ------
-  modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
+  modules_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, came_from = set_came_from, apply_spec = apply_spec_to_inputs))
   learn_server(input, output, session, list(load_example = function(id) load_example(id)))
   learn_graphs_server(input, output, session)
   shiny::observeEvent(input$g_about, {
@@ -2411,10 +2465,10 @@ app_server <- function(input, output, session) {
           onclick = sprintf("Shiny.setInputValue('lg_idea', '%s', {priority: 'event'})", i), shiny::icon("lightbulb"), " ", GRAPH_IDEAS[[i]]$title)),
         shiny::modalButton("Close"))))
   })
-  biochem_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs))
-  drosophila_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs))
-  advanced_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
-  animal_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel))
+  biochem_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
+  drosophila_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
+  advanced_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, load_table = load_table, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
+  animal_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, load_table = load_table, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
 }
 
 # small helpers for rendering tables/checks -------------------------------------------

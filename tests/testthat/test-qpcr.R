@@ -350,3 +350,19 @@ test_that("groups from replicate-numbered sample names need a separator", {
   expect_null(qpcr_group_from_names(c("WT1", "WT2", "KO1", "KO2")))
   expect_null(qpcr_group_from_names(c("A_1", "B_1")))               # nothing merges
 })
+
+test_that("Edit in Graph editor sends log2 quantities whose means equal the qPCR fold changes", {
+  s <- qpcr_standardise(qpcr_example())
+  r <- run_qpcr(s, list(refs = c("ACTB", "GAPDH", "RPL13A"), control = "Control"))
+  h <- qpcr_handoff(r)
+  expect_equal(h$tbl$type, "grouped"); expect_true(isTRUE(h$spec$panels)); expect_equal(h$spec$y_num_fmt, "fold_log2")
+  expect_length(validate_table(h$tbl), 0)
+  m <- tapply(h$tbl$data$Value, paste(h$tbl$data$Gene, h$tbl$data$Group), mean)
+  ref <- stats::setNames(r$summary$`Relative expression`, paste(r$summary$Gene, r$summary$Group))
+  expect_equal(as.numeric(2^m[names(ref)]), as.numeric(ref), tolerance = 1e-8)
+  p <- build_plot(h$tbl, utils::modifyList(default_spec("grouped"), h$spec))
+  expect_s3_class(p$facet, "FacetWrap")
+  # one gene: a column table titled with the gene
+  h1 <- qpcr_handoff(r, "DNAJB1"); expect_equal(h1$tbl$type, "column"); expect_equal(h1$spec$title, "DNAJB1")
+  expect_equal(fold_log2_labels(c(-1, 0, 1, 3)), c("0.5", "1", "2", "8"))
+})

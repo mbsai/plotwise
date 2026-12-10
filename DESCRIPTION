@@ -1,6 +1,6 @@
 Package: plotwise
 Title: Guided Statistics and Publication Graphs for Students and Researchers
-Version: 0.5.0
+Version: 0.5.1
 Authors@R: person("B. S.", "Mukkirla", role = c("aut", "cre"), email = "mbsai.research@gmail.com", comment = c(ORCID = "0009-0006-0531-1838"))
 Description: A point-and-click, rule-guided statistics and graphing tool for
     health-care and biology students. Pick your data layout, get a recommended

@@ -5,7 +5,7 @@ person). It is the single source of truth for where the project stands. When you
 **update the snapshot (section 1) and append to the progress log (section 10)** so the next
 session can pick up without re-reading the history.
 
-Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-integrity improvements); earlier: 25 Nov 2026 (numerical audit: `docs/AUDIT_2026-11-25.md`); earlier: 24 Nov 2026 — prepared for third-party evaluation (`docs/EVALUATION_GUIDE.md`) following addition of the 4-card Start Hub, Visual Plot Gallery (58 graph types), Origin-style Graph Editor controls, Multi-panel Figure Composer, `.plotwise` project archives, Quick Jump (`⌘K`), Enzyme kinetics & protein assays module, and *Drosophila* experimental assays module.
+Last updated: 10 Dec 2026 (0.5.1: UI redesign, editable module graphs, Graph editor hand-offs and panels, Enzyme kinetics rework, Start page search); earlier: 30 Nov 2026 (0.5.0, study design engine).
 
 ---
 
@@ -14,16 +14,16 @@ Last updated: 27 Nov 2026 (Advanced analyses module; AI-free reporting and data-
 | Item | State |
 |---|---|
 | Project | Plotwise: free, open-source guided statistics and publication graphs (R/Shiny in a Tauri 2 desktop shell). No AI in the product |
-| Version | `0.4.0` (`DESCRIPTION`, `desktop/package.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json`) |
+| Version | `0.5.1` (`DESCRIPTION`, `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/Cargo.lock`, `desktop/src-tauri/tauri.conf.json`) |
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
 | Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
-| Branch | `main`, pushed to `origin/main` at `9b46ac1` (v0.4.0); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
+| Branch | `main`, pushed to `origin/main` (0.5.1 commit; see the 10 Dec log entry). No tag or release for 0.5.1 yet; `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
 | Codebase & test baseline | `60` R files (`32,871` lines), `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `61` gallery graphs. Full test results: see the 28 Nov progress-log entry |
-| Latest release | **v0.4.0** (published 29 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.4.0, tag on `9b46ac1`. Built locally like 0.3.0; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.4.0/` and `dist/0.4.0/` |
+| Latest release | **v0.5.0** (published 30 Nov 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.5.0, tag on `3722814`. Built locally like 0.4.0; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.5.0/` and `dist/0.5.0/` |
 | CI | GitHub Actions storage was full (40 old build artifacts, 1.34 GB, over the 500 MB of GitHub Free for private repositories). Deleted all 40 on 28 Nov; the workflow now keeps artifacts 1-3 days (`retention-days`). Billing for minutes is still the owner's to check |
-| Uncommitted files | Everything up to v0.4.0 is committed (`9b46ac1`) except this handoff update. `docs/IMPLEMENTATION_BRIEF.md` **must stay untracked** |
-| Current focus | Study design engine (`docs/STUDY_DESIGN_ENGINE.md`): phases 1-2 built and released in 0.4.0; next phase 3 (analysis chosen from the study description). Package/JSS work: replication script next |
+| Uncommitted files | Everything for 0.5.1 is committed. Untracked on purpose: `docs/IMPLEMENTATION_BRIEF.md` (**must stay untracked**) and `docs/PRESENTATION_NOTES.md` (personal presentation notes; owner to decide) |
+| Current focus | 0.5.1 committed (UI redesign and module graph editing). Next: owner decides on a 0.5.1 release build; package/JSS work (replication script) |
 
 ---
 
@@ -258,6 +258,8 @@ owner says so.**
 7. Internal review against the JSS style guide; submit.
 
 ### B. Software
+- Parked (owner, 30 Nov 2026): optional local AI assistant that fills in "Describe your study" from a plain-language description; see `docs/AI_ASSISTANT_NOTES.md` (Laya candidate, Jev rejected, Plotwise + Dryad CC0 data, training in Google Colab). Do not start without the owner.
+- Parked (owner, 30 Nov 2026): tutorials (in-app task tutorials in Learn first; tours, website and videos later).
 - Rebuild a release with the Linux CFX fix once CI billing works.
 - Roadmap candidates: saved projects; two-way repeated-measures model; multivariable Cox;
   missing-data guidance; translations.
@@ -596,4 +598,102 @@ Template:
 - Tests: new `tests/testthat/test-study-analysis.R` (vs `oneway.test`, direct `nlme::lme` marginal F, `lme4::glmer` + `car::Anova`, `glm`, `MASS::glm.nb`, `survival::coxph`, `emmeans`; exported scripts re-run and give the same coefficients). Full suite: 301 blocks, 6,570 checks, 0 failures/warnings, 9 skips. `R CMD check --as-cran`: 0 errors/warnings, 2 environmental notes (after declaring `.lo`/`.hi` globals).
 - Browser (background tab): chick example -> Save and analyse -> linear mixed model results, graph and methods; Drosophila climbing -> Analyse with your study design -> Data page with the design read correctly -> binomial mixed model.
 - Version 0.5.0; committed, pushed and released (see the next entry for the hash and files).
+- Release 0.5.0: commit `3722814` pushed; installers built locally as for 0.4.0 (macOS universal, Linux in Docker, Windows via cargo-xwin + NSIS 3.09 in `ubuntu:24.04` + `tauri signer sign`); bundles contain the 68 R files (Windows 70 incl. launcher scripts); published v0.5.0 as latest with 10 files incl. `latest.json`; copies in `/Volumes/ExtremeSSD/plotwise_builds/0.5.0/` and `dist/0.5.0/`. Not run on Windows/Linux machines; not code-signed.
+
+### 2026-11-30 — Claude Code (desktop app) — Tutorials and AI assistant discussed, both parked
+- Tutorials: suggested in-app task tutorials in Learn (six worked examples with "Show me" buttons and auto-captured screenshots), page tours, then a pkgdown site and short videos once the repo is public. Owner: later.
+- AI decision models (Laya, Jev): read the systemonemodels.org pages (third-party summaries, not verified against vendor docs). Conclusion: only a local, optional model that fills in the study description for the user to confirm could fit; it must not choose the test. Jev rejected (hosted, closed). Owner chose Plotwise + Dryad (CC0) data and Google Colab for training; parked for later. Notes: `docs/AI_ASSISTANT_NOTES.md` (new).
+- Committed: no.
+
+
+### 2026-12-09 — Claude Code (desktop app) — UI redesign (unslop review)
+- Owner asked for a bigger redesign, with the graph editor first. The coloured Start cards stay, since they mark different starting points. The inspector stays on the left.
+- Graph page:
+  - settings are now one vertical icon rail beside one panel, with the section title and search on top;
+  - "Options for this graph" is at the top of Essentials;
+  - Size & export moved to an Export dialog opened from the canvas header (same input ids);
+  - header: graph type, a neutral view switch, then Pin / Data / Export, with Export the only filled button;
+  - the coloured banner is now a one-line hint that can be dismissed (remembered in localStorage);
+  - the interactive graph fits the window height (`input$pw_vh`).
+- Data sidebar is grouped as Get data / Your table / Design, with undo and redo in the header. The duplicate column buttons were removed (the table's right-click menu does this). The example note folds away, and the empty band above the table is gone.
+- Modules:
+  - one sidebar title style;
+  - the organism switch is an even 2×2 grid;
+  - "Assays" is in sentence case;
+  - graph size and format sit behind "Size and format" next to Download (same ids).
+- Global:
+  - no uppercase or tracked labels;
+  - maximum weight 600;
+  - flat result tiles;
+  - a quiet significance marker (dot + text) instead of the green badge;
+  - whole-number df shown as integers, Welch df with 2 decimals (`display_df`);
+  - the "why these work together" box is no longer repeated in the results;
+  - no italic source text and no em-dash step titles;
+  - explanation boxes are neutral.
+- Changed files: `R/app_ui.R`, `R/app_server.R`, `R/app_modules.R`, `R/app_advanced.R`, `R/format.R`, `inst/www/app.js`, `inst/www/styles.css`.
+- Browser check at 1440 × 900 (background tab): Graph rail, search, Export dialog, Data sidebar, Analyze results, Mouse workspace; no server errors.
+- Tests:
+  - Full suite: 301 blocks, 6,561 passed, 2 failed, 9 skips. Both failures were in `test-start-hub.R`, which expected the removed "Rename columns (sidebar)" button and the old hint text. The test was updated to the new hint.
+  - The UI test files were re-run afterwards: 38 blocks, 2,267 passed, 0 failed.
+- Owner feedback, same day:
+  - Export is now the last rail section, below Annotate (`graph_export_panel()`; same ids). The dialog was removed.
+  - The Interactive / Print preview switch was removed from the header. `g_view_mode` stays as a hidden input: opening Export shows the print preview, and any other section returns to the editable graph. The header Export button and the hint link open the Export section.
+  - The selected-section accent is now a bar in the rail margin, clear of the label.
+  - The grey fill behind the settings (accordion items) was removed.
+  - UI and app tests: 39 blocks, 2,270 passed, 0 failed.
+- Not done: README / `docs/DESIGN.md` / `docs/UX_REVIEW.md` wording on the graph settings and export.
+- Committed: no.
+
+### 2026-12-10 — Claude Code (desktop app) — Modules and Learn: editable graphs, back link, Learn examples
+- Audit (details in `docs/UX_REVIEW.md`, "Modules and Learn"). A script drew every Drosophila graph twice per setting. Findings:
+  - every module legend was hidden by default;
+  - there was no way back from the Graph editor to the module;
+  - the hand-off changed the graph;
+  - the "Open in Graph Editor" button sat about 3,900 px down the page;
+  - Advanced, Mouse/Zebrafish, study, power and two qPCR graphs had no edit panel;
+  - Drosophila text showed "p = <2e-16".
+- Owner chose a panel on every graph, a back link, and the example graph inside each Learn card.
+- Did:
+  - `R/restyle.R` (new): `restyle_plot()` and `plot_discrete_levels()`;
+  - panels on the Advanced/organism, study, power, qPCR curve and reference-gene graphs; the power curve also has Download and Pin;
+  - `came_from` back link from Drosophila, enzyme kinetics, qPCR, matching and Learn;
+  - "Edit in Graph editor" next to Download, carrying titles and KM options;
+  - module legend default "right";
+  - sentence-case headers and titles;
+  - `p_eq()` and χ² in Drosophila;
+  - `learn_graph_example()` with the graph drawn in the card.
+- Changed files: `R/restyle.R` (new), `R/app_ui.R`, `R/app_server.R`, `R/app_modules.R`, `R/app_advanced.R`, `R/app_study.R`, `R/app_drosophila.R`, `R/app_biochem.R`, `R/app_learn.R`, `R/learn_graphs.R`, `R/drosophila.R`, `R/drosophila_extra.R`, `R/biochem.R`, `inst/www/styles.css`, `tests/testthat/test-restyle.R` (new), `tests/testthat/test-start-hub.R`, `docs/UX_REVIEW.md`.
+- Browser (background tab, 1440 × 900):
+  - Drosophila lifespan → Edit in Graph editor → same graph → Back returns to the assay;
+  - the Mouse body-weight panel changes the title;
+  - the Learn Kaplan-Meier card draws its example; Edit this graph → Back returns to the card;
+  - no server errors.
+- Tests: full suite 306 blocks, 6,599 passed, 0 failed, 0 warnings, 9 skips (reference packages not installed).
+- Committed: no.
+- Same day, owner: "Edit in Graph editor" was missing in Mouse & rat and Zebrafish. Each organism result now carries `handoff` (the analysed values as a grouped, column or XY table; `an_handoff_time()` / `an_handoff_units()` in `R/animal.R`); the workspace shows the button and the back link returns to the assay. Test added to `test-animal.R` (all 10 assays give a valid table that draws). Browser: Zebrafish FET and Mouse rotarod round trips. Not committed.
+- Enzyme kinetics audit written (`docs/UX_REVIEW.md`); changes wait for the owner.
+- Enzyme kinetics, owner's choices (all fixes, sidebar list, templates to the gallery):
+  - 95% intervals (`bc_add_ci()`, tested against `confint()`);
+  - substrate and velocity units;
+  - Cheng-Prusoff Km linked to the fit;
+  - Inhibitor column optional except for inhibition;
+  - Edit in Graph editor on the protein assay graph;
+  - readable labels;
+  - analyses listed in the sidebar (`BC_ITEMS`) with their own examples;
+  - Plot Templates tab removed (its graphs are in the plot gallery);
+  - sentence-case text and no em dashes.
+- Start page search (owner): one box listing all tests, graphs, assays, analyses, modules, lessons, graph guides, decisions and example datasets as you type (`start_search_catalogue()`, `start_search_ui()`, `open_search_item()`, JS in `app.js`). Tests added to `test-start-hub.R` and `test-biochem-plots.R`.
+- Browser (background tab): search "rotarod", "survival", "km vmax" → Enter opens Enzyme kinetics on Km/Vmax; intervals, units and Cheng-Prusoff Km shown; no server errors.
+- Committed: no.
+- Tests: full suite 309 blocks, 6,656 passed, 0 failed, 0 warnings, 9 skips (reference packages not installed).
+- Owner: Drosophila Metabolism → Edit in Graph editor opened the Data page (the graph has panels).
+  - New Graph page option "Split into panels" (`panel_split()`).
+  - `droso_handoff()` (new `R/droso_handoff.R`) for every Drosophila graph view; buttons added to DAM, development and crosses.
+  - Error-bar setting now carried over (drop-down bug in `apply_spec_to_inputs()` and Reset fixed).
+  - qPCR "Edit in Graph editor" sends all shown genes as panels of log2 quantities with a new "Fold change (values are log2)" axis format (`qpcr_handoff()`), with means equal to the module's.
+  - Tests: new `test-droso-handoff.R`; additions to `test-qpcr.R`.
+  - Browser: Metabolites (4 panels) and qPCR (2 genes) round trips with back links; no server errors.
+  - Not committed.
+  Full suite: 312 blocks, 6,744 passed, 0 failed, 0 warnings, 9 skips.
+- Release prep 0.5.1 (owner: "commit and push as 0.5.1"): version bumped in DESCRIPTION, package.json/lock, Cargo.toml/lock, tauri.conf.json. `R CMD check --as-cran`: 0 errors, 0 warnings, the same 2 environmental notes. Committed and pushed to `origin/main`; no tag or release built. `docs/PRESENTATION_NOTES.md` left untracked (personal notes).
 

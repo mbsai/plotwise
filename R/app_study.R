@@ -151,6 +151,7 @@ study_server <- function(input, output, session, rv, ctx) {
           tbl_html(ct$means), shiny::strong(class = "small d-block mt-2", "Pairwise comparisons (Tukey-adjusted)"), tbl_html(ct$pairs)),
         shiny::strong(class = "small d-block mt-2", "Checks"), study_checks_ui(r$checks)),
       bslib::nav_panel("Graph", icon = shiny::icon("chart-line"),
+        module_style_ui("stps_"),
         preview_output("study_plot_img"), export_ui("stp", 7, 4.5, pin_id = "stp_pin")),
       bslib::nav_panel("Methods & R script", icon = shiny::icon("file-lines"),
         shiny::div(class = "pw-report small", id = "pw-study-methods", rec$methods),
@@ -161,7 +162,9 @@ study_server <- function(input, output, session, rv, ctx) {
         shiny::tags$ol(class = "pw-refs", lapply(cite(rec$refs), shiny::tags$li)),
         shiny::tags$details(shiny::tags$summary(class = "small", "Show the R script"), shiny::tags$pre(class = "small", rec$script))))
   })
-  study_plot_obj <- shiny::reactive({ r <- sa$res[[study_pick()]]; shiny::req(r, is.null(r$error)); study_plot(rv$tbl$data, r) })
+  study_plot_raw <- shiny::reactive({ r <- sa$res[[study_pick()]]; shiny::req(r, is.null(r$error)); study_plot(rv$tbl$data, r) })
+  study_style <- module_style_server(input, output, "stps_", shiny::reactive(plot_discrete_levels(study_plot_raw())))
+  study_plot_obj <- shiny::reactive(restyle_plot(study_plot_raw(), study_style()))   # "Adjust the graph" (R/restyle.R)
   output$study_plot_img <- preview_image(study_plot_obj, input, session, "stp")
   output$stp_dl <- export_handler(input, "stp", study_plot_obj, "plotwise_study")
   shiny::observeEvent(input$stp_pin, { if (!is.null(ctx$pin_plot)) ctx$pin_plot(sprintf("Study: %s", study_pick()), study_plot_obj(), list(source = "study")) })

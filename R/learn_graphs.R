@@ -633,3 +633,32 @@ graph_concept_index <- function() {
 
 # Every reference key the graph guide uses (for docs/REFERENCES.md)
 graph_concept_refs <- function() unique(c(unlist(lapply(GRAPH_IDEAS, `[[`, "refs")), unlist(lapply(GRAPH_CONCEPTS, `[[`, "refs"))))
+
+# The worked example behind a graph card, drawn with default settings (Learn -> Graphs explained).
+# Uses the same example table, graph type and analysis as "Edit this graph" on the card, so the
+# picture matches what opens on the Graph page. Returns a ggplot, or NULL if it cannot be drawn.
+learn_graph_example <- function(key) {
+  it <- plot_gallery_start_lookup()[[key]]
+  if (is.null(it) || is.null(it$example) || !it$example %in% names(EXAMPLES)) return(NULL)
+  tryCatch({
+    e <- EXAMPLES[[it$example]]
+    tbl <- example_table(it$example)
+    if (identical(it$graph, "roc") && !is.null(tbl$data) && ncol(tbl$data) > 2L) {
+      tbl$data <- tbl$data[, 1:2, drop = FALSE]
+    } else if (isTRUE(it$paired)) {
+      tbl$paired <- TRUE
+    } else if (identical(it$type, "dataset") && it$graph %in% c("pred_prob", "roc_compare") && "Low birth weight" %in% names(tbl$data)) {
+      tbl$roles$outcome <- "Low birth weight"
+    }
+    res <- NULL
+    if (!is.null(it$test) && it$test %in% names(TESTS)) {
+      opts <- list(alpha = 0.05, mu = 0, x_scale = e$preset$dr_scale %||% "auto",
+                   fix_bottom = e$preset$dr_fix_bottom %||% NA_real_, fix_top = NA_real_,
+                   posthoc = "tukey", vol_groups = c("Control", "Treated"),
+                   roc_vars = if (identical(it$test, "roc_compare")) c("Age (years)", "Weight (lb)") else NULL)
+      res <- tryCatch(suppressWarnings(run_analysis_impl(tbl, it$test, opts)), error = function(err) NULL)
+    }
+    spec <- default_spec(tbl$type); spec$graph_type <- it$graph
+    suppressWarnings(build_plot(tbl, spec, res))
+  }, error = function(err) NULL)
+}

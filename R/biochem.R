@@ -2,6 +2,18 @@
 # All functions here are pure R (Shiny-free) and return structured lists plus
 # publication-ready ggplot2 figures styled via Plotwise's apply_theme().
 
+# Analyses listed in the module's sidebar: the page (tab) and mode each opens, and its examples
+BC_ITEMS <- list(
+  assay      = list(label = "Protein assay and A280", icon = "vial", tab = "assay", examples = c("bradford", "bca")),
+  progress   = list(label = "Progress curves (v\u2080)", icon = "stopwatch", tab = "kinetics", examples = "progress"),
+  kinetics   = list(label = "Enzyme kinetics (Km, Vmax)", icon = "chart-line", tab = "kinetics", examples = c("kinetics_mm", "kinetics_hill", "kinetics_sub_inh")),
+  inhibition = list(label = "Inhibition (Ki)", icon = "ban", tab = "kinetics", examples = "kinetics_inh"),
+  tm         = list(label = "Thermal melting (Tm)", icon = "temperature-half", tab = "biophys", mode = "tm", examples = "tm_melt"),
+  arrhenius  = list(label = "Arrhenius (activation energy)", icon = "fire", tab = "biophys", mode = "arrhenius", examples = "arrhenius"),
+  debye      = list(label = "DLS Debye (molecular mass)", icon = "circle-nodes", tab = "biophys", mode = "debye", examples = "debye")
+)
+bc_examples_for <- function(item) { ids <- BC_ITEMS[[item]]$examples %||% unname(BIOCHEM_EXAMPLES); BIOCHEM_EXAMPLES[match(ids, BIOCHEM_EXAMPLES)] }
+
 BIOCHEM_EXAMPLES <- c(
   "Bradford BSA standard curve + unknowns"           = "bradford",
   "BCA nonlinear assay (4PL standard curve)"         = "bca",
@@ -219,6 +231,15 @@ biochem_fit_nls <- function(formula, data, start, lower, upper) {
   )
 }
 
+# 95% confidence interval from an estimate and its standard error with t on the residual df
+# (Wald interval, as reported by most kinetics software; profile intervals can be asymmetric).
+bc_add_ci <- function(tbl, df_resid) {
+  q <- if (is.finite(df_resid) && df_resid > 0) stats::qt(0.975, df_resid) else NA_real_
+  tbl$`95% CI low` <- ifelse(is.finite(tbl$SE), tbl$Estimate - q * tbl$SE, NA_real_)
+  tbl$`95% CI high` <- ifelse(is.finite(tbl$SE), tbl$Estimate + q * tbl$SE, NA_real_)
+  tbl
+}
+
 biochem_nls_coef_table <- function(fit, obs, pred) {
   sm <- tryCatch(suppressWarnings(summary(fit))$coefficients, error = function(e) NULL)
   co <- stats::coef(fit)
@@ -233,7 +254,9 @@ biochem_nls_coef_table <- function(fit, obs, pred) {
     SE        = if (!is.null(sm) && nrow(sm) == length(co)) unname(sm[, "Std. Error"]) else rep(NA_real_, length(co)),
     stringsAsFactors = FALSE
   )
-  list(table = tbl, coefs = co, r2 = r2, rmse = rmse, aic = aic, rss = rss)
+  dfr <- tryCatch(stats::df.residual(fit), error = function(e) NA_real_)
+  tbl <- bc_add_ci(tbl, dfr)
+  list(table = tbl, coefs = co, r2 = r2, rmse = rmse, aic = aic, rss = rss, df = dfr)
 }
 
 # 1. Protein Quantification Assays (Bradford / BCA / Lowry + A280) -------------
@@ -555,7 +578,7 @@ plot_protein_assay <- function(res, spec = NULL, show_unknowns = TRUE, view = c(
                           size = sp$point_size * 1.15, alpha = sp$point_alpha, stroke = sp$point_stroke %||% 0.6)
     return(biochem_finalize_plot(
       p, sp,
-      def_title = "Standard Back-Calculated Recovery QC",
+      def_title = "Back-calculated recovery of the standards (QC)",
       def_sub = sprintf("Bioanalytical 85-115%% acceptance band | %s", res$blank_note),
       def_x = sprintf("Nominal concentration (%s)", res$x_unit),
       def_y = "Back-calculated recovery (%)"
@@ -596,18 +619,23 @@ plot_protein_assay <- function(res, spec = NULL, show_unknowns = TRUE, view = c(
       ggplot2::geom_point(data = unk,
                           ggplot2::aes(x = Interpolated_Conc, y = Corrected_Mean, colour = "Unknowns", shape = "Unknowns"),
                           inherit.aes = FALSE, size = sp$point_size * 1.25, alpha = sp$point_alpha, stroke = sp$point_stroke %||% 0.6) +
+      # unknown names pushed apart, above-left of the curve, with a white halo so they stay readable
       pw_text_repel(data = unk, ggplot2::aes(x = Interpolated_Conc, y = Corrected_Mean, label = Name),
-                               inherit.aes = FALSE, size = (sp$base_size %||% 13) * 0.27, colour = cols[["Unknowns"]],
-                               seed = 1, max.overlaps = Inf, show.legend = FALSE)
+                               inherit.aes = FALSE, size = (sp$base_size %||% 13) * 0.25, colour = cols[["Unknowns"]],
+                               seed = 1, max.overlaps = Inf, show.legend = FALSE, box.padding = 0.5, point.padding = 0.3,
+                               min.segment.length = 0, segment.colour = "grey60", segment.size = 0.3,
+                               nudge_x = -0.06 * diff(range(res$standards$Concentration %||% unk$Interpolated_Conc, na.rm = TRUE)),
+                               nudge_y = 0.06 * diff(range(unk$Corrected_Mean, res$standards$Mean_Signal %||% numeric(), na.rm = TRUE)),
+                               bg.colour = "white", bg.r = 0.12)
   }
-  sub_txt <- sprintf("%s fit | R\u00B2 = %.4f | RMSE = %.4f | %s",
-                     toupper(res$method), res$r2 %||% NA_real_, res$rmse %||% NA_real_, res$blank_note)
+  meth <- c(linear = "Linear", "4pl" = "4-parameter logistic", quadratic = "Quadratic")[[res$method]] %||% res$method
+  sub_txt <- sprintf("%s fit: R\u00B2 = %.4f, RMSE = %.3g\n%s", meth, res$r2 %||% NA_real_, res$rmse %||% NA_real_, res$blank_note)
   p <- p +
     ggplot2::scale_colour_manual(values = cols, name = NULL) +
     ggplot2::scale_shape_manual(values = c(Standards = sh_std, Unknowns = sh_unk), name = NULL)
   biochem_finalize_plot(
     p, sp,
-    def_title = "Protein Standard Calibration Curve",
+    def_title = "Protein standard calibration curve",
     def_sub = sub_txt,
     def_x = sprintf("Concentration (%s)", res$x_unit),
     def_y = res$y_label
@@ -723,7 +751,7 @@ plot_progress_curves <- function(df, t_min = NULL, t_max = NULL, time_col = 1,
   p <- p + ggplot2::scale_colour_manual(values = cols, name = NULL)
   biochem_finalize_plot(
     p, sp,
-    def_title = "Enzyme Reaction Progress Curves",
+    def_title = "Enzyme reaction progress curves",
     def_sub = if (has_win && isTRUE(show_tangents)) sprintf("Shaded linear initial-velocity window [%.3g, %.3g] with OLS tangents", t_min, t_max) else "",
     def_x = names(df)[time_col],
     def_y = y_label
@@ -820,7 +848,7 @@ fit_kinetics_1series <- function(long, model, e_tot = NA_real_) {
       extra_rows <- rbind(extra_rows, data.frame(Parameter = paste0("kcat/", km_nm),
                                                  Estimate = kcat / res$coefs[[km_nm]], SE = NA_real_, stringsAsFactors = FALSE))
     }
-    res$table <- rbind(res$table, extra_rows)
+    res$table <- rbind(res$table, bc_add_ci(extra_rows, res$df))
   }
   list(fit = fit_sel, model = model, mm_fit = mm_fit, stats = res, compare = cmp, fitted = pred)
 }
@@ -901,7 +929,7 @@ fit_kinetics_inhibition <- function(long, inh_type = "auto") {
 # Fit enzyme kinetics (Michaelis-Menten, Hill, substrate inhibition, or global inhibition)
 run_enzyme_kinetics <- function(df, model = c("mm", "hill", "substrate_inh", "inhibition"),
                                 inh_type = c("auto", "competitive", "noncompetitive", "uncompetitive", "mixed"),
-                                e_tot = NA_real_) {
+                                e_tot = NA_real_, s_unit = "", v_unit = "") {
   model <- match.arg(model)
   inh_type <- match.arg(inh_type)
   need_inh <- (model == "inhibition")
@@ -913,6 +941,12 @@ run_enzyme_kinetics <- function(df, model = c("mm", "hill", "substrate_inh", "in
                  else factor("Velocity")
   long$Fitted   <- res$fitted
   long$Residual <- long$v - res$fitted
+  # units of the constants: K-type constants share the substrate (or inhibitor) unit, Vmax the velocity unit
+  s_unit <- trimws(s_unit %||% ""); v_unit <- trimws(v_unit %||% "")
+  pt <- res$stats$table
+  pt$Unit <- ifelse(grepl("^(Km|K_half|Ksi|Ki|Kic|Kiu)$", pt$Parameter), s_unit,
+             ifelse(pt$Parameter == "Vmax", v_unit, ""))
+  res$stats$table <- pt[, c("Parameter", "Unit", setdiff(names(pt), c("Parameter", "Unit")))]
 
   list(
     model      = model,
@@ -928,9 +962,19 @@ run_enzyme_kinetics <- function(df, model = c("mm", "hill", "substrate_inh", "in
     long       = long,
     s_name     = prep$s_name,
     i_name     = prep$i_name,
+    s_unit     = s_unit,
+    v_unit     = v_unit,
     need_inh   = need_inh
   )
 }
+
+# Axis labels with units: "[S] (mM)"; a column name that already carries a unit is used as it is
+bc_s_lab <- function(res) {
+  u <- res$s_unit %||% ""
+  if (nzchar(u)) sprintf("%s (%s)", sub("\\s*\\(.*\\)\\s*$", "", res$s_name), u)
+  else if (grepl("\\(", res$s_name)) res$s_name else paste(res$s_name, "(concentration)")
+}
+bc_v_lab <- function(res) { u <- res$v_unit %||% ""; if (nzchar(u)) sprintf("Initial velocity, v\u2080 (%s)", u) else "Initial velocity, v\u2080" }
 
 # Convert IC50 to Ki via Cheng-Prusoff equations across inhibition mechanisms
 calc_cheng_prusoff <- function(ic50, substrate, km) {
@@ -1077,9 +1121,9 @@ plot_kinetics <- function(res,
     if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
     return(biochem_finalize_plot(
       p, sp,
-      def_title = paste("Residual Diagnostics \u2014", res$model_label),
+      def_title = paste("Residuals:", res$model_label),
       def_sub = sprintf("Observed v\u2080 minus fitted v\u2080 | RMSE = %.4f", res$rmse %||% NA_real_),
-      def_x = paste(res$s_name, "(conc.)"),
+      def_x = bc_s_lab(res),
       def_y = "Residual (v\u2080 \u2212 fitted)"
     ))
   }
@@ -1115,7 +1159,7 @@ plot_kinetics <- function(res,
     if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
     return(biochem_finalize_plot(
       p, sp,
-      def_title = "Hill Cooperativity Logit Plot",
+      def_title = "Hill plot (cooperativity)",
       def_sub = paste(sub_txt, if (isTRUE(show_guides)) "| Dashed slope = 1 reference" else ""),
       def_x = paste0("log10 [", res$s_name, "]"),
       def_y = "log10 (v\u2080 / (Vmax \u2212 v\u2080))"
@@ -1174,10 +1218,10 @@ plot_kinetics <- function(res,
     if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
     return(biochem_finalize_plot(
       p, sp,
-      def_title = paste("Enzyme Kinetics \u2014", res$model_label),
+      def_title = paste("Enzyme kinetics:", res$model_label),
       def_sub = sub_txt,
-      def_x = paste(res$s_name, "(conc.)"),
-      def_y = "Initial velocity (v\u2080)"
+      def_x = bc_s_lab(res),
+      def_y = bc_v_lab(res)
     ))
   }
 
@@ -1205,7 +1249,7 @@ plot_kinetics <- function(res,
     if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
     return(biochem_finalize_plot(
       p, sp,
-      def_title = "Lineweaver-Burk Double-Reciprocal Plot",
+      def_title = "Lineweaver-Burk double-reciprocal plot",
       def_sub = paste(sub_txt, "| Lines transformed from nonlinear fit"),
       def_x = paste0("1 / [", res$s_name, "]"),
       def_y = "1 / v\u2080"
@@ -1236,9 +1280,9 @@ plot_kinetics <- function(res,
     if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
     return(biochem_finalize_plot(
       p, sp,
-      def_title = "Hanes-Woolf Diagnostic Plot ([S]/v\u2080 vs [S])",
+      def_title = "Hanes-Woolf plot ([S]/v\u2080 vs [S])",
       def_sub = paste(sub_txt, "| Slope = 1/Vmax, X-intercept = \u2212Km"),
-      def_x = paste(res$s_name, "(conc.)"),
+      def_x = bc_s_lab(res),
       def_y = paste0("[", res$s_name, "] / v\u2080")
     ))
   }
@@ -1253,10 +1297,10 @@ plot_kinetics <- function(res,
   if (!res$need_inh) p <- p + ggplot2::guides(colour = "none")
   biochem_finalize_plot(
     p, sp,
-    def_title = "Eadie-Hofstee Diagnostic Plot",
+    def_title = "Eadie-Hofstee plot",
     def_sub = paste(sub_txt, "| Lines transformed from nonlinear fit"),
     def_x = paste0("v\u2080 / [", res$s_name, "]"),
-    def_y = "Initial velocity (v\u2080)"
+    def_y = bc_v_lab(res)
   )
 }
 
@@ -1368,10 +1412,10 @@ plot_tm_melting <- function(res, spec = NULL, label = "Protein",
     }
     return(biochem_finalize_plot(
       p, sp,
-      def_title = paste("First-Derivative Melting Peak \u2014", label),
-      def_sub = sprintf("-d(Fraction Native)/dT | Peak Tm = %.2f \u00B0C", tm),
+      def_title = paste("First-derivative melting peak:", label),
+      def_sub = sprintf("\u2212d(fraction native)/dT; peak Tm = %.2f \u00B0C", tm),
       def_x = "Temperature (\u00B0C)",
-      def_y = "-d(Fraction Native) / dT (\u00B0C\u207B\u00B9)"
+      def_y = "\u2212d(fraction native) / dT (\u00B0C\u207B\u00B9)"
     ))
   }
 
@@ -1389,7 +1433,8 @@ plot_tm_melting <- function(res, spec = NULL, label = "Protein",
   long_pts$Series <- factor(long_pts$Series, levels = c("Observed", "Fitted"))
 
   ann_txt <- if (is.finite(tm_se)) {
-    sprintf("Tm (\u00B0C) = %.2f \u00B1 %.2f\nR\u00B2 = %.4f", tm, tm_se, res$r2 %||% NA_real_)
+    { ci <- res$params[res$params$Parameter == "Tm", c("95% CI low", "95% CI high")]
+      sprintf("Tm = %.2f \u00B0C (95%% CI %.2f to %.2f)\nR\u00B2 = %.4f", tm, ci[[1]], ci[[2]], res$r2 %||% NA_real_) }
   } else {
     sprintf("Tm (\u00B0C) = %.2f\nR\u00B2 = %.4f", tm, res$r2 %||% NA_real_)
   }
@@ -1417,18 +1462,19 @@ plot_tm_melting <- function(res, spec = NULL, label = "Protein",
       ggplot2::annotate("text", x = xr[1] + 0.08 * diff(xr), y = mid_y - 0.14 * diff(range(c(d$Observed, d$Fitted))),
                         label = ann_txt, hjust = 0, vjust = 1, fontface = "bold",
                         size = (sp$base_size %||% 13) * 0.28, family = sp$font_family) +
-      ggplot2::annotate("text", x = xr[1] + 0.04 * diff(xr), y = max(d$Fitted) - 0.08,
-                        label = "(Folded)", hjust = 0, size = (sp$base_size %||% 13) * 0.27, family = sp$font_family) +
-      ggplot2::annotate("text", x = xr[2] - 0.02 * diff(xr), y = y_bot + 0.03,
-                        label = "(Unfolded)", hjust = 1, vjust = 0, size = (sp$base_size %||% 13) * 0.27, family = sp$font_family)
+      # state labels sit inside the plot, clear of the plateaus (offsets scale with the data range)
+      ggplot2::annotate("text", x = xr[1] + 0.04 * diff(xr), y = max(d$Fitted) - 0.12 * diff(range(c(d$Observed, d$Fitted))),
+                        label = "Folded", hjust = 0, vjust = 1, colour = "grey35", size = (sp$base_size %||% 13) * 0.27, family = sp$font_family) +
+      ggplot2::annotate("text", x = xr[2] - 0.01 * diff(xr), y = y_bot + 0.24 * diff(range(c(d$Observed, d$Fitted))),
+                        label = "Unfolded", hjust = 1, vjust = 0, colour = "grey35", size = (sp$base_size %||% 13) * 0.27, family = sp$font_family)
   }
 
   biochem_finalize_plot(
     p, sp,
-    def_title = paste("Melting temperature (Tm) \u2014", label),
+    def_title = paste("Melting temperature (Tm):", label),
     def_sub = "",
     def_x = "Temperature (\u00B0C)",
-    def_y = if (isTRUE(res$normalised)) "Fraction of Native Protein" else res$resp_name
+    def_y = if (isTRUE(res$normalised)) "Fraction native" else res$resp_name
   )
 }
 
@@ -1467,6 +1513,7 @@ run_arrhenius <- function(df, temp_col = 1, rate_col = 2, temp_unit = c("C", "K"
     SE       = c(ea_kj_se, ea_kj_se / 4.184, se_int, se_slope, NA_real_),
     stringsAsFactors = FALSE
   )
+  tbl <- bc_add_ci(tbl, stats::df.residual(fit))
 
   list(
     fit        = fit,
@@ -1502,7 +1549,7 @@ plot_arrhenius <- function(res, spec = NULL) {
 
   biochem_finalize_plot(
     p, sp,
-    def_title = "Arrhenius Plot for Activation Energy (Ea)",
+    def_title = "Arrhenius plot (activation energy, Ea)",
     def_sub = sprintf("Ea = %.2f kJ/mol (%.2f kcal/mol) | R\u00B2 = %.4f", res$Ea_kJ_mol, res$Ea_kcal, res$r2),
     def_x = "1000 / T (K\u207B\u00B9)",
     def_y = "ln(k)"
@@ -1537,6 +1584,7 @@ run_debye <- function(df, conc_col = 1, kcr_col = 2) {
     SE       = c(mw_se, mw_se / 1000, a2_se, se_b0, se_b1),
     stringsAsFactors = FALSE
   )
+  tbl <- bc_add_ci(tbl, stats::df.residual(fit))   # Mw: delta-method SE, so its interval is approximate
 
   list(
     fit     = fit,
@@ -1576,7 +1624,7 @@ plot_debye <- function(res, spec = NULL) {
 
   biochem_finalize_plot(
     p, sp,
-    def_title = "DLS Debye Plot for Molecular Mass",
+    def_title = "DLS Debye plot (molecular mass)",
     def_sub = "",
     def_x = "Concentration (mg/mL)",
     def_y = "KC/R (mol/g)",

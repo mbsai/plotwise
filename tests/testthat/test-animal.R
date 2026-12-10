@@ -191,3 +191,17 @@ test_that("Model organisms server: a card opens that organism's workspace and li
     expect_match(as.character(output$anm_method_list$html), "pw-mod-nav-item active\"[^>]*>\\s*<i[^>]*></i>\\s*<span>Rotarod", perl = TRUE)
   }))
 })
+
+test_that("each organism assay hands its analysed values to the Graph editor as a valid table", {
+  for (m in c("an_bodyweight", "an_tumour", "an_gtt", "an_rotarod", "an_mwm", "an_maze", "zf_fet", "zf_rates", "zf_locomotion", "zf_morph")) {
+    x <- ADV_METHODS[[m]]$example(); r <- suppressWarnings(run_adv(m, x$data, x$roles, x$opts))
+    h <- r$handoff
+    expect_false(is.null(h), info = m)
+    expect_length(validate_table(h$tbl), 0)
+    p <- suppressWarnings(build_plot(h$tbl, utils::modifyList(default_spec(h$tbl$type), h$spec)))
+    expect_true(inherits(p, "ggplot"), info = m)
+  }
+  # one value per animal: the editor copy holds exactly the values that were compared
+  x <- ADV_METHODS$an_rotarod$example(); r <- run_adv("an_rotarod", x$data, x$roles, x$opts)
+  expect_equal(sum(!is.na(unlist(r$handoff$tbl$data))), sum(r$tables$Summary$n))
+})

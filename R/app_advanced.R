@@ -31,7 +31,7 @@ adv_workspace_ui <- function(prefix, title, subtitle = "", families = NULL, intr
       shiny::actionButton(ns("run"), "Run analysis", icon = shiny::icon("play"), class = "btn-primary w-100 mt-2")))
   if (picker == "list") return(shiny::div(class = "pw-org-ws",
     bslib::layout_sidebar(fillable = FALSE,
-      sidebar = bslib::sidebar(width = 310, open = "always", title = shiny::textOutput(ns("ws_title"), inline = TRUE),
+      sidebar = bslib::sidebar(width = 310, open = "always", title = shiny::div(class = "sidebar-title", shiny::textOutput(ns("ws_title"), inline = TRUE)),
         shiny::tags$button(type = "button", class = "btn btn-sm btn-link pw-mod-back",
                            onclick = sprintf("Shiny.setInputValue('%s', Date.now(), {priority: 'event'})", ns("home")),
                            shiny::icon("arrow-left"), " Back to Model organisms"),
@@ -204,7 +204,8 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
       bslib::nav_panel(nm, shiny::div(class = "table-responsive", shiny::HTML(knitr_table(adv_fmt(r$tables[[nm]])))))))))
   graph_card <- function(r) if (length(r$plots)) bslib::card(bslib::card_header(shiny::icon("chart-line"), " Graph"),
     if (length(r$plots) > 1) shiny::radioButtons(ns("plot_pick"), NULL, names(r$plots), inline = TRUE),
-    preview_output(ns("preview")), export_ui(paste0(prefix, "p"), 7, 4.5, pin_id = ns("pin")))
+    module_style_ui(paste0(prefix, "st_")),
+    preview_output(ns("preview")), export_ui(paste0(prefix, "p"), 7, 4.5, pin_id = ns("pin"), open_id = if (length(r$handoff)) ns("to_graph")))
   methods_card <- function(r) bslib::card(bslib::card_header(shiny::icon("file-lines"), " Methods & references"),
     shiny::div(class = "pw-report small", id = paste0("pw-", prefix, "-methods"), r$methods),
     shiny::div(class = "d-flex flex-wrap gap-1 mt-1",
@@ -255,8 +256,27 @@ adv_module_server <- function(input, output, session, ctx, prefix = "adv", value
   if (!is.null(orgs)) shiny::observeEvent(list(method(), input[[ns("example")]]), {
     if (identical(av$from, "example") || !ADV_METHODS[[method()]]$needs_data) do_run(list(roles = av$roles, opts = av$opts)) }, ignoreInit = FALSE, priority = -1)
 
-  plot_obj <- shiny::reactive({ r <- av$res; shiny::req(r, is.null(r$.err), length(r$plots))
+  raw_plot <- shiny::reactive({ r <- av$res; shiny::req(r, is.null(r$.err), length(r$plots))
     k <- input[[ns("plot_pick")]] %||% names(r$plots)[1]; if (!k %in% names(r$plots)) k <- names(r$plots)[1]; r$plots[[k]] })
+  # "Adjust the graph": the drawn graph restyled with the panel's settings (R/restyle.R)
+  plot_levels <- shiny::reactive(plot_discrete_levels(raw_plot()))
+  get_style <- module_style_server(input, output, paste0(prefix, "st_"), plot_levels)
+  plot_obj <- shiny::reactive(restyle_plot(raw_plot(), get_style()))
+  # "Edit in Graph editor": the values the analysis used (r$handoff, see an_handoff_*() in R/animal.R)
+  # open on the Graph page with the graph's titles; the Graph page links back to this assay
+  shiny::observeEvent(input[[ns("to_graph")]], {
+    h <- av$res$handoff; shiny::req(h, is.function(ctx$load_table))
+    st <- h$spec; p <- tryCatch(plot_obj(), error = function(e) NULL)
+    if (inherits(p, "ggplot")) for (nm in c("title", "subtitle"))
+      if (is.null(st[[nm]]) && is.character(p$labels[[nm]]) && nzchar(p$labels[[nm]] %||% "")) st[[nm]] <- p$labels[[nm]]
+    ctx$load_table(h$tbl, popup = FALSE, goal = NULL, graph = st$graph_type)
+    if (is.function(ctx$apply_spec)) ctx$apply_spec(st)
+    if (is.function(ctx$came_from)) {
+      where <- if (!is.null(orgs)) sprintf("%s: %s", orgs[[org()]]$label, ADV_METHODS[[method()]]$label) else ADV_METHODS[[method()]]$label
+      ctx$came_from(where, value, if (!is.null(orgs)) stats::setNames(list("work"), ns("view")) else list())
+    }
+    bslib::nav_select("nav", "graph")
+  })
   output[[ns("preview")]] <- preview_image(plot_obj, input, session, paste0(prefix, "p"))
   output[[paste0(prefix, "p_dl")]] <- export_handler(input, paste0(prefix, "p"), plot_obj, sprintf("plotwise_%s", method()))
   shiny::observeEvent(input[[ns("pin")]], ctx$pin_plot(sprintf("%s: %s", av$res$title %||% "Advanced", input[[ns("plot_pick")]] %||% ""), plot_obj(), list(source = "advanced")))

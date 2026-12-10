@@ -102,6 +102,7 @@ display_df <- function(df, digits = 3) {
     v <- df[[nm]]
     if (!is.numeric(v)) next
     df[[nm]] <- if (grepl(P_COL, nm)) fmt_p(v)
+      else if (grepl("^(df|DF)(\\b|[ _])", nm)) ifelse(is.na(v), "", ifelse(abs(v - round(v)) < 1e-9, format(round(v), trim = TRUE), sprintf("%.2f", v)))   # whole df stay whole; Welch df 2 decimals
       else if (grepl(COUNT_COL, nm) && all(is.na(v) | v == round(v))) ifelse(is.na(v), "", format(v, trim = TRUE, scientific = FALSE))
       else if (grepl(STAT_COL, nm) && digit_mode() != "auto") fmt_stat(v)
       else fmt_num(v, digits)

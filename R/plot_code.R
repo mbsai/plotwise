@@ -24,6 +24,7 @@ pc_y_labels_expr <- function(fmt) {
     scientific = "scales::label_scientific()",
     sci_math = "function(x) { out <- vector('expression', length(x)); for (i in seq_along(x)) { v <- x[i]; if (!is.finite(v)) out[i] <- '' else if (v == 0) out[i] <- expression(0) else { ex <- floor(log10(abs(v))); mn <- signif(v / 10^ex, 3); if (abs(mn) >= 10) { mn <- mn / 10; ex <- ex + 1 }; out[[i]] <- bquote(.(mn) %*% 10^.(ex)) } }; out }",
     log10 = "scales::label_log(base = 10)",
+    fold_log2 = "function(x) ifelse(is.finite(x), format(2^x, trim = TRUE, drop0trailing = TRUE, digits = 3), NA_character_)",
     "ggplot2::waiver()"
   )
 }
@@ -129,8 +130,9 @@ pc_yscale_line <- function(spec, from_zero = FALSE) {
             rlim_str, hi_mult, lo_exp, labs_str)
   } else {
     lo_exp <- if (from_zero && is.na(spec$y_min %||% NA_real_)) 0 else 0.05
-    sprintf("scale_y_continuous(limits = %s, oob = scales::oob_keep, expand = expansion(mult = c(%s, %s)), labels = %s)",
-            lim_str, lo_exp, hi_mult, labs_str)
+    brk <- if (identical(spec$y_num_fmt, "fold_log2")) ", breaks = function(l) seq(floor(l[1]), ceiling(l[2]), by = max(1, ceiling((ceiling(l[2]) - floor(l[1])) / 7)))" else ""
+    sprintf("scale_y_continuous(limits = %s, oob = scales::oob_keep, expand = expansion(mult = c(%s, %s)), labels = %s%s)",
+            lim_str, lo_exp, hi_mult, labs_str, brk)
   }
 }
 
@@ -204,6 +206,9 @@ pc_ref_lines <- function(spec) {
       }
     }
   }
+  if (isTRUE(spec$panels) && identical(spec$.tbl_type, "grouped"))
+    out <- c(out, "facet_wrap(vars(A), scales = 'free')", "labs(x = NULL)",
+             "theme(axis.text.x = element_blank(), axis.ticks.x = element_blank(), strip.background = element_blank(), strip.text = element_text(face = 'bold', size = rel(1)))")
   if (flip_ok(spec)) out <- c(out, "coord_flip()")
   out
 }
@@ -266,6 +271,8 @@ pc_bracket_lines <- function(br_df, spec) {
 # Generate a standalone ggplot2 R script reproducing the active graph
 plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png") {
   spec <- merge_spec(default_spec(tbl$type), spec)
+  spec$.tbl_type <- tbl$type   # pc_ref_lines() adds the panel split only for grouped tables
+  if (!panel_split_ok(tbl, spec)) spec$panels <- FALSE
   cg <- tryCatch(colour_groups(tbl), error = function(e) NULL)
   if (length(cg)) spec$color_map <- stats::setNames(palette_colors(spec$palette, length(cg), spec$colors), cg)
   tbl <- apply_order(tbl, spec$group_order)

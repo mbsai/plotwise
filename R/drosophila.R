@@ -772,10 +772,10 @@ run_droso_lifespan <- function(df, weight = c("logrank", "gehan", "tarone_ware",
   refs <- unique(c("linford2013", "kaplan_meier", w_ref, "wang2004", "boschloo1970", "han2016",
                    "gompertz1825", "pletcher1999", "royston_parmar2013", "survival_pkg"))
   methods_txt <- sprintf(
-    "Survival curves were estimated using the Kaplan-Meier method and compared with the %s test (%s; p = %s). Differences in maximum lifespan (%.0fth percentile) were evaluated using the Wang-Allison quantile threshold with Boschloo's exact unconditional test, and age-specific mortality trajectories were fitted to the Gompertz model mu(t) = a*exp(b*t) by maximum likelihood.",
+    "Survival curves were estimated using the Kaplan-Meier method and compared with the %s test (%s; p %s). Differences in maximum lifespan (%.0fth percentile) were evaluated using the Wang-Allison quantile threshold with Boschloo's exact unconditional test, and age-specific mortality trajectories were fitted to the Gompertz model mu(t) = a*exp(b*t) by maximum likelihood.",
     if (!is.null(omni)) omni$Test[1] else "Kaplan-Meier",
-    if (!is.null(omni)) sprintf("chi^2 = %.2f, df = %d", omni$Chi_sq[1], omni$df[1]) else "single group",
-    if (!is.null(omni)) format.pval(omni$p_value[1], digits = 3) else "NA",
+    if (!is.null(omni)) sprintf("\u03c7\u00b2 = %.2f, df = %d", omni$Chi_sq[1], omni$df[1]) else "single group",
+    if (!is.null(omni)) p_eq(omni$p_value[1]) else "NA",
     max_pct * 100
   )
   if (!is.null(max_tbl) && any(max_tbl$Exact_test != "Boschloo"))
@@ -818,8 +818,8 @@ plot_droso_lifespan <- function(res, view = c("km", "mortality", "max_lifespan")
                                    shape = sh, size = ps * 1.1, alpha = sp$point_alpha)
     }
     p <- p + ggplot2::scale_colour_manual(values = cols, name = NULL)
-    sub_t <- if (!is.null(res$gompertz_lrt)) sprintf("Gompertz LRT: chi^2 = %.2f, p = %s", res$gompertz_lrt$Chi_sq, format.pval(res$gompertz_lrt$p_value, digits = 3)) else "Log mortality rate vs age"
-    return(droso_finalize_plot(p, sp, def_title = "Gompertz Age-Specific Mortality Trajectory",
+    sub_t <- if (!is.null(res$gompertz_lrt)) sprintf("Gompertz LRT: \u03c7\u00b2 = %.2f, p %s", res$gompertz_lrt$Chi_sq, p_eq(res$gompertz_lrt$p_value)) else "Log mortality rate vs age"
+    return(droso_finalize_plot(p, sp, def_title = "Age-specific mortality (Gompertz)",
                                def_sub = sub_t, def_x = paste("Age (", res$time_col, ")"),
                                def_y = "ln mortality rate (ln \u03BC)"))
   }
@@ -858,8 +858,8 @@ plot_droso_lifespan <- function(res, view = c("km", "mortality", "max_lifespan")
   }
   p <- p + ggplot2::scale_colour_manual(values = cols, name = NULL) +
     ggplot2::scale_fill_manual(values = cols, guide = "none")
-  sub_t <- if (!is.null(res$omnibus)) sprintf("%s: chi^2 = %.2f, p = %s", res$omnibus$Test, res$omnibus$Chi_sq, format.pval(res$omnibus$p_value, digits = 3)) else ""
-  droso_finalize_plot(p, sp, def_title = "Drosophila Lifespan Survival Curve",
+  sub_t <- if (!is.null(res$omnibus)) sprintf("%s: \u03c7\u00b2 = %.2f, p %s", res$omnibus$Test, res$omnibus$Chi_sq, p_eq(res$omnibus$p_value)) else ""
+  droso_finalize_plot(p, sp, def_title = "Survival by group",
                       def_sub = sub_t, def_x = res$time_col, def_y = "Survival (%)")
 }
 
@@ -1201,7 +1201,7 @@ plot_droso_dam <- function(res, view = c("sleep_profile", "activity_profile", "a
       ggplot2::facet_wrap(~Group, ncol = 1L) +
       ggplot2::scale_colour_manual(values = cols, guide = "none")
     return(droso_finalize_plot(p, sp,
-      def_title = "Double-Plotted Activity Actogram (48 h)",
+      def_title = "Double-plotted actogram (48 h)",
       def_sub = "Days stacked top to bottom; grey shading marks ZT 12-24 / ZT 36-48",
       def_x = "Double-plotted Time (h)", def_y = "Experimental Day (-Day)",
       x_breaks = seq(0, 48, by = 12)
@@ -1315,7 +1315,7 @@ run_droso_climbing <- function(df, metric = c("pct_passed", "height"), alpha = 0
   methods_txt <- sprintf(
     "Negative geotaxis (RING) assays were analysed at the replicate-vial level (n = %d group-age vial means) to avoid within-vial pseudoreplication (Gargano et al. 2005; Lazic 2010). Age-related locomotor decline A50 was estimated by binomial logistic regression across ages%s.",
     nrow(vial_df),
-    if (is.finite(p_int)) sprintf(" (Group x Age interaction p = %s)", format.pval(p_int, digits = 3)) else ""
+    if (is.finite(p_int)) sprintf(" (Group x Age interaction p %s)", p_eq(p_int)) else ""
   )
   list(data = d, vial_data = vial_df, summary = sm, a50 = a50_tbl, tests = tests_tbl,
        y_label = y_label, refs = refs, methods_text = methods_txt)
@@ -1339,7 +1339,7 @@ plot_droso_climbing <- function(res, spec = NULL) {
                                     inherit.aes = FALSE, width = xr * 0.03, linewidth = lw)
   }
   p <- p + ggplot2::scale_colour_manual(values = cols, name = NULL)
-  droso_finalize_plot(p, sp, def_title = "Negative Geotaxis / Climbing Decline",
+  droso_finalize_plot(p, sp, def_title = "Climbing (negative geotaxis) with age",
                       def_sub = "Faint markers = vial replicates; solid curves = group mean +/- SEM",
                       def_x = "Age (days)", def_y = res$y_label)
 }
@@ -1451,7 +1451,7 @@ plot_droso_cafe <- function(res, view = c("daily", "cumulative", "preference"), 
       ggplot2::geom_errorbar(data = sm_df, ggplot2::aes(x = Group, ymin = m - se, ymax = m + se, colour = Group),
                              inherit.aes = FALSE, width = 0.18, linewidth = lw * 1.1) +
       ggplot2::scale_colour_manual(values = cols, name = NULL)
-    return(droso_finalize_plot(p, sp, def_title = "CAFE Two-Choice Feeding Preference Index",
+    return(droso_finalize_plot(p, sp, def_title = "CAFE two-choice feeding preference",
                                def_sub = "PI = (Capillary A - B) / (A + B); dashed line = 0 (no preference)",
                                def_x = "Group", def_y = "Preference Index", discrete_x = TRUE))
   }
@@ -1546,7 +1546,7 @@ plot_droso_tmaze <- function(res, spec = NULL) {
     ggplot2::geom_point(data = sm, ggplot2::aes(x = Group, y = Mean_PI, colour = Group),
                         inherit.aes = FALSE, shape = 95, size = ps * 3.0) +
     ggplot2::scale_colour_manual(values = cols, name = NULL)
-  droso_finalize_plot(p, sp, def_title = "T-Maze Preference / Learning Index",
+  droso_finalize_plot(p, sp, def_title = "T-maze preference index",
                       def_sub = "Horizontal bar +/- 95% CI; dashed line = 0 (chance expectation)",
                       def_x = "Group", def_y = "Preference / Learning Index (PI)", discrete_x = TRUE)
 }
@@ -1649,8 +1649,8 @@ plot_droso_courtship <- function(res, view = c("ci", "latency"), spec = NULL) {
     p <- ggplot2::ggplot(km, ggplot2::aes(time, cum_mated, colour = group)) +
       ggplot2::geom_step(linewidth = lw * 1.3) +
       ggplot2::scale_colour_manual(values = cols, name = NULL)
-    return(droso_finalize_plot(p, sp, def_title = "Cumulative Copulation Latency (Right-Censored)",
-                               def_sub = if (is.finite(res$lat_p)) sprintf("Log-rank p = %s", format.pval(res$lat_p, digits = 3)) else "",
+    return(droso_finalize_plot(p, sp, def_title = "Cumulative copulation latency (right-censored)",
+                               def_sub = if (is.finite(res$lat_p)) sprintf("Log-rank p %s", p_eq(res$lat_p)) else "",
                                def_x = "Latency (s)", def_y = "Cumulative flies mated (%)"))
   }
 
@@ -1663,7 +1663,7 @@ plot_droso_courtship <- function(res, view = c("ci", "latency"), spec = NULL) {
                         inherit.aes = FALSE, shape = 95, size = ps * 3.0) +
     ggplot2::scale_colour_manual(values = cols, name = NULL) +
     ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 20, hjust = 1))
-  droso_finalize_plot(p, sp, def_title = "Drosophila Courtship Index (CI)",
+  droso_finalize_plot(p, sp, def_title = "Courtship index",
                       def_sub = "Mean +/- SD overlaid on individual male observations",
                       def_x = "Group | Condition", def_y = "Courtship Index (fraction of time)", discrete_x = TRUE)
 }
@@ -1716,7 +1716,7 @@ run_droso_ccrt <- function(df, alpha = 0.05) {
   refs <- unique(c("david1998", "kaplan_meier", "mantel", "gehan1965", "survival_pkg"))
   methods_txt <- sprintf(
     "Chill coma recovery times (David et al. 1998) were analysed with right-censoring for non-recovered flies using Kaplan-Meier cumulative recovery curves and compared via log-rank and Gehan-Breslow tests%s.",
-    if (!is.null(omni)) sprintf(" (log-rank p = %s)", format.pval(omni$p_value[1], digits = 3)) else ""
+    if (!is.null(omni)) sprintf(" (log-rank p %s)", p_eq(omni$p_value[1])) else ""
   )
   list(data = d, fit = fit, summary = sm, tests = omni, pairwise = pairwise, refs = refs, methods_text = methods_txt)
 }
@@ -1730,8 +1730,8 @@ plot_droso_ccrt <- function(res, spec = NULL) {
   p <- ggplot2::ggplot(km, ggplot2::aes(time, rec_pct, colour = group)) +
     ggplot2::geom_step(linewidth = lw * 1.35) +
     ggplot2::scale_colour_manual(values = cols, name = NULL)
-  sub_t <- if (!is.null(res$tests)) sprintf("Log-rank chi^2 = %.2f, p = %s", res$tests$Chi_sq[1], format.pval(res$tests$p_value[1], digits = 3)) else ""
-  droso_finalize_plot(p, sp, def_title = "Chill Coma Recovery Time (CCRT)",
+  sub_t <- if (!is.null(res$tests)) sprintf("Log-rank \u03c7\u00b2 = %.2f, p %s", res$tests$Chi_sq[1], p_eq(res$tests$p_value[1])) else ""
+  droso_finalize_plot(p, sp, def_title = "Chill coma recovery time (CCRT)",
                       def_sub = sub_t, def_x = "Recovery time after cold exposure (min)",
                       def_y = "Cumulative flies recovered (%)")
 }
@@ -1841,7 +1841,7 @@ plot_droso_dev <- function(res, view = c("timing", "viability"), spec = NULL) {
                            width = 0.10, size = ps, shape = sh, inherit.aes = FALSE) +
       ggplot2::scale_colour_manual(values = cols, name = NULL) +
       ggplot2::scale_fill_manual(values = cols, guide = "none")
-    return(droso_finalize_plot(p, sp, def_title = "Egg-to-Adult Developmental Viability",
+    return(droso_finalize_plot(p, sp, def_title = "Egg-to-adult viability",
                                def_sub = "Bars = group mean +/- SD; points = independent vials",
                                def_x = "Group", def_y = "Viability (%)", discrete_x = TRUE))
   }
@@ -1865,7 +1865,7 @@ plot_droso_dev <- function(res, view = c("timing", "viability"), spec = NULL) {
     ggplot2::geom_point(shape = sh, size = ps * 0.9, alpha = sp$point_alpha) +
     ggplot2::scale_linetype_manual(values = c(Pupariation = "dashed", Eclosion = "solid"), name = "Stage") +
     ggplot2::scale_colour_manual(values = cols, name = NULL)
-  droso_finalize_plot(p, sp, def_title = "Developmental Timing (Pupariation & Eclosion)",
+  droso_finalize_plot(p, sp, def_title = "Developmental timing (pupariation and eclosion)",
                       def_sub = "Dashed = cumulative % pupariation; solid = cumulative % adult eclosion",
                       def_x = "Hours after egg laying (h AEL)", def_y = "Cumulative (% of initial eggs)")
 }
@@ -2031,7 +2031,7 @@ run_droso_smurf <- function(df, alpha = 0.05) {
   refs <- unique(c("rera2012", "martins2018", "wilson1927"))
   methods_txt <- sprintf(
     "Intestinal barrier dysfunction was scored as the proportion of Smurf-positive flies (FD&C Blue No. 1 dye leakage; Rera et al. 2012; Martins et al. 2018) with Wilson 95%% confidence intervals. Age-dependent barrier loss S50 (50%% Smurf age) and group effects were tested by binomial logistic regression%s.",
-    if (!is.null(tests_tbl)) sprintf(" (p = %s)", format.pval(tests_tbl$p_value[1], digits = 3)) else ""
+    if (!is.null(tests_tbl)) sprintf(" (p %s)", p_eq(tests_tbl$p_value[1])) else ""
   )
   list(data = d, age_summary = age_sm, summary = summary_tbl, tests = tests_tbl,
        refs = refs, methods_text = methods_txt)
@@ -2049,8 +2049,8 @@ plot_droso_smurf <- function(res, spec = NULL) {
     ggplot2::geom_errorbar(ggplot2::aes(ymin = Lo, ymax = Hi), width = 1.2, linewidth = lw) +
     ggplot2::geom_point(shape = sh, size = ps * 1.25) +
     ggplot2::scale_colour_manual(values = cols, name = NULL)
-  sub_t <- if (!is.null(res$tests)) sprintf("GLM age-adjusted group effect: deviance = %.2f, p = %s", res$tests$Deviance[1], format.pval(res$tests$p_value[1], digits = 3)) else "Wilson 95% CI"
-  droso_finalize_plot(p, sp, def_title = "Smurf Intestinal Barrier Failure Trajectory",
+  sub_t <- if (!is.null(res$tests)) sprintf("GLM age-adjusted group effect: deviance = %.2f, p %s", res$tests$Deviance[1], p_eq(res$tests$p_value[1])) else "Wilson 95% CI"
+  droso_finalize_plot(p, sp, def_title = "Smurf intestinal barrier failure with age",
                       def_sub = sub_t, def_x = "Age (days)", def_y = "Smurf-positive flies (%)")
 }
 
@@ -2107,8 +2107,8 @@ run_droso_viability <- function(df, alpha = 0.05) {
   omni <- data.frame(Test = gof$test, Total_Progeny = tot_n, Chi_sq = gof$stat, df = gof$df, p_value = gof$p, stringsAsFactors = FALSE)
   refs <- unique(c("cochran", "clopper1934", "wilson1927"))
   methods_txt <- sprintf(
-    "Observed progeny counts (N = %d) were compared against expected Mendelian/balancer ratios using %s (p = %s), and relative viability was computed against the %s reference class.",
-    round(tot_n), gof$test, format.pval(gof$p, digits = 3), cls[ctrl_i]
+    "Observed progeny counts (N = %d) were compared against expected Mendelian/balancer ratios using %s (p %s), and relative viability was computed against the %s reference class.",
+    round(tot_n), gof$test, p_eq(gof$p), cls[ctrl_i]
   )
   list(summary = tbl, tests = omni, refs = refs, methods_text = methods_txt)
 }
@@ -2125,8 +2125,8 @@ plot_droso_viability <- function(res, spec = NULL) {
     ggplot2::geom_col(position = ggplot2::position_dodge(0.7), width = 0.6, alpha = 0.72, linewidth = sp$line_width) +
     ggplot2::scale_colour_manual(values = cols, name = NULL) +
     ggplot2::scale_fill_manual(values = cols, name = NULL)
-  sub_t <- sprintf("%s: p = %s", res$tests$Test[1], format.pval(res$tests$p_value[1], digits = 3))
-  droso_finalize_plot(p, sp, def_title = "Fly Cross Segregation & Viability",
+  sub_t <- sprintf("%s: p %s", res$tests$Test[1], p_eq(res$tests$p_value[1]))
+  droso_finalize_plot(p, sp, def_title = "Cross segregation and viability",
                       def_sub = sub_t, def_x = "Progeny Class", def_y = "Fly Count", discrete_x = TRUE)
 }
 

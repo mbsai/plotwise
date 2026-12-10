@@ -140,7 +140,8 @@ ui_start <- function() {
         shiny::div(class = "pw-start-shell",
           shiny::div(class = "pw-hero",
             shiny::h2("How would you like to start?"),
-            shiny::p("Choose a starting path below \u2014 import existing data, pick a statistical test, browse every plot visually, or start from a data layout.")
+            shiny::p("Import your data, pick a test, start from a graph, or start from a table layout."),
+            start_search_ui()
           ),
           shiny::div(class = "pw-start-lanes",
             lane_card("start_assistant_quick", "file-import", "Import or paste your data",
@@ -150,7 +151,7 @@ ui_start <- function() {
               "Browse all 49 statistical tests visually with icons and launch directly with a starter table or worked example.",
               "Browse all 49 tests", accent = "indigo"),
             lane_card("start_opt_plots", "chart-area", "Choose a plot / figure",
-              sprintf("Browse all %d publication plots visually \u2014 ridgeline, beeswarm, raincloud, waterfall, dumbbell, survival, volcano and more.", n_plots_gal),
+              sprintf("Browse all %d publication graphs, from dot plots and raincloud plots to survival curves and volcano plots.", n_plots_gal),
               sprintf("Browse all %d plots", n_plots_gal), accent = "amber"),
             lane_card("start_opt_layouts", "table-cells", "Start from my data layout",
               "Choose from the 8 Plotwise table layouts (Column, XY, Grouped, Survival, Nested\u2026) or answer two quick questions.",
@@ -246,27 +247,23 @@ ui_start <- function() {
 ui_data <- function() {
   bslib::nav_panel("2  Data", value = "data", icon = shiny::icon("table"),
     bslib::layout_sidebar(
-      sidebar = bslib::sidebar(width = 300, title = "Data table",
-        shiny::div(class = "pw-data-side",
+      # Redesign 9 Dec 2026: grouped as Get data / Your table / Design, undo and redo in the header.
+      # Adding, removing and renaming columns live on the table itself (right-click, double-click).
+      sidebar = bslib::sidebar(width = 300, title = NULL, class = "pw-side",
+        shiny::div(class = "pw-side-head", shiny::span(class = "pw-side-title", "Data"), shiny::uiOutput("undo_ui_data", inline = TRUE)),
+        shiny::div(class = "pw-side-sec",
+          shiny::div(class = "pw-side-label", "Get data"),
+          shiny::fileInput("import", NULL, accept = c(".csv", ".xlsx", ".xls", ".txt"), buttonLabel = "Choose a file",
+                           placeholder = "CSV or Excel"),
+          shiny::p(class = "pw-side-note", "Or copy cells in Excel and paste them into the table (Ctrl/Cmd+V).")),
+        shiny::div(class = "pw-side-sec",
+          shiny::div(class = "pw-side-label", "Your table"),
           shiny::uiOutput("data_type_badge"),
+          shiny::uiOutput("paired_ui")),
+        shiny::div(class = "pw-side-sec",
+          shiny::div(class = "pw-side-label", "Design"),
           shiny::uiOutput("design_ui"),
-          shiny::uiOutput("data_study_summary"),
-          shiny::uiOutput("undo_ui_data"),
-          shiny::uiOutput("paired_ui"),
-          shiny::hr(class = "my-2"),
-          shiny::div(class = "d-flex gap-1",
-            shiny::actionButton("add_col", "+ Column", class = "btn-sm btn-outline-secondary flex-fill"),
-            shiny::actionButton("del_col", "\u2212 Column", class = "btn-sm btn-outline-secondary flex-fill"),
-            shiny::actionButton("add_rows", "+5 Rows", class = "btn-sm btn-outline-secondary flex-fill")),
-          shiny::tags$details(class = "pw-more mt-2",
-            shiny::tags$summary("Rename columns (sidebar)"),
-            shiny::uiOutput("colnames_ui"),
-            shiny::actionButton("apply_names", "Apply names", class = "btn-sm btn-outline-primary w-100 mt-1")),
-          shiny::hr(class = "my-2"),
-          shiny::fileInput("import", "Import CSV / Excel", accept = c(".csv", ".xlsx", ".xls", ".txt")),
-          shiny::p(class = "small text-muted mb-0",
-                   "Tip: you can also copy cells in Excel and paste them straight into the grid (Ctrl/Cmd+V).")
-        )
+          shiny::uiOutput("data_study_summary"))
       ),
       shiny::div(class = "pw-data-toolbar d-flex flex-wrap gap-2 align-items-center mb-3",
         shiny::actionButton("data_clean", "Clean data", class = "btn-sm btn-outline-secondary", icon = shiny::icon("broom"),
@@ -282,14 +279,15 @@ ui_data <- function() {
         shiny::actionButton("data_assistant", "Data assistant", class = "btn-sm btn-outline-secondary", icon = shiny::icon("wand-magic-sparkles"),
                             title = "Check column types, fix problem cells, choose an outcome and predictors"),
         shiny::actionButton("data_next", "Next: analyze \u2192", class = "btn-primary btn-sm ms-auto pw-next-cta")),
-      shiny::uiOutput("back_to_start_data"),
-      shiny::uiOutput("guide_bar_data"),
-      shiny::uiOutput("assistant_ui"),
-      shiny::uiOutput("data_messages"),
+      shiny::div(class = "pw-notes",
+        shiny::uiOutput("back_to_start_data"),
+        shiny::uiOutput("guide_bar_data"),
+        shiny::uiOutput("assistant_ui"),
+        shiny::uiOutput("data_messages")),
       bslib::card(full_screen = TRUE,
         bslib::card_header(class = "d-flex flex-wrap align-items-center justify-content-between gap-2",
-          shiny::span("Enter or paste your values"),
-          shiny::span(class = "pw-grid-hint", "Double-click a column header to rename \u00B7 Right-click for column/row menu")),
+          shiny::span("Your values"),
+          shiny::span(class = "pw-grid-hint", "Right-click to add or remove rows and columns \u00B7 double-click a header to rename")),
         shiny::uiOutput("grid_note"),
         rhandsontable::rHandsontableOutput("grid")),
       shiny::uiOutput("data_summary"),
@@ -302,7 +300,7 @@ ui_analyze <- function() {
   bslib::nav_panel("3  Analyze", value = "analyze", icon = shiny::icon("magnifying-glass-chart"),
     bslib::layout_columns(col_widths = c(5, 7),
       shiny::div(
-        collapse_card("an_step1", "Step 1 \u2014 What do you want to find out?",
+        collapse_card("an_step1", "Step 1: What do you want to find out?",
           actions = shiny::tags$button(type = "button", class = "btn btn-sm pw-gear-btn",
                                        `data-bs-toggle` = "collapse", `data-bs-target` = "#an_settings",
                                        `aria-expanded` = "false", `aria-controls` = "an_settings",
@@ -375,7 +373,7 @@ ui_analyze <- function() {
           shiny::conditionalPanel("input.goal == 'one_sample'",
             shiny::numericInput("mu", "Compare to this value (e.g. a normal reference value)", value = 0))
         ),
-        collapse_card("an_step2", "Step 2 \u2014 Analysis plan",
+        collapse_card("an_step2", "Step 2: Analysis plan",
           shiny::uiOutput("advice_ui"),
           shiny::uiOutput("nest_level_ui"),
           shiny::tags$details(id = "pw-override-details", class = "pw-override-box mb-3",
@@ -540,8 +538,10 @@ style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_siz
         if (!module) shiny::sliderInput(id("label_scale"), "Size of labels inside the plot", 50, 250, 100, step = 10, post = "%"))
     ),
     bslib::accordion_panel("Legend", icon = shiny::icon("list"),
-      shiny::selectInput(id("legend_pos"), "Position",
-        c("Hidden" = "none", "Right" = "right", "Left" = "left", "Bottom" = "bottom", "Top" = "top",
+      # modules start with the legend on the right (a module graph has no server update that sets it;
+      # without this the first choice, Hidden, would apply and multi-group graphs would lose their key)
+      shiny::selectInput(id("legend_pos"), "Position", selected = if (module) "right" else NULL,
+        choices = c("Hidden" = "none", "Right" = "right", "Left" = "left", "Bottom" = "bottom", "Top" = "top",
           "Inside the plot: top right" = "inside_tr", "Inside the plot: top left" = "inside_tl",
           "Inside the plot: bottom right" = "inside_br", "Inside the plot: bottom left" = "inside_bl",
           "Inside the plot: custom (X, Y)" = "inside_custom")),
@@ -614,36 +614,45 @@ style_panels <- function(prefix = "g_", module = FALSE, palette = NULL, base_siz
 # Graph settings navigator: search box, Essentials view and a one-line rail of sections.
 # Works on top of the accordion built by graph_controls() (client side, inst/www/app.js), so every
 # input keeps its id. GRAPH_SECTIONS maps rail labels to accordion panel titles.
-GRAPH_SECTIONS <- c(Essentials = "", Type = "Graph type", Order = "Group order", Colours = "Colours", Points = "Points & lines",
+# Redesign 9 Dec 2026: one thin vertical rail beside one section panel. The graph type is chosen in
+# the canvas header (its own options show under "Essentials"), and export has one entry point: the
+# Export dialog opened from the canvas header.
+GRAPH_SECTIONS <- c(Essentials = "", Order = "Group order", Colours = "Colours", Points = "Points & lines",
                     Axes = "Axes & titles", Text = "Text & style", Legend = "Legend", Significance = "Significance",
-                    Annotate = "Annotations & inset", Export = "Size & export")
-GRAPH_SECTION_ICONS <- c(Essentials = "star", Type = "chart-column", Order = "sort", Colours = "palette", Points = "circle-dot", Axes = "ruler-combined",
+                    Annotate = "Annotations & inset", Export = "Export")
+GRAPH_SECTION_ICONS <- c(Essentials = "star", Order = "sort", Colours = "palette", Points = "circle-dot", Axes = "ruler-combined",
                          Text = "font", Legend = "list", Significance = "asterisk", Annotate = "comment-dots", Export = "download")
+GRAPH_TYPE_SECTION <- "Options for this graph"
+graph_settings_rail <- function() {
+  shiny::div(class = "pw-gs-rail", role = "tablist", `aria-label` = "Graph settings sections", `aria-orientation` = "vertical",
+    lapply(names(GRAPH_SECTIONS), function(k) shiny::tags$button(type = "button", class = paste("pw-gs-tab", if (k == "Essentials") "active"),
+      `data-section` = GRAPH_SECTIONS[[k]], `data-key` = k, role = "tab",
+      title = if (k == "Essentials") "Options for this graph and the settings used most often" else GRAPH_SECTIONS[[k]],
+      onclick = sprintf("pwGraphSection('%s')", if (k == "Essentials") "*essentials*" else GRAPH_SECTIONS[[k]]),
+      shiny::icon(GRAPH_SECTION_ICONS[[k]]), shiny::span(k))))
+}
 graph_settings_nav <- function() {
   shiny::div(class = "pw-gs-nav",
     shiny::div(class = "pw-gs-search",
       shiny::icon("magnifying-glass"),
       shiny::tags$input(id = "pw-gs-q", type = "search", class = "form-control form-control-sm", autocomplete = "off",
-                        placeholder = "Search settings: legend, font, y min, TIFF\u2026", `aria-label` = "Search graph settings",
+                        placeholder = "Search settings", `aria-label` = "Search graph settings",
                         oninput = "pwGraphSearch(this.value)")),
-    shiny::div(class = "pw-gs-rail", role = "tablist", `aria-label` = "Graph settings sections",
-      lapply(names(GRAPH_SECTIONS), function(k) shiny::tags$button(type = "button", class = paste("pw-gs-tab", if (k == "Essentials") "active"),
-        `data-section` = GRAPH_SECTIONS[[k]], `data-key` = k, title = if (k == "Essentials") "The settings used most often" else GRAPH_SECTIONS[[k]],
-        onclick = sprintf("pwGraphSection('%s')", if (k == "Essentials") "*essentials*" else GRAPH_SECTIONS[[k]]),
-        shiny::icon(GRAPH_SECTION_ICONS[[k]]), shiny::span(k)))),
-    shiny::div(id = "pw-gs-empty", class = "small text-muted pw-gs-empty", "No setting matches. Try another word, or pick a section above."))
+    shiny::div(id = "pw-gs-heading", class = "pw-gs-heading", "Essentials"),
+    shiny::div(id = "pw-gs-empty", class = "small text-muted pw-gs-empty", "No setting matches. Try another word, or pick a section on the left."))
 }
 
 graph_controls <- function() {
-  bslib::accordion(id = "graph_acc", open = c("Graph type"), multiple = TRUE,
-    bslib::accordion_panel("Graph type", icon = shiny::icon("chart-column"),
-      shiny::p(class = "small text-muted mb-2", shiny::icon("chart-column"), " Change the graph type with the ", shiny::strong("Graph type"), " button above the graph. Options for the current type:"),
+  bslib::accordion(id = "graph_acc", open = c(GRAPH_TYPE_SECTION), multiple = TRUE,
+    bslib::accordion_panel(GRAPH_TYPE_SECTION, icon = shiny::icon("chart-column"),
       shiny::conditionalPanel("['heatmap','volcano','pca_scores','pca_biplot','parallel','radar'].includes(input.g_graph_type)", shiny::uiOutput("mv_group_ui")),
       shiny::div(class = "pw-hidden-select",
         shiny::selectInput("g_graph_type", NULL, choices = GRAPH_TYPES$column, selectize = FALSE)),
       shiny::conditionalPanel(
         "!['ridgeline','dumbbell','heatmap','corr_heatmap','grouped_heatmap','radar','anova_diag','reg_diag','estimation','mosaic','roc','roc_compare','km','cum_incidence','rmst','reverse_km','dual_y'].includes(input.g_graph_type)",
         shiny::checkboxInput("g_flip", "Flip X \u2194 Y axes (horizontal)", FALSE)),
+      shiny::conditionalPanel("['grouped_dot','grouped_bar','grouped_box','grouped_violin','interaction'].includes(input.g_graph_type)",
+        shiny::checkboxInput("g_panels", "Split into panels by the first factor (each with its own Y axis)", FALSE)),
       shiny::conditionalPanel("input.g_graph_type == 'before_after'",
         shiny::checkboxInput("g_ba_mean", "Overlay group mean \u00B1 error trendline", FALSE)),
       shiny::conditionalPanel("input.g_graph_type == 'rm_spaghetti'",
@@ -792,66 +801,79 @@ graph_controls <- function() {
     bslib::accordion_panel("Group order", icon = shiny::icon("sort"),
       shiny::uiOutput("order_ui")),
     !!!style_panels("g_"),
-    bslib::accordion_panel("Size & export", icon = shiny::icon("download"),
-      shiny::fluidRow(shiny::column(6, shiny::numericInput("g_width", "Width (in)", 5, 1, 20, 0.5)),
-                      shiny::column(6, shiny::numericInput("g_height", "Height (in)", 4, 1, 20, 0.5))),
-      shiny::sliderInput("g_dpi", "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE),
-      shiny::uiOutput("dpi_note"),
-      shiny::selectInput("g_format", "File type", c("PNG" = "png", "TIFF (journals)" = "tiff", "PDF (vector)" = "pdf", "SVG (vector, editable)" = "svg")),
-      shiny::downloadButton("dl_plot", "Export graph", class = "btn-primary w-100"),
-      shiny::downloadButton("dl_plot_script", "Export ggplot2 R script (.R)", class = "btn-outline-secondary btn-sm w-100 mt-2"),
-      shiny::tags$details(class = "pw-more",
-        shiny::tags$summary("Style theme (.json)"),
-        shiny::downloadButton("dl_style_json", "Save style (.json)", class = "btn-sm btn-outline-secondary w-100 mb-2"),
-        shiny::fileInput("upload_style_json", "Apply saved style (.json)", accept = ".json"))
-    )
+    graph_export_panel()
   )
 }
+
+# The one place to export a graph: size, resolution, file type, the ggplot2 script and the style file.
+# The last section of the graph settings; opening it switches the canvas to the print preview, so the
+# graph is shown at exactly the size it will be saved (pwGraphSection() in app.js).
+graph_export_panel <- function() {
+  bslib::accordion_panel("Export", icon = shiny::icon("download"),
+    shiny::div(class = "pw-export-body",
+      shiny::fluidRow(shiny::column(6, shiny::numericInput("g_width", "Width (in)", 5, 1, 20, 0.5)),
+                      shiny::column(6, shiny::numericInput("g_height", "Height (in)", 4, 1, 20, 0.5))),
+      shiny::sliderInput("g_dpi", "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE, width = "100%"),
+      shiny::uiOutput("dpi_note"),
+      shiny::selectInput("g_format", "File type", c("PNG" = "png", "TIFF (journals)" = "tiff", "PDF (vector)" = "pdf", "SVG (vector, editable)" = "svg"), width = "100%"),
+      shiny::p(class = "pw-side-note", "The graph on the right is shown at exactly this size."),
+      shiny::downloadButton("dl_plot", "Download graph", class = "btn-primary w-100 mt-3"),
+      shiny::tags$details(class = "pw-more mt-3",
+        shiny::tags$summary("R script and style file"),
+        shiny::div(class = "d-flex flex-column gap-2 mt-2",
+          shiny::downloadButton("dl_plot_script", "ggplot2 R script (.R)", class = "btn-outline-secondary btn-sm"),
+          shiny::downloadButton("dl_style_json", "Save style (.json)", class = "btn-sm btn-outline-secondary"),
+          shiny::fileInput("upload_style_json", "Apply a saved style (.json)", accept = ".json")))))
+}
+pw_open_export <- "pwGraphSection('Export'); return false;"
 
 ui_graph <- function() {
   bslib::nav_panel("4  Graph", value = "graph", icon = shiny::icon("chart-simple"),
     # fixed-height layout: the controls scroll on their own, so the graph stays in view
     bslib::layout_sidebar(class = "pw-graph-layout", height = "calc(100vh - 120px)", fillable = FALSE,
-      sidebar = bslib::sidebar(width = 360, title = "Fine-tune your graph", class = "pw-gset",
-        graph_settings_nav(),
-        shiny::div(class = "pw-preset-bar mb-2 pw-gs-essential-extra",
-          shiny::selectInput("g_preset", shiny::span(shiny::icon("wand-magic-sparkles"), " Journal / output preset"),
-            choices = c("Choose a preset\u2026" = "", stats::setNames(names(GRAPH_PRESETS), vapply(GRAPH_PRESETS, `[[`, "", "label"))),
-            width = "100%")),
-        graph_controls(),
-        shiny::actionButton("g_reset", "Reset to defaults", class = "btn-sm btn-outline-secondary mt-2")),
-      shiny::uiOutput("back_to_start_graph"),
-      shiny::uiOutput("guide_bar_graph"),
-      shiny::uiOutput("graph_note"),
+      sidebar = bslib::sidebar(width = 400, class = "pw-gset", title = NULL,
+        graph_settings_rail(),
+        shiny::div(class = "pw-gs-panel",
+          graph_settings_nav(),
+          shiny::div(class = "pw-preset-bar pw-gs-essential-extra",
+            shiny::selectInput("g_preset", "Journal or output preset",
+              choices = c("Choose a preset\u2026" = "", stats::setNames(names(GRAPH_PRESETS), vapply(GRAPH_PRESETS, `[[`, "", "label"))),
+              width = "100%")),
+          graph_controls(),
+          shiny::actionButton("g_reset", "Reset to defaults", class = "btn-sm btn-outline-secondary pw-gs-reset"))),
+      shiny::div(class = "pw-notes",
+        shiny::uiOutput("back_to_start_graph"),
+        shiny::uiOutput("guide_bar_graph"),
+        shiny::uiOutput("graph_note")),
       shiny::div(class = "pw-graph-stage",
         shiny::div(class = "pw-graph-canvas",
           bslib::card(class = "pw-canvas-card",
             bslib::card_header(class = "pw-canvas-head",
-              shiny::div(class = "pw-viewswitch", role = "group", `aria-label` = "Graph view",
-                shiny::radioButtons("g_view_mode", NULL, c("Interactive" = "interactive", "Print preview" = "print"),
-                                    selected = "interactive", inline = TRUE)),
-              shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary pw-type-btn", `data-bs-toggle` = "collapse",
+              shiny::tags$button(type = "button", class = "btn btn-sm pw-type-btn", `data-bs-toggle` = "collapse",
                                  `data-bs-target` = "#pw-type-drawer", `aria-expanded` = "false", `aria-controls` = "pw-type-drawer",
-                                 shiny::icon("chart-column"), shiny::span(class = "pw-type-kicker", "Graph type:"),
-                                 shiny::span(id = "pw-type-name", "Scatter dot"), shiny::icon("chevron-down", class = "pw-type-caret")),
+                                 shiny::icon("chart-column"), shiny::span(id = "pw-type-name", "Scatter dot"), shiny::icon("chevron-down", class = "pw-type-caret")),
               shiny::actionButton("g_about", NULL, icon = shiny::icon("circle-info"), class = "btn-sm btn-link pw-about-btn",
                                   title = "About this graph: what it shows, how to read it, when to use it"),
-              shiny::div(class = "d-flex align-items-center gap-1 ms-auto pw-canvas-actions",
+              # the view follows the settings section (Export shows the print preview); kept as a hidden input
+              shiny::div(class = "d-none", `aria-hidden` = "true",
+                shiny::radioButtons("g_view_mode", NULL, c("Interactive" = "interactive", "Print preview" = "print"),
+                                    selected = "interactive", inline = TRUE)),
+              shiny::div(class = "d-flex align-items-center gap-2 ms-auto pw-canvas-actions",
                 shiny::actionButton("g_pin_panel", "Pin", icon = shiny::icon("thumbtack"), class = "btn-sm btn-outline-secondary",
-                                    title = "Pin current graph to Figure Composer"),
+                                    title = "Pin this graph to the figure (5 Figure)"),
                 shiny::actionButton("g_toggle_data", "Data", icon = shiny::icon("table"), class = "btn-sm btn-outline-secondary",
-                                    title = "Open inline data editor drawer"),
-                shiny::downloadButton("dl_plot_quick", "Export", class = "btn-sm btn-primary", title = "Exports at the size shown in Print preview"))),
+                                    title = "Show the values behind the graph"),
+                shiny::tags$button(type = "button", class = "btn btn-sm btn-primary", onclick = pw_open_export,
+                                   shiny::icon("download"), " Export"))),
             shiny::div(id = "pw-type-drawer", class = "collapse pw-type-drawer", shiny::uiOutput("graph_gallery")),
             shiny::div(class = "pw-mode-banner",
               shiny::conditionalPanel("input.g_view_mode != 'print'", class = "pw-mode-i",
-                shiny::icon("hand-pointer"), shiny::strong(" Interactive view"), " \u2014 fitted to this window. Click a point to edit it, or an axis, title or legend to open its settings. ",
-                shiny::span(class = "pw-mode-warn", "Text and point sizes here are approximate; check ",
-                  shiny::tags$a(href = "#", onclick = "pwSetView('print'); return false;", "Print preview"), " before exporting.")),
+                shiny::span("Click a point to edit its value, or a title, an axis or the legend to open its settings. Sizes are approximate here: ",
+                  shiny::tags$a(href = "#", onclick = pw_open_export, "Export"), " shows the graph at its saved size."),
+                shiny::tags$button(type = "button", class = "btn-close pw-hint-close", `aria-label` = "Hide this hint", onclick = "pwHideHint()")),
               shiny::conditionalPanel("input.g_view_mode == 'print'", class = "pw-mode-p",
-                shiny::icon("print"), shiny::strong(" Print preview"), " \u2014 exactly what the exported file will look like: ",
-                shiny::uiOutput("plot_size_label", inline = TRUE), " ",
-                shiny::tags$a(href = "#", onclick = "pwGraphSection('Size & export'); return false;", "Change size"))),
+                shiny::span("Print preview at the export size: ", shiny::uiOutput("plot_size_label", inline = TRUE), " ",
+                  shiny::tags$a(href = "#", onclick = "pwGraphSection('*essentials*'); return false;", "Back to editing")))),
             bslib::card_body(class = "pw-canvas-body",
               shiny::conditionalPanel("input.g_view_mode != 'print'",
                 shiny::div(class = "pw-iplot-wrap", shiny::plotOutput("iplot", click = "iplot_click", height = "auto"))),
