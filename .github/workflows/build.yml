@@ -15,11 +15,11 @@
 #   SIGNPATH_ORGANIZATION_ID    open source); see docs/WINDOWS_SIGNING.md
 name: build
 
+# Manual only (owner, 17 Dec 2026): the runs on every push and tag used up the monthly Actions
+# minutes (macOS counts 10x, Windows 2x), and tests and installers are built locally. Start it
+# from the Actions tab ("Run workflow"), on a tag if you want the draft release attached.
+# To run on every push again, add back:  push: { branches: [main], tags: ["v*"] }  and  pull_request:
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

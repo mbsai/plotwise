@@ -161,7 +161,7 @@ Not yet tested:
 ## Windows and Linux builds
 
 Tauri builds each installer on its own operating system, so Windows and Linux installers
-are built by GitHub Actions (`.github/workflows/build.yml`). Every push to `main` and every
+are built by GitHub Actions (`.github/workflows/build.yml`, which since 17 Dec 2026 runs only when started by hand from the Actions tab; the releases so far were built locally, see docs/HANDOFF.md). Before that, every push to `main` and every
 pull request runs two jobs on Windows, Linux (Ubuntu 22.04) and macOS:
 
 - **R setup + tests.** Starts from a bare R installation and runs `desktop/r/setup.R` into an

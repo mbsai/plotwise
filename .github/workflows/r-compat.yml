@@ -4,17 +4,11 @@
 # minimum the app should accept (MIN_R in desktop/r/setup.R and desktop/src-tauri/src/main.rs).
 name: r-compat
 
+# Manual only (owner, 17 Dec 2026), to save Actions minutes: no run on push and no weekly schedule.
+# Start it from the Actions tab ("Run workflow"). The old triggers were a push to main or compat-*
+# touching R/**, desktop/r/** or tests/**, and  schedule: cron "0 6 * * 1"  (weekly).
 on:
   workflow_dispatch:
-  push:
-    branches: [main, "compat-*"]
-    paths:
-      - "R/**"
-      - "desktop/r/**"
-      - "tests/**"
-      - ".github/workflows/r-compat.yml"
-  schedule:
-    - cron: "0 6 * * 1"   # weekly: catches new CRAN package releases that drop old R versions
 
 jobs:
   r-version:
