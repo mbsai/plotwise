@@ -49,7 +49,8 @@ test_that("Lifespan engine: weighted log-rank parity with survival::survdiff, Bo
   expect_true("gehan1965" %in% res_st$refs && res_st$omnibus$p_value < 0.01)
 })
 
-test_that("DAM monitor parser, 5-min sleep rule, Sokolove-Bushell chi-square & Lomb-Scargle periodograms work", {
+tempfile_lines <- function(lines) { f <- tempfile(fileext = ".txt"); writeLines(lines, f); f }
+test_that("DAM 5-min sleep rule, Sokolove-Bushell chi-square & Lomb-Scargle periodograms work", {
   # Synthetic 42-col TriKinetics monitor lines (1-min bins across 40 minutes: Ch1 active, Ch2 20-min sleep bout)
   base_cols <- function(i, mm, c1, c2) {
     paste(c(i, "01 Jan 26", sprintf("08:%02d:00", mm), 1, rep(0, 6), c1, c2, rep(0, 30)), collapse = "\t")
@@ -59,11 +60,11 @@ test_that("DAM monitor parser, 5-min sleep rule, Sokolove-Bushell chi-square & L
     c2 <- if (m < 10) 4 else if (m < 30) 0 else 2
     base_cols(m + 1, m, c1, c2)
   }, character(1))
-  parsed <- parse_dam_monitor_file(lines, ch_map = list(CH1 = "Active", CH2 = "Sleeper"))
-  expect_equal(sort(unique(parsed$Group)), c("Active", "Sleeper"))
-  expect_equal(sum(parsed$Sleep_min[parsed$Fly_ID == "Ch02"]), 20)
-  expect_equal(sum(parsed$Sleep_min[parsed$Fly_ID == "Ch01"]), 0)
-
+  raw <- dam_read_monitors(tempfile_lines(lines), "Mon")
+  expect_equal(ncol(raw[[1]]$counts), 32L); expect_equal(raw[[1]]$bin_min, 1)
+  # the 5-minute rule on the same fixture: channel 2 is empty for 20 min (minutes 10 to 29), channel 1 never
+  S <- dam_sr_sleep(list(counts = raw[[1]]$counts[, 1:2], freq = 1), "run")
+  expect_equal(sum(S[, 2], na.rm = TRUE), 20); expect_equal(sum(S[, 1], na.rm = TRUE), 0)
   # Circadian LD+DD binned dataset period recovery: Control ~24.0 h vs Clock_Mutant ~26.5 h
   df_dam <- drosophila_example("dam_ld_dd")
   r_csq <- expect_no_warning(run_droso_dam(df_dam, period_method = "chisq", p_min = 16, p_max = 32))

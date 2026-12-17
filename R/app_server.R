@@ -13,6 +13,8 @@ read_import <- function(path, name, type) {
   d <- if (ext %in% c("xlsx", "xls")) as.data.frame(readxl::read_excel(excel_path(path)), check.names = FALSE)
        else utils::read.csv(path, check.names = FALSE, stringsAsFactors = FALSE,
                             sep = if (ext == "txt") "\t" else ",")
+  # repeated column names break the table grid: make them unique (a second "Control" becomes "Control 1")
+  names(d) <- make.unique(names(d), sep = " ")
   if (type == "column" && ncol(d) == 2) {
     is_txt <- vapply(d, function(v) !is.numeric(v), logical(1))
     if (sum(is_txt) == 1) {
@@ -74,9 +76,9 @@ app_server <- function(input, output, session) {
     if (!is.null(st$sig_spacing)) shiny::updateSliderInput(session, "g_sig_spacing", value = as.numeric(st$sig_spacing))
     if (!is.null(st$sig_offset))  shiny::updateSliderInput(session, "g_sig_offset",  value = round(as.numeric(st$sig_offset) * 100))
     for (k in intersect(c("flip", "panels", "show_points", "show_values", "bold_titles", "bold_axis_text", "show_caption", "legend_title",
-                          "y_log", "x_log", "y_reverse", "x_reverse", "y_from_zero", "ridge_median", "sig_show", "sig_hide_ns", "sig_custom",
+                          "y_log", "x_log", "y_reverse", "x_reverse", "y_from_zero", "ridge_median", "ridge_overlay", "sig_show", "sig_hide_ns", "sig_custom",
                           "minor_ticks", "legend_frame", "vary_shapes", "custom_linetypes", "bar_connect", "err_upper", "bar_sig_shade",
-                          "ba_mean", "rm_numeric_x", "km_ci", "km_censor", "km_risk", "km_median",
+                          "ba_mean", "rm_numeric_x", "rm_band", "actogram_double", "actogram_one_colour", "km_ci", "km_censor", "km_risk", "km_median",
                           "peak_auto", "peak_arrow", "curve_drop_mid", "curve_eq_box"), names(st)))
       shiny::updateCheckboxInput(session, paste0("g_", k), value = isTRUE(st[[k]]))
     for (k in intersect(c("palette", "theme", "font_family", "grid", "aspect", "legend_pos", "y_num_fmt", "x_num_fmt", "ref_linetype",
@@ -86,7 +88,7 @@ app_server <- function(input, output, session) {
                           "y2_title", "top_x_label", "thresh_breaks", "thresh_cols"), names(st)))
       if (!is.null(st[[k]])) shiny::updateTextInput(session, paste0("g_", k), value = as.character(st[[k]]))
     for (k in c("y_min", "y_max", "x_min", "x_max", "hline_y", "vline_x", "yband_min", "yband_max", "width", "height",
-                "y2_min", "y2_max", "top_x_scale", "top_x_offset", "peak_n")) {
+                "y2_min", "y2_max", "top_x_scale", "top_x_offset", "peak_n", "actogram_ymax")) {
       if (k %in% names(st)) shiny::updateNumericInput(session, paste0("g_", k), value = if (is.null(st[[k]]) || is.na(st[[k]])) NA else as.numeric(st[[k]]))
     }
     if (!is.null(st$bar_connect_col) && nzchar(st$bar_connect_col)) {
@@ -232,6 +234,13 @@ app_server <- function(input, output, session) {
     rv$override_reason <- NULL; rv$run_after_reason <- FALSE
     if (tbl$type == "nested") shiny::updateRadioButtons(session, "nest_level", selected = if (identical(preset_test, "mixed_model")) "mixed" else "unit")
     refresh_grid()
+    # options that change what kind of picture a graph is (set by a hand-off from a module) must not stay on for the next table;
+    # a hand-off applies its own settings right after loading, so these resets come first
+    for (k in c("flip", "panels", "rm_numeric_x", "rm_band", "ridge_overlay", "ba_mean", "actogram_one_colour")) shiny::updateCheckboxInput(session, paste0("g_", k), value = FALSE)
+    shiny::updateCheckboxInput(session, "g_actogram_double", value = TRUE); shiny::updateNumericInput(session, "g_actogram_ymax", value = NA)
+    # the same for what belongs to the previous data: titles, axis limits and reference lines (styles such as palette and fonts stay)
+    for (k in c("title", "subtitle", "caption_custom", "x_title", "y_title", "hline_label", "vline_label", "y2_title", "top_x_label")) shiny::updateTextInput(session, paste0("g_", k), value = "")
+    for (k in c("y_min", "y_max", "x_min", "x_max", "hline_y", "vline_x", "yband_min", "yband_max", "y_break_from", "y_break_to", "y2_min", "y2_max")) shiny::updateNumericInput(session, paste0("g_", k), value = NA)
     shiny::updateCheckboxInput(session, "paired", value = isTRUE(tbl$paired))
     shiny::updateCheckboxInput(session, "replicates", value = isTRUE(tbl$replicates))
     shiny::updateSelectInput(session, "g_graph_type", choices = GRAPH_TYPES[[tbl$type]], selected = gr)
@@ -407,7 +416,9 @@ app_server <- function(input, output, session) {
           bslib::nav_select("nav", "advanced"); shiny::updateSelectInput(session, "adv_method", selected = key)
         }
       },
-      dr = { bslib::nav_select("nav", "drosophila"); bslib::nav_select("dr_tabs", key)
+      dr = { parts <- strsplit(key, ":", fixed = TRUE)[[1]]; key <- parts[1]                       # "behavior:dam_activity" = a tab and one of its workflows
+        if (length(parts) > 1L && key == "behavior") shiny::updateRadioButtons(session, "dr_beh_mode", selected = parts[2])
+        bslib::nav_select("nav", "drosophila"); bslib::nav_select("dr_tabs", key)
         shinyjs::runjs(sprintf("setTimeout(function(){ var b = Array.prototype.find.call(document.querySelectorAll('.pw-mod-nav-item[data-value=\"%s\"]'), function (x) { return /dr_tabs/.test(x.getAttribute('onclick') || ''); }); if (b) pwModNav('dr_tabs', '%s', b); }, 300);", key, key)) },
       bc = { bslib::nav_select("nav", "biochem"); shinyjs::runjs(js_set("bc_item_pick", key, 300)) },
       lesson = { bslib::nav_select("nav", "learn"); bslib::nav_select("learn_tabs", "Lessons"); bslib::nav_select("learn_lesson", key) },
@@ -665,8 +676,24 @@ app_server <- function(input, output, session) {
     extra <- d[rep(NA_integer_, 5), , drop = FALSE]; rownames(extra) <- NULL
     remember("add rows"); rv$tbl$data <- rbind(d, extra); rownames(rv$tbl$data) <- NULL; refresh_grid()
   })
+  # A raw TriKinetics monitor file is instrument output (one row per minute, one column per fly channel), not a table
+  # to edit here: offer the Drosophila sleep & circadian page, where it is set up (conditions, lights, days).
+  pending_dam <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$import, {
-    shiny::req(rv$tbl)
+    f <- input$import; shiny::req(f)
+    if (dam_is_monitor_file(f$datapath)) {
+      shiny::showModal(shiny::modalDialog(title = shiny::span(fly_icon(), " This is a raw TriKinetics DAM monitor file"), easyClose = TRUE, size = "m",
+        shiny::p("A monitor file holds one row per reading and one column per fly channel, so it is not a table to edit here."),
+        shiny::p("Open it in Drosophila: Sleep & circadian (DAM). There you name your conditions, set the lights-on time and the days to analyse, and Plotwise returns sleep, activity and circadian period for each condition."),
+        footer = shiny::tagList(shiny::modalButton("Not now"), shiny::actionButton("data_open_dam", "Open in Drosophila assays", class = "btn-primary", icon = shiny::icon("arrow-right")))))
+      return()
+    }
+    if (is.null(rv$tbl)) {   # nothing chosen yet on the Start page: start from the layout that fits the file
+      d0 <- tryCatch(read_import(f$datapath, f$name, "dataset"), error = function(e) { shiny::showNotification(paste("Could not read file:", conditionMessage(e)), type = "error", action = report_link()); NULL })
+      shiny::req(d0)
+      load_table(list(type = if (ncol(d0) <= 3L) "column" else "dataset", paired = FALSE, data = d0), popup = FALSE)
+      shiny::showNotification("No table layout was chosen yet, so the file was opened as one. Change the layout on the Start page if it does not fit.", duration = 8)
+    }
     d <- tryCatch(read_import(input$import$datapath, input$import$name, rv$tbl$type),
                   error = function(e) {
                     pw_log_error(e, "import_failed", ext = tolower(tools::file_ext(input$import$name)), type = rv$tbl$type)
@@ -679,6 +706,10 @@ app_server <- function(input, output, session) {
     raw <- tryCatch(read_any(input$import$datapath, input$import$name), error = function(e) NULL)
     if (rv$tbl$type == "multivariable" && !is.null(features_in_rows(d))) flip_modal(d)      # genes / proteins in rows
     else if (!is.null(raw)) assistant$offer(raw, input$import$name)
+  })
+  shiny::observeEvent(input$data_open_dam, {
+    f <- input$import; shiny::req(f); shiny::removeModal()
+    pending_dam(list(path = f$datapath, name = f$name))
   })
 
   # ---- flip a feature table (genes in rows -> samples in rows) -----------------------------------
@@ -1375,6 +1406,22 @@ app_server <- function(input, output, session) {
   }
   shiny::observeEvent(input$data_stratify, open_stratify())
   shiny::observeEvent(input$g_stratify, open_stratify())
+  # "Group by": which of the two factors of a grouped table is the legend (colours); the other one is along the X axis
+  output$g_group_by_ui <- shiny::renderUI({
+    tb <- rv$tbl; shiny::req(!is.null(tb), identical(tb$type, "grouped"), ncol(tb$data) >= 3L)
+    nm <- names(tb$data)[1:2]; shiny::req(!anyDuplicated(nm))
+    shiny::tagList(shiny::selectInput("g_group_by", "Group by", choices = nm, selected = nm[2L]),
+      shiny::p(class = "small text-muted mt-n2 mb-2", "This factor is shown in the legend (colours); the other one goes along the X axis."))
+  })
+  shiny::observeEvent(input$g_group_by, {
+    tb <- rv$tbl; shiny::req(!is.null(tb), identical(tb$type, "grouped"), ncol(tb$data) >= 3L)
+    if (!identical(names(tb$data)[1L], input$g_group_by)) shiny::req(FALSE)           # already the legend: nothing to do
+    nt <- tryCatch(swap_grouped_factors(tb), error = function(e) { shiny::showNotification(conditionMessage(e), type = "warning"); NULL })
+    shiny::req(nt)
+    remember("change what the graph is grouped by")
+    rv$tbl <- nt; rv$g_order <- NULL; rv$sel <- NULL; rv$sel_point <- NULL
+    refresh_grid(); rerun_last()
+  }, ignoreInit = TRUE)
   st_res <- shiny::reactive({
     shiny::req(rv$tbl, input$st_col, input$st_method)
     tryCatch(stratify_values(rv$tbl$data[[input$st_col]], input$st_method, cut = strsplit(input$st_cut %||% "", ",")[[1]],
@@ -1494,7 +1541,7 @@ app_server <- function(input, output, session) {
       hline_y = input$g_hline_y %||% NA_real_, hline_label = input$g_hline_label %||% "",
       vline_x = input$g_vline_x %||% NA_real_, vline_label = input$g_vline_label %||% "",
       yband_min = input$g_yband_min %||% NA_real_, yband_max = input$g_yband_max %||% NA_real_,
-      ridge_overlap = input$g_ridge_overlap, ridge_median = input$g_ridge_median,
+      ridge_overlap = input$g_ridge_overlap, ridge_median = input$g_ridge_median, ridge_overlay = input$g_ridge_overlay,
       alluvial_cols = input$g_alluvial_cols, alluvial_colour = input$g_alluvial_colour %||% "first",
       waterfall_mode = input$g_waterfall_mode, dumbbell_sort = input$g_dumbbell_sort,
       loess_span = input$g_loess_span, parallel_scale = input$g_parallel_scale,
@@ -1521,7 +1568,8 @@ app_server <- function(input, output, session) {
       linetypes = if (isTRUE(input$g_custom_linetypes)) vapply(seq_len(n), function(k) input[[paste0("g_lt_", k)]] %||% "solid", character(1)) else character(),
       bar_connect = input$g_bar_connect, bar_connect_col = input$g_bar_connect_col,
       err_upper = input$g_err_upper, bar_sig_shade = input$g_bar_sig_shade,
-      ba_mean = input$g_ba_mean, rm_numeric_x = input$g_rm_numeric_x,
+      ba_mean = input$g_ba_mean, rm_numeric_x = input$g_rm_numeric_x, rm_band = input$g_rm_band,
+      actogram_double = !isFALSE(input$g_actogram_double), actogram_ymax = input$g_actogram_ymax %||% NA_real_, actogram_one_colour = isTRUE(input$g_actogram_one_colour),
       peak_auto = input$g_peak_auto, peak_n = input$g_peak_n, peak_prom = input$g_peak_prom, peak_arrow = input$g_peak_arrow,
       y2_title = input$g_y2_title %||% "", y2_min = input$g_y2_min %||% NA_real_, y2_max = input$g_y2_max %||% NA_real_, y2_linetype = input$g_y2_linetype,
       top_x_label = input$g_top_x_label %||% "", top_x_scale = input$g_top_x_scale %||% 1, top_x_offset = input$g_top_x_offset %||% 0,
@@ -1837,7 +1885,7 @@ app_server <- function(input, output, session) {
     for (k in c("sp_sub_size", "sp_sub_alpha", "sp_sub_spread", "sp_unit_size", "vol_label_size")) shiny::updateSliderInput(session, paste0("g_", k), value = d[[k]])
     for (k in c("hm_row_size", "hm_col_size", "hm_value_size")) shiny::updateSliderInput(session, paste0("g_", k), value = 100)
     for (k in c("sp_show_subs", "sp_lines", "sp_legend", "sp_caption", "vol_lines", "vol_label_box", "hm_rows_cluster", "hm_cols_cluster",
-                "hm_row_labels", "hm_col_labels", "hm_borders", "hm_values", "fo_values", "fo_ref_line", "ridge_median")) shiny::updateCheckboxInput(session, paste0("g_", k), value = d[[k]])
+                "hm_row_labels", "hm_col_labels", "hm_borders", "hm_values", "fo_values", "fo_ref_line", "ridge_median", "ridge_overlay")) shiny::updateCheckboxInput(session, paste0("g_", k), value = d[[k]])
     for (k in c("sp_colour", "hm_triangle", "fo_sort", "hm_col_order")) shiny::updateRadioButtons(session, paste0("g_", k), selected = d[[k]])
     shiny::updateSelectInput(session, "g_sp_unit_shape", selected = d$sp_unit_shape); shiny::updateNumericInput(session, "g_hm_zlim", value = 0)
     shiny::updateTextAreaInput(session, "g_vol_label_vars", value = "")
@@ -1856,6 +1904,7 @@ app_server <- function(input, output, session) {
       shiny::updateSelectInput(session, paste0("g_", k), selected = d[[k]])
     shiny::updateSelectInput(session, "g_point_shape", selected = d$point_shape)
     for (k in c("title", "subtitle", "caption_custom", "x_title", "y_title", "hline_label", "vline_label")) shiny::updateTextInput(session, paste0("g_", k), value = "")
+    shiny::updateCheckboxInput(session, "g_actogram_double", value = TRUE); shiny::updateNumericInput(session, "g_actogram_ymax", value = NA)
     shiny::updateNumericInput(session, "g_y_min", value = NA); shiny::updateNumericInput(session, "g_y_max", value = NA)
     shiny::updateNumericInput(session, "g_x_min", value = NA); shiny::updateNumericInput(session, "g_x_max", value = NA)
     shiny::updateNumericInput(session, "g_hline_y", value = NA); shiny::updateNumericInput(session, "g_vline_x", value = NA)
@@ -1867,7 +1916,7 @@ app_server <- function(input, output, session) {
     shiny::updateSliderInput(session, "g_frame_lwd", value = 0)
     shiny::updateSliderInput(session, "g_legend_x", value = 0.96); shiny::updateSliderInput(session, "g_legend_y", value = 0.96)
     shiny::updateSliderInput(session, "g_peak_prom", value = 0.05)
-    for (k in c("minor_ticks", "legend_frame", "vary_shapes", "custom_linetypes", "bar_connect", "err_upper", "bar_sig_shade", "ba_mean", "rm_numeric_x")) {
+    for (k in c("minor_ticks", "legend_frame", "vary_shapes", "custom_linetypes", "bar_connect", "err_upper", "bar_sig_shade", "ba_mean", "rm_numeric_x", "rm_band", "actogram_one_colour")) {
       shiny::updateCheckboxInput(session, paste0("g_", k), value = FALSE)
     }
     for (k in c("peak_auto", "peak_arrow", "curve_drop_mid", "curve_eq_box")) shiny::updateCheckboxInput(session, paste0("g_", k), value = TRUE)
@@ -2466,7 +2515,7 @@ app_server <- function(input, output, session) {
         shiny::modalButton("Close"))))
   })
   biochem_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
-  drosophila_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
+  drosophila_server(input, output, session, list(load_table = load_table, main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, apply_spec = apply_spec_to_inputs, came_from = set_came_from, pending_dam = pending_dam))
   advanced_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, load_table = load_table, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
   animal_server(input, output, session, list(main_table = function() shiny::isolate(rv$tbl), pin_plot = pin_panel, load_table = load_table, apply_spec = apply_spec_to_inputs, came_from = set_came_from))
 }

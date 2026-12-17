@@ -69,6 +69,7 @@ struct Status {
     detail: Option<String>,
     progress: Option<(u32, u32)>,
     can_install: bool,
+    link: Option<String>,   // where to download R by hand (shown when R is missing or the download did not work)
 }
 
 #[derive(Default)]
@@ -97,6 +98,18 @@ fn set_status(app: &AppHandle, s: Status) {
 
 fn status(stage: &str, message: impl Into<String>) -> Status {
     Status { stage: stage.into(), message: message.into(), ..Default::default() }
+}
+
+/// CRAN page where the user can download R for this system by hand.
+fn r_download_page() -> String {
+    let os = if cfg!(target_os = "macos") { "macosx/" } else if cfg!(windows) { "windows/base/" } else { "linux/" };
+    format!("{CRAN}/bin/{os}")
+}
+
+/// The automatic R download did not work: say why, and give the page to download and install R by hand.
+fn fail_download(app: &AppHandle, message: &str, detail: Option<String>) {
+    log("ERROR", &format!("{} {}", message, detail.clone().unwrap_or_default()));
+    set_status(app, Status { detail, link: Some(r_download_page()), ..status("r_download_failed", message) });
 }
 
 fn fail(app: &AppHandle, message: &str, detail: Option<String>) {
@@ -283,7 +296,7 @@ fn need_r(app: &AppHandle, message: &str) {
     } else {
         "Install R 4.5 or newer. Ubuntu/Debian: follow https://cran.r-project.org/bin/linux/ubuntu (the R in the standard Ubuntu repositories is too old), then: sudo apt install r-base\nFedora: sudo dnf install R\nThen click the button below."
     };
-    set_status(app, Status { detail: Some(detail.into()), can_install, ..status("need_r", message) });
+    set_status(app, Status { detail: Some(detail.into()), can_install, link: Some(r_download_page()), ..status("need_r", message) });
 }
 
 fn install_packages_flow(app: AppHandle) {
@@ -543,6 +556,50 @@ fn install_packages(app: AppHandle) {
     thread::spawn(move || install_packages_flow(app));
 }
 
+/// The installer file name in a CRAN download page. Handles plain links
+/// (`href="sonoma-arm64/base/R-4.6.2-arm64.pkg"`) and the Windows page, which is a redirect:
+/// `<META HTTP-EQUIV="Refresh" CONTENT="0; URL=R-4.6.2-win.exe">` (the quoted text there is
+/// `0; URL=R-4.6.2-win.exe`, not a file name). Absolute links (older releases in the archive) are skipped.
+fn find_installer(page: &str, suffix: &str) -> Option<String> {
+    // only quoted values are candidates (link targets, the redirect's CONTENT), never plain page text: the macOS page also
+    // names the file in instructions such as `pkgutil --check-signature R-4.6.2-arm64.pkg`, which is not a download link
+    page.split(['"', '\''])
+        .map(|t| t.rsplit("URL=").next().unwrap_or(t).trim())            // CONTENT="0; URL=R-4.6.2-win.exe" -> R-4.6.2-win.exe
+        .filter(|t| t.ends_with(suffix) && !t.starts_with("http") && !t.contains(char::is_whitespace) && t.rsplit('/').next().map_or(false, |f| f.starts_with("R-")))
+        .next()
+        .map(|t| t.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::find_installer;
+
+    #[test]
+    fn windows_redirect_page() {
+        let page = "<!DOCTYPE html>\n<html lang=en>\n<head>\n<META HTTP-EQUIV=\"Refresh\" CONTENT=\"0; URL=R-4.6.2-win.exe\">\n<title>R-release for Windows</title>";
+        assert_eq!(find_installer(page, "-win.exe").as_deref(), Some("R-4.6.2-win.exe"));
+    }
+
+    #[test]
+    fn macos_index_page() {
+        let page = r#"<br><tt>pkgutil --check-signature R-4.6.2-arm64.pkg</tt><br><tt>openssl sha1 R-4.6.2-arm64.pkg</tt><br>
+<a href="sonoma-arm64/base/R-4.6.2-arm64.pkg">R-4.6.2-arm64.pkg</a> <a href="big-sur-x86_64/base/R-4.6.2-x86_64.pkg">x</a> <a href="base/R-4.2.3.pkg">old</a> <a href="https://cran-archive.r-project.org/bin/macosx/base/R-3.6.3.nn.pkg">o</a>"#;
+        assert_eq!(find_installer(page, "-arm64.pkg").as_deref(), Some("sonoma-arm64/base/R-4.6.2-arm64.pkg"));
+        assert_eq!(find_installer(page, "-x86_64.pkg").as_deref(), Some("big-sur-x86_64/base/R-4.6.2-x86_64.pkg"));
+    }
+
+    #[test]
+    fn download_page_is_a_cran_address() {
+        let u = super::r_download_page();
+        assert!(u.starts_with("https://cloud.r-project.org/bin/") && u.ends_with('/'), "{u}");
+    }
+
+    #[test]
+    fn nothing_found() {
+        assert_eq!(find_installer("<html>maintenance</html>", "-win.exe"), None);
+    }
+}
+
 #[tauri::command]
 fn install_r(app: AppHandle) {
     thread::spawn(move || {
@@ -556,16 +613,11 @@ fn install_r(app: AppHandle) {
         let page = quiet("curl").args(["-sL", &index]).output();
         let page = match page {
             Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).to_string(),
-            _ => return fail(&app, "Could not reach CRAN to download R. Check your internet connection.", None),
+            _ => return fail_download(&app, "Could not reach CRAN to download R. Check your internet connection.", None),
         };
-        // links look like href="sonoma-arm64/base/R-4.6.2-arm64.pkg" or R-4.6.2-win.exe
-        let file = page
-            .split(['"', '\''])
-            .filter(|s| s.ends_with(pattern) && !s.starts_with("http") && s.contains("R-4"))
-            .last()
-            .map(|s| s.to_string());
+        let file = find_installer(&page, pattern);
         let Some(file) = file else {
-            return fail(&app, "Could not find the R installer on CRAN.", Some(index));
+            return fail_download(&app, "Could not find the R installer on CRAN.", Some(index));
         };
         let url = format!("{base}{file}");
         let name = file.rsplit('/').next().unwrap_or("R-installer").to_string();
@@ -583,16 +635,26 @@ fn install_r(app: AppHandle) {
             .status()
             .map(|s| s.success())
             .unwrap_or(false);
-        if !ok {
-            return fail(&app, "Downloading R failed. Check your internet connection and try again.", Some(url));
+        // a CRAN installer is about 100 MB; anything tiny is an error page, not R
+        let size = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
+        if !ok || size < 10_000_000 {
+            let _ = fs::remove_file(&dest);
+            return fail_download(&app, "Downloading R failed. Check your internet connection and try again.", Some(url));
         }
         log("INFO", &format!("opening installer {}", dest.display()));
         os_open(&dest.display().to_string());
         set_status(&app, Status {
-            detail: Some("Follow the R installer (your computer may ask for your password). When it says the installation was successful, click the button below.".into()),
+            detail: Some("Follow the R installer (your computer may ask for your password). When it says the installation was successful, click the button below. If no installer opened, download R from the page below and run it yourself.".into()),
+            link: Some(r_download_page()),
             ..status("waiting_r", "The R installer is open.")
         });
     });
+}
+
+/// Opens the CRAN download page for this system in the browser (a fixed address, never one from the page).
+#[tauri::command]
+fn open_r_page() {
+    os_open(&r_download_page());
 }
 
 #[tauri::command]
@@ -683,7 +745,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(Shared::default())
-        .invoke_handler(tauri::generate_handler![get_status, start, retry, install_packages, install_r, open_logs, make_report])
+        .invoke_handler(tauri::generate_handler![get_status, start, retry, install_packages, install_r, open_r_page, open_logs, make_report])
         .setup(|app| {
             let log_dir = app.path().app_log_dir().unwrap_or_else(|_| std::env::temp_dir().join("plotwise-logs"));
             let _ = fs::create_dir_all(&log_dir);

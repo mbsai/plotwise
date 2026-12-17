@@ -15,13 +15,13 @@ STYLE_KEYS <- c(
   "gap_title_x", "gap_title_y", "gap_ticks", "gap_legend",
   "vary_shapes", "custom_linetypes", "linetypes",
   "bar_connect", "bar_connect_col", "err_upper", "bar_sig_shade",
-  "ba_mean", "rm_numeric_x",
+  "ba_mean", "rm_numeric_x", "rm_band", "actogram_double", "actogram_ymax", "actogram_one_colour",
   "peak_auto", "peak_n", "peak_prom", "peak_arrow",
   "y2_title", "y2_linetype", "top_x_label", "top_x_scale", "top_x_offset",
   "thresh_preset", "thresh_breaks", "thresh_cols",
   "curve_model", "curve_drop_mid", "curve_eq_box",
   "y_num_fmt", "x_num_fmt", "y_reverse", "x_reverse", "ref_linetype",
-  "ridge_overlap", "ridge_median", "waterfall_mode", "dumbbell_sort", "loess_span", "parallel_scale",
+  "ridge_overlap", "ridge_median", "ridge_overlay", "waterfall_mode", "dumbbell_sort", "loess_span", "parallel_scale",
   "sig_style", "sig_size", "sig_spacing", "sig_offset",
   "width", "height", "dpi"
 )

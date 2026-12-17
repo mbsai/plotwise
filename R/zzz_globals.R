@@ -1,7 +1,8 @@
 # Column names used inside ggplot2::aes(), subset() and similar (non-standard evaluation), and
 # event(), a special inside survival::tmerge(). Declared so R CMD check does not report them as
 # undefined globals. Generated from the check output (28 Nov 2026); add new names here.
-utils::globalVariables(c("Loading p(corr)", 
+utils::globalVariables(c("Act_Sig_ratio", "Condition", "Fly", "Light_status", "Period", "State", "activity_to_sleep.Mean", "activity_to_sleep.SEM", "binned_mean", "binned_sem", "day_lab", "h", "sem",
+  "Loading p(corr)", 
   ".base", ".c", ".data", ".end", ".ev", ".event", ".group", ".id", ".idn", ".time", ".traj", ".x",
   ".y", "95% CI high", "95% CI low", "A", "Acto_Day", "After", "Age", "Age_Days", "Analysis",
   "Approach", "AUC", "B", "band", "Batch", "Before", "C1", "C2", "cap", "center", "CI", "CI lower",

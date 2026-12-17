@@ -320,6 +320,7 @@ parse_numeric_levels <- function(lv) {
 
 plot_grouped <- function(tbl, spec, result) {
   if (identical(spec$graph_type, "grouped_heatmap")) return(plot_grouped_heatmap(tbl, spec))
+  if (identical(spec$graph_type, "actogram")) return(plot_actogram(tbl, spec))
   l <- grouped_long(tbl); nm <- twoway_names(l)
   lvB <- levels(l$B); nB <- length(lvB)
   cols <- group_cols(spec, lvB)
@@ -367,21 +368,28 @@ plot_grouped <- function(tbl, spec, result) {
       err_w <- 0.08
     }
     p <- ggplot2::ggplot(sm, ggplot2::aes(x = .x, y = center, colour = .c, group = .c))
-    if (!is.null(l$subject)) {
+    band <- isTRUE(spec$rm_band)         # mean line with a shaded error band, no individual lines or markers
+    if (band && spec$error != "none") {
+      p <- p + ggplot2::geom_ribbon(ggplot2::aes(ymin = lo, ymax = hi, fill = .c, group = .c), alpha = 0.18, colour = NA, show.legend = FALSE) +
+        ggplot2::scale_fill_manual(values = cols_use)
+    }
+    if (band) {
+      NULL
+    } else if (!is.null(l$subject)) {
       p <- p + ggplot2::geom_line(data = l, ggplot2::aes(x = .x, y = value, colour = .c, group = .traj),
                                   linewidth = spec$line_width * 0.6, alpha = 0.28, inherit.aes = FALSE)
     } else if (spec$show_points) {
       p <- p + ggplot2::geom_point(data = l, ggplot2::aes(x = .x, y = value, colour = .c),
                                    size = spec$point_size * 0.75, alpha = 0.35, inherit.aes = FALSE)
     }
-    p <- p + ggplot2::geom_line(linewidth = spec$line_width * 1.5, position = pd2) +
-      ggplot2::geom_point(size = spec$point_size * 1.6, shape = spec$point_shape,
+    p <- p + ggplot2::geom_line(linewidth = spec$line_width * 1.5, position = if (band) "identity" else pd2)
+    if (!band) p <- p + ggplot2::geom_point(size = spec$point_size * 1.6, shape = spec$point_shape,
                           stroke = spec$point_stroke %||% 0.6, position = pd2)
-    if (spec$error != "none") {
+    if (spec$error != "none" && !band) {
       p <- p + ggplot2::geom_errorbar(ggplot2::aes(ymin = lo, ymax = hi), width = err_w,
                                       linewidth = spec$line_width, position = pd2)
     }
-    if (!is.null(num_x)) {
+    if (!is.null(num_x) && !(band && length(num_x) > 12L)) {       # a band over many time points: let the axis choose its ticks
       p <- p + ggplot2::scale_x_continuous(breaks = num_x, labels = x_lv)
     }
   } else if (gt == "grouped_bar") {

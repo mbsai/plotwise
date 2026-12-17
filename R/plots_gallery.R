@@ -49,6 +49,7 @@ plot_ridgeline <- function(tbl, spec, result = NULL) {
   overlap <- spec$ridge_overlap %||% 1.4
   if (!is.finite(overlap) || overlap <= 0) overlap <- 1.4
   xlog <- isTRUE(spec$x_log)
+  overlay <- isTRUE(spec$ridge_overlay)
 
   dens_list <- lapply(seq_along(lv), function(i) {
     vals <- long$value[long$group == lv[i]]
@@ -78,10 +79,10 @@ plot_ridgeline <- function(tbl, spec, result = NULL) {
   pts_dfs <- vector("list", ng)
 
   for (i in seq_len(ng)) {
-    y0 <- ng - i + 1
+    y0 <- if (overlay) 0 else ng - i + 1             # overlay: every curve stands on the same baseline, in density units
     d <- dens_list[[i]]
     if (is.null(d)) next
-    h_scaled <- (d$y / max_d) * (0.68 * overlap)
+    h_scaled <- if (overlay) d$y else (d$y / max_d) * (0.68 * overlap)
     xx <- c(d$x[1], d$x, d$x[length(d$x)])
     yy <- c(y0, y0 + h_scaled, y0)
     poly_dfs[[i]] <- data.frame(
@@ -102,7 +103,7 @@ plot_ridgeline <- function(tbl, spec, result = NULL) {
       if (length(vals)) {
         jit <- if (length(vals) > 1L) seq(-0.04, 0.04, length.out = length(vals)) else 0
         pts_dfs[[i]] <- data.frame(
-          x = vals, y = y0 - 0.08 + jit,
+          x = vals, y = if (overlay) -0.03 * max_d + jit * max_d else y0 - 0.08 + jit,
           group = factor(lv[i], levels = lv),
           stringsAsFactors = FALSE
         )
@@ -135,12 +136,13 @@ plot_ridgeline <- function(tbl, spec, result = NULL) {
   }
 
   y_top <- ng + max(0.75, 0.72 * overlap)
-  p <- p + colour_fill_scales(spec, lv, cols, fill = TRUE) +
-    ggplot2::scale_y_continuous(breaks = seq_len(ng), labels = rev(lv), limits = c(0.65, y_top),
-                                expand = ggplot2::expansion(mult = c(0, 0.02))) +
+  y_scale <- if (overlay) ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = c(0, 0.05)))
+             else ggplot2::scale_y_continuous(breaks = seq_len(ng), labels = rev(lv), limits = c(0.65, y_top),
+                                              expand = ggplot2::expansion(mult = c(0, 0.02)))
+  p <- p + colour_fill_scales(spec, lv, cols, fill = TRUE) + y_scale +
     ggplot2::labs(
       x = spec$x_title %||% "Value",
-      y = spec$y_title %||% "",
+      y = spec$y_title %||% if (overlay) "Density" else "",
       colour = NULL, fill = NULL,
       caption = if (isTRUE(spec$ridge_median %||% TRUE)) "Kernel density estimates with group medians." else "Kernel density estimates per group."
     )
@@ -1294,6 +1296,7 @@ plot_gallery_start_meta <- function() {
       entry("grouped_bar", "grouped", "Grouped bars", "Dodged summary bars across two factors", "grouped two factor bar chart", "toothgrowth", "twoway_anova", "twoway"),
       entry("grouped_box", "grouped", "Grouped boxes", "Two-factor boxplots side by side", "grouped two factor boxplot", "toothgrowth", "twoway_anova", "twoway"),
       entry("grouped_violin", "grouped", "Grouped violins", "Dodged density violins across two factors", "grouped two factor violin distribution", "toothgrowth", "twoway_anova", "twoway", is_new = TRUE),
+      entry("actogram", "grouped", "Actogram (days stacked)", "Counts through the day, one row per day and one column per group", "actogram circadian activity sleep day panels dam ribbon", "daily_activity", NULL, NULL, is_new = TRUE),
       entry("grouped_heatmap", "grouped", "Factor \u00d7 factor tile heatmap", "Cell means and sample sizes as shaded tiles", "grouped heatmap matrix table summary", "toothgrowth", "twoway_anova", "twoway", is_new = TRUE),
       entry("interaction", "grouped", "Interaction profile", "Cell means joined to reveal factor interplay", "interaction profile two way", "toothgrowth", "twoway_anova", "twoway"),
       entry("rm_spaghetti", "grouped", "Trajectories (spaghetti)", "Individual repeated profiles + group mean", "spaghetti repeated longitudinal mixed", "chick_mixed", "twoway_rm", "twoway"),
@@ -1505,3 +1508,27 @@ plot_alluvial_dataset <- function(tbl, spec) {
   if (length(cols) < 2) stop("Choose at least two categorical columns (stages) for the alluvial plot.", call. = FALSE)
   plot_alluvial_df(d[cols], rep(1, nrow(d)), utils::modifyList(spec, list(alluvial_unit = "subjects")), stage_names = cols, colour_by = spec$alluvial_colour %||% "first")
 }
+
+# Actogram: counts through the day, one row per day and one column per group (ribbons), from a grouped table
+# Time of day (h) | Group | Counts | Day (day, or date, in column 4). "Double" shows day d and d + 1 side by side (48 h).
+plot_actogram <- function(tbl, spec) {
+  l <- grouped_long(tbl)
+  if (is.null(l$subject)) stop("An actogram needs a table with Time of day (h), Group, Counts and Day, with the day in column 4.", call. = FALSE)
+  l$x <- suppressWarnings(as.numeric(as.character(l$A)))
+  if (anyNA(l$x)) stop("The first column of an actogram table must hold the time of day as numbers (hours).", call. = FALSE)
+  days <- levels(l$subject); lv <- levels(l$B); cols <- group_cols(spec, lv)
+  if (isTRUE(spec$actogram_one_colour)) cols[] <- cols[[1L]]
+  l$day <- as.integer(l$subject); nd <- length(days); double <- isTRUE(spec$actogram_double)
+  if (double && nd > 1L) { second <- l[l$day > 1L, , drop = FALSE]; second$day <- second$day - 1L; second$x <- second$x + 24; l <- rbind(l, second); l <- l[l$day <= nd, , drop = FALSE] }
+  l$day_lab <- factor(days[l$day], levels = days)
+  cap <- suppressWarnings(as.numeric(spec$actogram_ymax)); if (!is.finite(cap) || cap <= 0) cap <- max(l$value, na.rm = TRUE)
+  nm <- attr(l, "names_ab")
+  p <- ggplot2::ggplot(l, ggplot2::aes(x = x, ymin = 0, ymax = pmin(value, cap), fill = B)) + ggplot2::geom_ribbon() +
+    ggplot2::facet_grid(rows = ggplot2::vars(day_lab), cols = ggplot2::vars(B)) +
+    ggplot2::scale_fill_manual(values = cols, guide = "none") + ggplot2::coord_cartesian(ylim = c(0, cap)) +
+    ggplot2::scale_x_continuous(breaks = if (double) seq(0, 48, by = 12) else seq(0, 24, by = 6)) +
+    ggplot2::labs(x = spec$x_title %||% "Time of day (h)", y = spec$y_title %||% nm[3])
+  p
+}
+# applied after the theme (a complete theme would reset it): tight panels and readable day labels
+actogram_theme <- function(p) p + ggplot2::theme(panel.spacing = ggplot2::unit(0.1, "lines"), strip.text.y = ggplot2::element_text(angle = 0))

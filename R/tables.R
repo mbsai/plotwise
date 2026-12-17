@@ -267,6 +267,14 @@ grouped_long <- function(tbl) {
   out
 }
 
+# Swap the two factors of a grouped table: what was along the X axis becomes the legend, and the other way round.
+# The columns move with their names (so axis and legend titles follow); the saved order of the old X axis is dropped.
+swap_grouped_factors <- function(tbl) {
+  if (!identical(tbl$type, "grouped") || ncol(tbl$data) < 3L) stop("Swapping factors needs a grouped table with two factor columns and a value column.", call. = FALSE)
+  d <- tbl$data; tbl$data <- d[, c(2L, 1L, seq_len(ncol(d))[-(1:2)]), drop = FALSE]; tbl$level_order <- NULL
+  tbl
+}
+
 # Survival table -> data.frame(time, event, group)
 survival_long <- function(tbl) {
   d <- tbl$data

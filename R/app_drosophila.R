@@ -32,7 +32,7 @@ ui_drosophila <- function() {
         shiny::div(class = "d-flex gap-1 mb-2",
           shiny::actionButton("dr_load_ex", shiny::span(fly_icon(), " Load example"), class = "btn-sm btn-outline-primary"),
           shiny::actionButton("dr_blank_tbl", "Blank template", class = "btn-sm btn-outline-secondary")),
-        shiny::fileInput("dr_import", "Import CSV / Excel / DAM .txt", accept = c(".csv", ".xlsx", ".xls", ".txt")),
+        shiny::fileInput("dr_import", "Import a CSV / Excel table, or raw DAM monitor files (.txt)", multiple = TRUE, accept = c(".csv", ".xlsx", ".xls", ".txt")),
         shiny::p(class = "small text-muted mb-0 mt-1", shiny::icon("circle-info"), " Each graph has its own ", shiny::strong("Adjust the graph"), " panel and a ",
           shiny::strong("Methods & what to cite"), " panel.")
       ),
@@ -85,22 +85,24 @@ ui_drosophila <- function() {
             bslib::card(
               bslib::card_header("Activity counts and circadian rhythm"),
               bslib::card_body(
-                shiny::fluidRow(
-                  shiny::column(6, shiny::selectInput("dr_dam_view", "Plot view",
-                    c("24 h Sleep profile (LD)" = "sleep_profile",
-                      "24 h Activity profile (LD)" = "activity_profile",
-                      "Double-plotted actogram (48 h)" = "actogram",
-                      "Circadian periodogram (DD)" = "periodogram"))),
-                  shiny::column(6, shiny::selectInput("dr_dam_period", "Periodogram method",
-                    c("Sokolove-Bushell chi-square" = "chisq",
-                      "Lomb-Scargle periodogram" = "lomb_scargle")))),
-                shiny::fluidRow(
-                  shiny::column(6, shiny::numericInput("dr_dam_pmin", "Period scan min (h)", 16, min = 8, max = 24, step = 1)),
-                  shiny::column(6, shiny::numericInput("dr_dam_pmax", "Period scan max (h)", 32, min = 24, max = 48, step = 1))),
-                shiny::p(class = "small text-muted mb-1", "Edit binned DAM counts below (or import a raw 42-column TriKinetics Monitor.txt file)."),
-                shiny::uiOutput("dr_dam_hot_match"),
-                rhandsontable::rHandsontableOutput("dr_dam_hot"),
-                shiny::uiOutput("dr_dam_tbl"),
+                shiny::radioButtons("dr_dam_mode", "Sleep and circadian workflow",
+                  c("Binned counts: sleep (Shaw 5-min rule) and circadian periodogram" = "table",
+                    "Sleep & circadian from DAM monitor files (ShinyR-DAM)" = "monitor"),
+                  inline = FALSE),
+                shiny::conditionalPanel("input.dr_dam_mode == 'table'",
+                  shiny::fluidRow(
+                    shiny::column(6, shiny::selectInput("dr_dam_period", "Periodogram method",
+                      c("Sokolove-Bushell chi-square" = "chisq",
+                        "Lomb-Scargle periodogram" = "lomb_scargle"))),
+                    shiny::column(3, shiny::numericInput("dr_dam_pmin", "Scan min (h)", 16, min = 8, max = 24, step = 1)),
+                    shiny::column(3, shiny::numericInput("dr_dam_pmax", "Scan max (h)", 32, min = 24, max = 48, step = 1))),
+                  shiny::p(class = "small text-muted mb-1", "Edit the binned DAM counts below. Sleep is 5 minutes or more without movement (Shaw et al. 2000; Hendricks et al. 2000). Raw monitor files go in the ShinyR-DAM workflow above."),
+                  shiny::uiOutput("dr_dam_hot_match"),
+                  rhandsontable::rHandsontableOutput("dr_dam_hot"),
+                  shiny::uiOutput("dr_dam_tbl")),
+                shiny::conditionalPanel("input.dr_dam_mode == 'monitor'",
+                  # raw monitor files: settings and conditions in a dialog, then the sleep, actogram and circadian tabs
+                  shiny::uiOutput("dr_dam_raw_ui")),
                 shiny::div(class = "mt-2",
                   shiny::downloadButton("dr_dam_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
@@ -108,6 +110,14 @@ ui_drosophila <- function() {
             bslib::card(
               bslib::card_header("Sleep profile, actogram and periodogram"),
               bslib::card_body(
+                shiny::conditionalPanel("input.dr_dam_mode == 'table'",
+                  shiny::selectInput("dr_dam_view", "Plot view",
+                    c("24 h Sleep profile (LD)" = "sleep_profile",
+                      "24 h Activity profile (LD)" = "activity_profile",
+                      "Double-plotted actogram (48 h)" = "actogram",
+                      "Circadian periodogram (DD)" = "periodogram"), width = "100%")),
+                shiny::conditionalPanel("input.dr_dam_mode == 'monitor'",
+                  shiny::selectInput("dr_dam_srplot", "Plot view", DAM_SR_VIEWS_SLEEP, selected = "sleep_profile", width = "100%")),
                 preview_output("dr_dam_preview"),
                 export_ui("dr_dam_plot", w = 6.8, h = 4.4, pin_id = "dr_pin_dam", open_id = "dr_open_dam"),
                 module_style_ui("drd_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
@@ -128,8 +138,10 @@ ui_drosophila <- function() {
                     "CAFE capillary feeding (evaporation blank)" = "cafe",
                     "T-maze Preference / Learning Index (PI vs 0)" = "tmaze",
                     "Courtship conditioning (CI, LI & Latency)" = "courtship",
-                    "Chill coma recovery time (CCRT, censored)" = "ccrt"),
+                    "Chill coma recovery time (CCRT, censored)" = "ccrt",
+                    "Locomotor activity from DAM monitor files (ShinyR-DAM)" = "dam_activity"),
                   inline = FALSE),
+                shiny::conditionalPanel("input.dr_beh_mode == 'dam_activity'", shiny::uiOutput("dr_act_raw_ui")),
                 shiny::conditionalPanel("input.dr_beh_mode == 'climbing'",
                   shiny::radioButtons("dr_climb_metric", "Climbing endpoint",
                     c("% passing threshold" = "pct_passed", "Mean climbing height (cm)" = "height"),
@@ -144,9 +156,10 @@ ui_drosophila <- function() {
                   shiny::radioButtons("dr_court_view", "Courtship plot view",
                     c("Courtship Index (CI)" = "ci", "Copulation latency" = "latency"),
                     selected = "ci", inline = TRUE)),
-                shiny::uiOutput("dr_beh_hot_match"),
-                rhandsontable::rHandsontableOutput("dr_beh_hot"),
-                shiny::uiOutput("dr_beh_tbl"),
+                shiny::conditionalPanel("input.dr_beh_mode != 'dam_activity'",
+                  shiny::uiOutput("dr_beh_hot_match"),
+                  rhandsontable::rHandsontableOutput("dr_beh_hot"),
+                  shiny::uiOutput("dr_beh_tbl")),
                 shiny::div(class = "mt-2 d-flex flex-wrap gap-2",
                   shiny::downloadButton("dr_beh_xlsx", "Export Excel + citations", class = "btn-sm btn-outline-primary"))
               )
@@ -154,6 +167,8 @@ ui_drosophila <- function() {
             bslib::card(
               bslib::card_header("Behaviour graph and methods"),
               bslib::card_body(
+                shiny::conditionalPanel("input.dr_beh_mode == 'dam_activity'",
+                  shiny::selectInput("dr_act_srplot", "Plot view", DAM_SR_VIEWS_ACT, selected = "act_bar_LD", width = "100%")),
                 preview_output("dr_beh_preview"),
                 export_ui("dr_beh_plot", w = 6.5, h = 4.2, pin_id = "dr_pin_beh", open_id = "dr_open_beh"),
                 module_style_ui("drb_", palette = "Colour-blind safe (Okabe-Ito)", base_size = 13, bars = FALSE, sig = FALSE, order = FALSE, x_limits = TRUE),
@@ -438,10 +453,12 @@ drosophila_server <- function(input, output, session, ctx) {
     if (!is.null(r) && is.null(r$.err)) levels(r$indiv$group) else "Cohort"
   })
   drd_items <- shiny::reactive({
+    if (dam_mode() == "monitor" && dam_sr$active()) return(tryCatch(dam_sr$conditions(), error = function(e) "Condition 1"))
     r <- tryCatch(dam_res(), error = function(e) NULL)
     if (!is.null(r) && is.null(r$.err)) r$groups else c("Control", "Clock_Mutant")
   })
   drb_items <- shiny::reactive({
+    if (identical(input$dr_beh_mode, "dam_activity") && dam_sr$active()) return(tryCatch(dam_sr$conditions(), error = function(e) "Condition 1"))
     r <- tryCatch(beh_res(), error = function(e) NULL)
     mode <- input$dr_beh_mode %||% "climbing"
     if (!is.null(r) && is.null(r$.err)) {
@@ -476,7 +493,7 @@ drosophila_server <- function(input, output, session, ctx) {
     if (id %in% c("lifespan", "starvation")) {
       rv_dr$lifespan <- d; bslib::nav_select("dr_tabs", "lifespan")
     } else if (id == "dam_ld_dd") {
-      rv_dr$dam <- d; bslib::nav_select("dr_tabs", "dam")
+      rv_dr$dam <- d; shiny::updateRadioButtons(session, "dr_dam_mode", selected = "table"); bslib::nav_select("dr_tabs", "dam")
     } else if (id %in% c("climbing", "cafe", "tmaze", "courtship", "ccrt")) {
       rv_dr[[id]] <- d
       shiny::updateRadioButtons(session, "dr_beh_mode", selected = id)
@@ -509,6 +526,8 @@ drosophila_server <- function(input, output, session, ctx) {
     if (tab == "lifespan") {
       rv_dr$lifespan <- data.frame(Day = seq(5, 40, by = 5), Group = rep("Control", 8), Vial = rep("V1", 8),
                                    Dead = rep(0L, 8), Censored = rep(0L, 8), stringsAsFactors = FALSE)
+    } else if (tab == "dam" && identical(input$dr_dam_mode, "monitor")) {
+      dam_sr$reset()
     } else if (tab == "dam") {
       rv_dr$dam <- data.frame(Day = 1L, ZT_h = seq(0, 23.5, by = 0.5), Phase = "LD",
                               Light = ifelse(seq(0, 23.5, by = 0.5) < 12, 1L, 0L),
@@ -516,6 +535,7 @@ drosophila_server <- function(input, output, session, ctx) {
                               stringsAsFactors = FALSE)
     } else if (tab == "behavior") {
       m <- input$dr_beh_mode %||% "climbing"
+      if (m == "dam_activity") { dam_sr$reset(); return() }
       rv_dr[[m]] <- switch(m,
         climbing  = data.frame(Age_Days = rep(c(5, 15, 30), 2), Group = rep(c("Control", "Mutant"), each = 3), Vial = "V1", Passed = NA_integer_, Total = 25L, Mean_Height_cm = NA_real_, stringsAsFactors = FALSE),
         cafe      = data.frame(Day = c(1, 1, 1), Group = c("Evap_Blank", "Control", "Treatment"), Vial = c("B1", "C1", "T1"), Flies = c(0L, 10L, 10L), Displacement_mm = NA_real_, stringsAsFactors = FALSE),
@@ -552,21 +572,28 @@ drosophila_server <- function(input, output, session, ctx) {
     }
   })
 
-  # Import CSV / Excel / raw TriKinetics DAM .txt
+  # Import: raw TriKinetics monitor files (any tab) open the DAM set-up; everything else is a table for the open tab
   shiny::observeEvent(input$dr_import, {
     f <- input$dr_import; shiny::req(f)
+    is_dam <- vapply(f$datapath, dam_is_monitor_file, TRUE)
+    if (any(is_dam)) {
+      if (!all(is_dam)) shiny::showNotification("Only the monitor files were used; the other files are not DAM monitor files.", type = "warning", duration = 6)
+      dam_sr$load(f$datapath[is_dam], f$name[is_dam])
+      if (!on_activity_page()) {
+        shiny::updateRadioButtons(session, "dr_dam_mode", selected = "monitor")
+        bslib::nav_select("dr_tabs", "dam")
+        shinyjs::runjs("var b = Array.prototype.find.call(document.querySelectorAll('.pw-mod-nav-item[data-value=\"dam\"]'), function (x) { return /dr_tabs/.test(x.getAttribute('onclick') || ''); }); if (b) pwModNav('dr_tabs', 'dam', b);")
+      }
+      return()
+    }
+    f <- f[1L, , drop = FALSE]
     tab <- input$dr_tabs %||% "lifespan"
-    df <- NULL
-    if (tab == "dam" && grepl("\\.txt$", tolower(f$name))) {
-      df <- tryCatch(parse_dam_monitor_file(f$datapath), error = function(e) NULL)
-    }
-    if (is.null(df)) {
-      df <- tryCatch(read_any(f$datapath, f$name), error = function(e) {
-        shiny::showNotification(paste("Import failed:", conditionMessage(e)), type = "error", duration = 6); NULL
-      })
-    }
+    df <- tryCatch(read_any(f$datapath, f$name), error = function(e) {
+      shiny::showNotification(paste("Import failed:", conditionMessage(e)), type = "error", duration = 6); NULL
+    })
     shiny::req(is.data.frame(df), nrow(df) > 0)
     if (tab == "lifespan") rv_dr$lifespan <- df
+    else if (tab == "dam" && identical(input$dr_dam_mode, "monitor")) shiny::showNotification("The ShinyR-DAM workflow reads raw TriKinetics monitor files (.txt), one per monitor. For a table of binned counts choose the first workflow.", type = "warning", duration = 8)
     else if (tab == "dam") rv_dr$dam <- df
     else if (tab == "behavior") rv_dr[[input$dr_beh_mode %||% "climbing"]] <- df
     else if (tab == "dev") rv_dr[[input$dr_dev_mode %||% "development"]] <- df
@@ -644,6 +671,22 @@ drosophila_server <- function(input, output, session, ctx) {
   )
 
   # 2. Sleep & Circadian (TriKinetics DAM) -------------------------------------
+  # Raw monitor files: settings, conditions and the ShinyR-DAM analyses live in R/app_dam.R (engine R/dam_sr.R). Sleep, actograms and
+  # circadian period are on this page; daily activity and activity profiles are the "Locomotor activity" workflow of Locomotion, feeding & behaviour.
+  dam_sr <- dam_sr_server(input, output, session, ctx, get_spec = function() get_drd_spec())
+  on_activity_page <- function() identical(input$dr_tabs, "behavior") && identical(input$dr_beh_mode, "dam_activity")
+  # a monitor file chosen on the Data page and sent here (ctx$pending_dam)
+  if (is.function(ctx$pending_dam)) shiny::observeEvent(ctx$pending_dam(), {
+    p <- ctx$pending_dam(); shiny::req(p)
+    dam_sr$load(p$path, p$name)
+    shiny::updateRadioButtons(session, "dr_dam_mode", selected = "monitor")
+    bslib::nav_select("nav", "drosophila"); bslib::nav_select("dr_tabs", "dam")
+    shinyjs::runjs("setTimeout(function(){ var b = Array.prototype.find.call(document.querySelectorAll('.pw-mod-nav-item[data-value=\"dam\"]'), function (x) { return /dr_tabs/.test(x.getAttribute('onclick') || ''); }); if (b) pwModNav('dr_tabs', 'dam', b); }, 300);")
+    ctx$pending_dam(NULL)
+  })
+  dam_input <- shiny::reactive({ shiny::req(dam_sr$active()); dam_sr$long() })
+  dam_mode <- shiny::reactive(input$dr_dam_mode %||% "table")
+  # 2. Sleep & Circadian: the binned-counts table (Shaw rule) and the ShinyR-DAM monitor workflow ------------------------------------
   output$dr_dam_hot <- rhandsontable::renderRHandsontable(mod_grid(utils::head(rv_dr$dam, 200L), height = 220))
   shiny::observeEvent(input$dr_dam_hot, {
     d <- tryCatch(rhandsontable::hot_to_r(input$dr_dam_hot), error = function(e) NULL)
@@ -653,28 +696,45 @@ drosophila_server <- function(input, output, session, ctx) {
       rv_dr$dam <- d
     }
   })
-  shiny::observeEvent(input$dr_open_dam, dr_open("dam", dam_res(), input$dr_dam_view %||% "sleep_profile", get_drd_spec(), tryCatch(dam_plot_obj(), error = function(e) NULL)))
+  shiny::observeEvent(input$dr_open_dam, {
+    if (dam_mode() == "table") return(dr_open("dam", dam_res(), input$dr_dam_view %||% "sleep_profile", get_drd_spec(), tryCatch(dam_plot_obj(), error = function(e) NULL)))
+    if (!dam_sr$active()) { shiny::showNotification("Upload a monitor file or load the example first.", type = "warning"); return() }
+    h <- tryCatch(dam_sr$handoff(input$dr_dam_srplot, get_drd_spec()), error = function(e) { shiny::showNotification(conditionMessage(e), type = "warning"); NULL })
+    if (is.null(h)) { shiny::showNotification("This view has no Graph page version; use Adjust the graph under the graph to change how it looks.", type = "warning", duration = 6); return() }
+    launch_dr_tpl(h$tbl, droso_to_graph_spec(get_drd_spec(), h$spec), p = tryCatch(dam_plot_obj(), error = function(e) NULL))
+  })
   shiny::observeEvent(input$dr_open_dev, { m <- input$dr_dev_mode %||% "development"
     dr_open(m, dev_res(), switch(m, development = input$dr_dev_view, fecundity = input$dr_fec_view, NULL), get_drv_spec(), tryCatch(dev_plot_obj(), error = function(e) NULL)) })
   shiny::observeEvent(input$dr_open_cross, { m <- input$dr_cross_mode %||% "viability"
     dr_open(m, cross_res(), NULL, get_drc_spec(), tryCatch(cross_plot_obj(), error = function(e) NULL)) })
+  dam_refs <- c("shaw2000", "hendricks2000", "harrisingh2007", "sokolove1978", "cichewicz2018", "geissmann2019", "welch")
   dam_res <- shiny::reactive({
+    if (dam_mode() == "table") {
+      return(tryCatch(
+        run_droso_dam(dr_mapped("dam"), period_method = input$dr_dam_period %||% "chisq", p_min = input$dr_dam_pmin %||% 16, p_max = input$dr_dam_pmax %||% 32),
+        error = function(e) list(.err = conditionMessage(e))))
+    }
+    if (!dam_sr$active()) return(list(.err = "Upload a raw monitor file or load the example.", refs = dam_refs))
     tryCatch(
-      run_droso_dam(dr_mapped("dam"), period_method = input$dr_dam_period %||% "chisq",
-        p_min = input$dr_dam_pmin %||% 16, p_max = input$dr_dam_pmax %||% 32),
+      dam_sr$with_text(run_droso_dam(dam_input(), period_method = input$dr_dam_period_m %||% "chisq",
+        p_min = input$dr_dam_pmin_m %||% 16, p_max = input$dr_dam_pmax_m %||% 32)),
       error = function(e) list(.err = conditionMessage(e))
     )
   })
   dam_plot_obj <- shiny::reactive({
-    r <- dam_res()
-    if (!is.null(r$.err)) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = r$.err) + ggplot2::theme_void())
-    tryCatch(plot_droso_dam(r, view = input$dr_dam_view %||% "sleep_profile", spec = get_drd_spec()),
-      error = function(e) ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = conditionMessage(e)) + ggplot2::theme_void())
+    if (dam_mode() == "table") {
+      r <- dam_res()
+      if (!is.null(r$.err)) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = r$.err) + ggplot2::theme_void())
+      return(tryCatch(plot_droso_dam(r, view = input$dr_dam_view %||% "sleep_profile", spec = get_drd_spec()),
+        error = function(e) ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = conditionMessage(e)) + ggplot2::theme_void()))
+    }
+    if (!dam_sr$active()) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = "Upload a raw monitor file\nor load the example", size = 5) + ggplot2::theme_void())
+    dam_sr$plot_view(input$dr_dam_srplot, get_drd_spec())
   })
   output$dr_dam_preview <- preview_image(dam_plot_obj, input, session, "dr_dam_plot")
   output$dr_dam_plot_dl <- export_handler(input, "dr_dam_plot", dam_plot_obj, "drosophila_circadian_dam")
   shiny::observeEvent(input$dr_pin_dam, ctx$pin_plot("Drosophila sleep & circadian", dam_plot_obj(), list(source = "drosophila")))
-  output$dr_dam_tbl <- shiny::renderUI({
+  dam_tbl_ui <- function() {
     r <- dam_res()
     if (!is.null(r$.err)) return(shiny::div(class = "alert alert-warning mt-2 mb-0 small", r$.err))
     shiny::tagList(
@@ -687,13 +747,16 @@ drosophila_server <- function(input, output, session, ctx) {
         shiny::HTML(knitr_table(mod_fmt(r$tests, list(Statistic = 2, p_value = 4, Nonparam_p = 4))))
       )
     )
-  })
-  output$dr_refs_dam <- shiny::renderUI(droso_cite_box(dam_res(), "dam"))
+  }
+  output$dr_dam_tbl <- shiny::renderUI(if (dam_mode() == "table") dam_tbl_ui())                # the table workflow: the summary sits under the table
+  output$dr_dam_tbl_raw <- shiny::renderUI(dam_tbl_ui())                                       # the monitor workflow: Plotwise's own tests, in its "Plotwise tests" tab
+  output$dr_refs_dam <- shiny::renderUI({ r <- dam_res(); if (length(r$refs)) r$.err <- NULL; droso_cite_box(r, "dam") })      # the sources are listed before a file is loaded too
   output$dr_dam_xlsx <- shiny::downloadHandler(
     filename = function() "drosophila_dam_sleep_circadian.xlsx",
     content = function(file) {
       r <- dam_res(); if (!is.null(r$.err)) stop(r$.err)
-      sh <- Filter(Negate(is.null), list(Group_Summary = r$summary, Group_Tests = r$tests, Per_Fly_Metrics = r$fly_metrics))
+      sh <- c(Filter(Negate(is.null), list(Group_Summary = r$summary, Group_Tests = r$tests, Per_Fly_Metrics = r$fly_metrics)),
+              if (dam_mode() == "monitor" && dam_sr$active()) dam_sr$sheets())
       writexl::write_xlsx(droso_xlsx_sheets(sh, r, "dam"), file)
     }
   )
@@ -707,6 +770,10 @@ drosophila_server <- function(input, output, session, ctx) {
   })
   beh_res <- shiny::reactive({
     m <- input$dr_beh_mode %||% "climbing"
+    if (m == "dam_activity") {                      # the ShinyR-DAM activity analyses: tables and graphs come from R/app_dam.R
+      refs <- c("cichewicz2018", "geissmann2019")
+      return(if (!dam_sr$active()) list(.err = "Upload a raw monitor file or load the example.", refs = refs) else dam_sr$with_text(list(refs = refs)))
+    }
     tryCatch(
       switch(m,
         climbing  = run_droso_climbing(dr_mapped("climbing"), metric = input$dr_climb_metric %||% "pct_passed"),
@@ -719,6 +786,10 @@ drosophila_server <- function(input, output, session, ctx) {
     )
   })
   beh_plot_obj <- shiny::reactive({
+    if (identical(input$dr_beh_mode, "dam_activity")) {
+      if (!dam_sr$active()) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = "Upload a raw monitor file\nor load the example", size = 5) + ggplot2::theme_void())
+      return(dam_sr$plot_view(input$dr_act_srplot, get_drb_spec()))
+    }
     r <- beh_res()
     if (!is.null(r$.err)) return(ggplot2::ggplot() + ggplot2::annotate("text", 0, 0, label = r$.err) + ggplot2::theme_void())
     m <- input$dr_beh_mode %||% "climbing"
@@ -738,6 +809,12 @@ drosophila_server <- function(input, output, session, ctx) {
   shiny::observeEvent(input$dr_pin_beh, ctx$pin_plot("Drosophila behavior assay", beh_plot_obj(), list(source = "drosophila")))
   shiny::observeEvent(input$dr_open_beh, {
     m <- input$dr_beh_mode %||% "climbing"
+    if (m == "dam_activity") {
+      if (!dam_sr$active()) { shiny::showNotification("Upload a monitor file or load the example first.", type = "warning"); return() }
+      h <- tryCatch(dam_sr$handoff(input$dr_act_srplot, get_drb_spec()), error = function(e) { shiny::showNotification(conditionMessage(e), type = "warning"); NULL })
+      if (is.null(h)) { shiny::showNotification("This view has no Graph page version; use Adjust the graph under the graph to change how it looks.", type = "warning", duration = 6); return() }
+      return(launch_dr_tpl(h$tbl, droso_to_graph_spec(get_drb_spec(), h$spec), p = tryCatch(beh_plot_obj(), error = function(e) NULL)))
+    }
     view <- switch(m, cafe = input$dr_cafe_view, courtship = input$dr_court_view, NULL)
     dr_open(m, beh_res(), view, get_drb_spec(), tryCatch(beh_plot_obj(), error = function(e) NULL))
   })
@@ -767,7 +844,8 @@ drosophila_server <- function(input, output, session, ctx) {
     filename = function() sprintf("drosophila_%s.xlsx", input$dr_beh_mode %||% "behavior"),
     content = function(file) {
       r <- beh_res(); if (!is.null(r$.err)) stop(r$.err)
-      sh <- Filter(Negate(is.null), list(Summary = r$summary, A50 = r$a50, Learning_Index = r$learning,
+      sh <- if (identical(input$dr_beh_mode, "dam_activity")) dam_sr$sheets() else
+        Filter(Negate(is.null), list(Summary = r$summary, A50 = r$a50, Learning_Index = r$learning,
                                           Vial_Summary = r$vial_summary, Tests = r$tests, Pairwise = r$pairwise))
       writexl::write_xlsx(droso_xlsx_sheets(sh, r, input$dr_beh_mode %||% "climbing"), file)
     }

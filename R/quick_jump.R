@@ -484,6 +484,7 @@ start_search_catalogue <- function() {
     where <- switch(m$family, mouse = "Mouse & rat", zebrafish = "Zebrafish", arrive = "Model organisms", "Advanced analyses")
     out[[length(out) + 1]] <- it(if (m$family %in% ANIMAL_FAMILIES) "Assay" else "Analysis", m$label, paste0(where, ". ", m$help %||% ""), one(c(id, m$family)), paste0("adv:", id)) }
   for (k in names(DROSO_TABS)) out[[length(out) + 1]] <- it("Assay", k, "Drosophila assays", "fly drosophila", paste0("dr:", DROSO_TABS[[k]]))
+  out[[length(out) + 1]] <- it("Assay", "Locomotor activity from DAM monitor files", "Drosophila: daily activity and activity profiles (ShinyR-DAM)", "fly drosophila dam monitor locomotor activity profile shinyr", "dr:behavior:dam_activity")
   for (k in names(BC_ITEMS)) out[[length(out) + 1]] <- it("Analysis", BC_ITEMS[[k]]$label, "Enzyme kinetics & protein assays", "enzyme protein biochemistry", paste0("bc:", k))
   for (k in names(LESSONS)) out[[length(out) + 1]] <- it("Lesson", LESSONS[[k]]$title, LESSONS[[k]]$idea, "learn lesson", paste0("lesson:", k))
   for (k in names(GRAPH_CONCEPTS)) { g <- plot_gallery_start_lookup()[[k]]

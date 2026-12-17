@@ -274,3 +274,23 @@ Checked in the browser at 1440 × 900 (all four tabs with their examples) and in
   - New Y number format "Fold change (values are log2)" labels the axis 1, 2, 4 …
   - Significance stays on the qPCR page (per-gene tests on log2 values), and a note says so.
 - **Enzyme kinetics:** opening a Lineweaver-Burk or other linear view, or the Tm first derivative, now says that the Graph page draws the fitted curve instead.
+
+## Raw DAM monitor files (17 Dec 2026)
+
+Owner's raw TriKinetics file failed in three places: the Data page ignored it with no table chosen, with one chosen it read the first reading as headers (duplicate names, a read-only 200-row grid), and the Drosophila DAM tab found one group "Monitor" with wrong zeitgeber times.
+
+Now:
+- A monitor file is recognised on the Data page (offer to open it in Drosophila) and on every Drosophila tab; a file uploaded with no table chosen opens as a table.
+- Sleep & circadian (DAM) clones ShinyR-DAM (Cichewicz & Hirsh 2018, GPL-3; engine `R/dam_sr.R`, plots `R/dam_sr_plots.R`, interface `R/app_dam.R`). Settings: LD / DD / Both, date ranges, light onset (read from the light sensor), dead-fly limit, sleep definition, monitor order, conditions over consecutive channels (names + flies each, or an editable fly table with Use). The four ShinyR-DAM data checks are listed.
+- Five tabs: daily activity, activity profiles, sleep, actograms, circadian period (28 plot views), plus Plotwise's own tests. One Excel file holds every table.
+- "Edit in Graph editor" works for 25 of the 28 views (per-fly values as column tables, by-day and profile views as grouped tables, periodograms as XY). Actograms and the by-day profiles stay in Adjust the graph.
+- Numbers were compared with ShinyR-DAM's own output on its public sample file: daily counts, dead flies, summaries, profiles, sleep, activity bouts and all 28 periodogram peaks match exactly.
+- Differences on purpose: the night/day ratio pairs each fly's own day and night (ShinyR-DAM pairs by table row); bouts are counted within each fly (ShinyR-DAM joins them across neighbouring flies: about 1% more sleep bouts there); binned SEM keeps its decimals (ShinyR-DAM rounds it). The sleep rule can be switched to Plotwise's "every minute of a 5-minute rest" rule.
+
+### DAM page: one layout, and hand-offs that match (17 Dec 2026)
+
+Owner feedback: the Sleep & circadian (DAM) page looked like the usual Drosophila page until a raw file was uploaded, then switched to a different, ShinyR-DAM-style page ("it looks like the setup just made this change to accommodate the request"). Also "Edit in Graph editor" opened a different graph.
+
+- The page now has one layout always: file box in the left panel, settings, conditions, five analysis tabs, Plot picker, references. With no file it shows an upload prompt and a "Load the example" button. The old table of binned counts is gone from this page (owner chose this over keeping it). The example is a synthetic monitor (`dam_example_raws()`: made-up data, 30 flies in 3 conditions, 4 LD + 4 DD days from 12 May 2025, light on at 08:00, free-running periods 24, 22 and 26 h, two dead flies; the page labels it "Example data") and goes through the same code as an uploaded file. Other file types uploaded here get a note that raw monitor files are expected.
+- Cause of the wrong graph: profiles were sent to the Graph page as "Trajectories" (every fly as a thin line, large markers, error bars) while the module drew only the mean with a shaded band. New Graph page option "Mean line with a shaded error band (no individual lines or markers)" (`rm_band`, also in saved projects and exported scripts); the hand-off sets it, uses SEM, and lets the axis pick its ticks. Hand-offs of per-fly views and periodograms also use SEM.
+- Density views used to open as violin plots. They now open as the ridgeline graph with "Overlay all curves on one baseline (density plot)" switched on: overlaid curves in density units, as in the module.

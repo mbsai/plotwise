@@ -865,53 +865,7 @@ plot_droso_lifespan <- function(res, view = c("km", "mortality", "max_lifespan")
 
 # 2. Sleep & Circadian Rhythms (TriKinetics DAM) -------------------------------
 
-# Parse standard 42-column TriKinetics DAM monitor file into binned long table
-parse_dam_monitor_file <- function(path_or_lines, ch_map = NULL) {
-  lines <- if (length(path_or_lines) == 1L && file.exists(path_or_lines)) readLines(path_or_lines, warn = FALSE) else path_or_lines
-  lines <- lines[nzchar(trimws(lines))]
-  if (length(lines) < 5L) stop("DAM monitor file must contain at least 5 time bins.", call. = FALSE)
-  parts <- strsplit(lines, "\t")
-  ok_len <- vapply(parts, length, integer(1)) >= 12L
-  parts <- parts[ok_len]
-  if (length(parts) < 5L) stop("Could not find TriKinetics tab-delimited monitor columns (minimum 12 columns).", call. = FALSE)
-
-  mat <- do.call(rbind, lapply(parts, function(x) x[seq_len(min(length(x), 42L))]))
-  dt_str <- paste(mat[, 2L], mat[, 3L])
-  ts <- tryCatch(as.POSIXct(strptime(dt_str, "%d %b %y %H:%M:%S")), error = function(e) rep(NA, nrow(mat)))
-  if (all(is.na(ts))) {
-    ts <- as.POSIXct(seq_len(nrow(mat)) * 60, origin = "1970-01-01")
-  }
-  t_h <- as.numeric(difftime(ts, ts[1L], units = "hours"))
-  bin_min <- stats::median(diff(t_h) * 60, na.rm = TRUE)
-  if (!is.finite(bin_min) || bin_min <= 0) bin_min <- 1
-
-  n_ch <- min(32L, ncol(mat) - 10L)
-  ch_cols <- 10L + seq_len(n_ch)
-  rows <- lapply(seq_len(n_ch), function(c_i) {
-    cnt <- suppressWarnings(as.numeric(mat[, ch_cols[c_i]]))
-    if (all(is.na(cnt)) || sum(cnt, na.rm = TRUE) == 0) return(NULL)
-    cnt[is.na(cnt)] <- 0
-    # 5-min immobility rule (Shaw et al. 2000; Hendricks et al. 2000)
-    slp <- rep(0, length(cnt))
-    if (bin_min <= 5) {
-      rl <- rle(cnt == 0)
-      run_ends <- cumsum(rl$lengths)
-      run_starts <- c(1L, utils::head(run_ends, -1L) + 1L)
-      for (r in which(rl$values & (rl$lengths * bin_min >= 5))) {
-        slp[run_starts[r]:run_ends[r]] <- bin_min
-      }
-    }
-    grp <- if (!is.null(ch_map) && paste0("CH", c_i) %in% names(ch_map)) ch_map[[paste0("CH", c_i)]] else "Monitor"
-    data.frame(
-      Day = floor(t_h / 24) + 1L, ZT_h = t_h %% 24, Phase = "LD", Light = as.integer((t_h %% 24) < 12),
-      Fly_ID = sprintf("Ch%02d", c_i), Group = grp, Counts = cnt, Sleep_min = slp,
-      stringsAsFactors = FALSE
-    )
-  })
-  out <- do.call(rbind, Filter(Negate(is.null), rows))
-  if (is.null(out) || !nrow(out)) stop("All monitor channels were empty or inactive.", call. = FALSE)
-  out
-}
+# Raw monitor files are read in R/dam_raw.R and analysed in R/dam_sr.R (a port of ShinyR-DAM).
 
 # Sokolove-Bushell (1978) chi-square periodogram
 droso_chisq_periodogram <- function(x, bin_min, p_min = 16, p_max = 32, step_h = 0.5, alpha = 0.05) {

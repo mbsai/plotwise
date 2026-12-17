@@ -140,6 +140,16 @@ EXAMPLES <- list(
       ex_tbl("grouped", data.frame(Wool = paste("Wool", d$wool), Tension = c(L = "Low", M = "Medium", H = "High")[as.character(d$tension)],
                                    Breaks = d$breaks, check.names = FALSE)) },
     goal = "twoway", for_tests = character()),
+  daily_activity = list(type = "grouped", label = "Daily activity of two fly genotypes over four days (synthetic)", field = "Biology",
+    what = "Activity counts through the day for control and mutant flies on four consecutive days (Time of day in hours; Day in column 4). Synthetic data to show the actogram graph.",
+    source = "Synthetic data generated for demonstration; not from an experiment.",
+    build = function() { set.seed(5); t <- seq(0, 23.5, by = 0.5)
+      d <- do.call(rbind, lapply(c("Control", "Mutant"), function(g) do.call(rbind, lapply(1:4, function(day) {
+        tau <- if (g == "Control") 24 else 25.5
+        data.frame(Time = t, Group = g, Counts = round(pmax(0, stats::rnorm(length(t), 3, 0.4) * (0.1 + pmax(0, cos(2 * pi * (t + (day - 1) * (tau - 24) - 7) / 24))^2)), 2), Day = paste("Day", day), stringsAsFactors = FALSE) }))))
+      names(d) <- c("Time of day (h)", "Group", "Counts per minute", "Day")
+      ex_tbl("grouped", d) },
+    goal = "twoway", graph = "actogram", for_tests = character()),
   chick_mixed = list(type = "grouped", label = "Chick growth across two diets and three ages (mixed ANOVA)", field = "Biology",
     what = "Body weight (g) of 26 chicks on two diets measured repeatedly at days 0, 10 and 21 (Diet = between subjects; Age = within subjects; Chick ID in column 4).",
     source = "Crowder M, Hand D (1990) Analysis of Repeated Measures. Chapman and Hall (example 5.3). R dataset: ChickWeight.",

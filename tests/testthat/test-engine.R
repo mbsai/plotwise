@@ -49,7 +49,7 @@ test_that("ANOVA and correlation sample sizes agree with base R / Fisher z", {
 test_that("all graph types build", {
   for (ty in names(TABLE_TYPES)) for (gt in GRAPH_TYPES[[ty]]) {
     sp <- default_spec(ty); sp$graph_type <- gt
-    tb <- if (gt == "roc") sample_table("roc") else if (gt == "dose_curve") sample_table("dose") else sample_table(ty)
+    tb <- if (gt == "roc") sample_table("roc") else if (gt == "dose_curve") sample_table("dose") else if (gt == "actogram") example_table("daily_activity") else sample_table(ty)
     if (gt %in% c("pred_prob", "roc_compare")) tb$roles$outcome <- "Low birth weight"
     expect_true(inherits(build_plot(tb, sp), c("ggplot", "patchwork")))
   }

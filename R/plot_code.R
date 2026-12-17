@@ -344,21 +344,21 @@ plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png")
 
     if (gt == "ridgeline") {
       long <- column_long(ct); lv <- levels(long$group); cols <- unname(group_cols(spec, lv)); ng <- length(lv)
-      overlap <- spec$ridge_overlap %||% 1.4; xlog <- isTRUE(spec$x_log)
+      overlap <- spec$ridge_overlap %||% 1.4; xlog <- isTRUE(spec$x_log); overlay <- isTRUE(spec$ridge_overlay)
       dlist <- lapply(seq_along(lv), function(i) {
         vals <- long$value[long$group == lv[i]]; vals <- vals[is.finite(vals)]; if (xlog) vals <- vals[vals > 0]
         if (length(vals) < 2L || stats::sd(vals) == 0) { w <- max(abs(vals[1]) * 0.05, 0.25); xs <- seq(vals[1] - w, vals[1] + w, length.out = 40L); return(list(x = xs, y = stats::dnorm(xs, vals[1], w / 3), med = vals[1])) }
         if (xlog) { d0 <- stats::density(log10(vals)); list(x = 10^d0$x, y = d0$y, med = stats::median(vals)) } else { d0 <- stats::density(vals); list(x = d0$x, y = d0$y, med = stats::median(vals)) }
       })
       max_d <- max(unlist(lapply(dlist, function(d) max(d$y, na.rm = TRUE))), 1, na.rm = TRUE)
-      polys <- do.call(rbind, lapply(seq_len(ng), function(i) { y0 <- ng - i + 1; d <- dlist[[i]]; hs <- (d$y / max_d) * (0.68 * overlap)
+      polys <- do.call(rbind, lapply(seq_len(ng), function(i) { y0 <- if (overlay) 0 else ng - i + 1; d <- dlist[[i]]; hs <- if (overlay) d$y else (d$y / max_d) * (0.68 * overlap)
         data.frame(x = c(d$x[1], d$x, d$x[length(d$x)]), y = c(y0, y0 + hs, y0), group = lv[i], draw_grp = sprintf("%03d_%s", i, lv[i]), stringsAsFactors = FALSE) }))
       setup <- c(pc_embed_df("poly_df", polys), sprintf("poly_df$group <- factor(poly_df$group, levels = %s); poly_df$draw_grp <- factor(poly_df$draw_grp, levels = unique(poly_df$draw_grp))", pc_q(lv)), sprintf("cols <- %s", pc_q(cols)))
       layers <- c(sprintf("geom_polygon(alpha = %s, linewidth = %s%s)", pc_q(max(0.25, fa)), pc_q(spec$line_width), col_arg),
                   "scale_colour_manual(values = cols)", "scale_fill_manual(values = cols)",
-                  sprintf("scale_y_continuous(breaks = seq_len(%d), labels = %s, expand = expansion(mult = c(0, 0.02)))", ng, pc_q(rev(lv))),
+                  if (overlay) "scale_y_continuous(expand = expansion(mult = c(0, 0.05)))" else sprintf("scale_y_continuous(breaks = seq_len(%d), labels = %s, expand = expansion(mult = c(0, 0.02)))", ng, pc_q(rev(lv))),
                   pc_ref_lines(spec), pc_xscale_line(spec),
-                  sprintf("labs(x = %s, y = %s, colour = NULL, fill = NULL, %s)", pc_q(spec$x_title %||% "Value"), pc_q(spec$y_title %||% ""), ttl_expr),
+                  sprintf("labs(x = %s, y = %s, colour = NULL, fill = NULL, %s)", pc_q(spec$x_title %||% "Value"), pc_q(spec$y_title %||% if (overlay) "Density" else ""), ttl_expr),
                   pc_theme_expr(spec))
       plot_lines <- paste0("p <- ggplot(poly_df, aes(x = x, y = y, group = draw_grp, fill = group, colour = group))", add_extra(layers))
     } else if (gt == "ecdf") {
@@ -738,6 +738,20 @@ plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png")
                   sprintf("labs(x = %s, y = %s, %s)", pc_q(spec$x_title %||% nm[2]), pc_q(spec$y_title %||% nm[1]), ttl_expr),
                   pc_theme_expr(spec))
       plot_lines <- paste0("p <- ggplot(cells, aes(B, A, fill = center))", add_extra(layers))
+    } else if (identical(gt, "actogram")) {
+      if (is.null(l$subject)) stop("An actogram needs a table with Time of day (h), Group, Counts and Day, with the day in column 4.", call. = FALSE)
+      xh <- suppressWarnings(as.numeric(as.character(l$A))); days <- levels(l$subject); lvb <- levels(l$B); cols_use <- unname(group_cols(spec, lvb))
+      if (isTRUE(spec$actogram_one_colour)) cols_use[] <- cols_use[[1L]]
+      dd <- data.frame(x = xh, day = as.integer(l$subject), B = as.character(l$B), value = l$value, stringsAsFactors = FALSE); nd <- length(days); double <- isTRUE(spec$actogram_double)
+      if (double && nd > 1L) { sec <- dd[dd$day > 1L, , drop = FALSE]; sec$day <- sec$day - 1L; sec$x <- sec$x + 24; dd <- rbind(dd, sec); dd <- dd[dd$day <= nd, , drop = FALSE] }
+      cap <- suppressWarnings(as.numeric(spec$actogram_ymax)); if (!is.finite(cap) || cap <= 0) cap <- max(dd$value, na.rm = TRUE)
+      setup <- c(pc_embed_df("df", dd), sprintf("df$B <- factor(df$B, levels = %s)", pc_q(lvb)), sprintf("df$day <- factor(%s[df$day], levels = %s)", pc_q(days), pc_q(days)), sprintf("cols <- %s", pc_q(cols_use)))
+      layers <- c(sprintf("geom_ribbon(aes(ymin = 0, ymax = pmin(value, %s)))", pc_q(cap)), "facet_grid(rows = vars(day), cols = vars(B))",
+                  "scale_fill_manual(values = cols, guide = 'none')", sprintf("coord_cartesian(ylim = c(0, %s))", pc_q(cap)),
+                  sprintf("scale_x_continuous(breaks = %s)", if (double) "seq(0, 48, by = 12)" else "seq(0, 24, by = 6)"),
+                  sprintf("labs(x = %s, y = %s, %s)", pc_q(spec$x_title %||% "Time of day (h)"), pc_q(spec$y_title %||% nm[3]), ttl_expr),
+                  pc_theme_expr(spec), "theme(panel.spacing = unit(0.1, 'lines'), strip.text.y = element_text(angle = 0))")
+      plot_lines <- paste0("p <- ggplot(df, aes(x = x, fill = B))", add_extra(layers))
     } else if (identical(gt, "rm_spaghetti")) {
       st <- grouped_rm_structure(l)
       swap_ab <- st$kind == "mixed" && identical(st$within, "B")
@@ -776,13 +790,16 @@ plot_script <- function(tbl, spec, result = NULL, opts = list(), format = "png")
         sprintf("sm$col_grp <- factor(sm$col_grp, levels = %s)", pc_q(lv_col)),
         sprintf("cols <- %s", pc_q(cols_use))
       )
+      band <- isTRUE(spec$rm_band)
       layers <- c(
-        if (!is.null(l$subject)) sprintf("geom_line(data = df, aes(x = x_val, y = value, colour = col_grp, group = traj_id), linewidth = %s, alpha = 0.28, inherit.aes = FALSE)", pc_q(spec$line_width * 0.6))
+        if (band && !identical(spec$error, "none")) "geom_ribbon(aes(ymin = lo, ymax = hi, fill = col_grp, group = col_grp), alpha = 0.18, colour = NA, show.legend = FALSE)",
+        if (band) "scale_fill_manual(values = cols)",
+        if (band) NULL else if (!is.null(l$subject)) sprintf("geom_line(data = df, aes(x = x_val, y = value, colour = col_grp, group = traj_id), linewidth = %s, alpha = 0.28, inherit.aes = FALSE)", pc_q(spec$line_width * 0.6))
         else if (isTRUE(spec$show_points)) sprintf("geom_point(data = df, aes(x = x_val, y = value, colour = col_grp), size = %s, alpha = 0.35, inherit.aes = FALSE)", pc_q(spec$point_size * 0.75)),
-        sprintf("geom_line(linewidth = %s, position = %s)", pc_q(spec$line_width * 1.5), pd_code),
-        sprintf("geom_point(size = %s, shape = %s, position = %s)", pc_q(spec$point_size * 1.6), pc_q(as.integer(spec$point_shape)), pd_code),
-        if (!identical(spec$error, "none")) sprintf("geom_errorbar(aes(ymin = lo, ymax = hi), width = %s, linewidth = %s, position = %s)", pc_q(err_w), pc_q(spec$line_width), pd_code),
-        if (!is.null(num_x)) sprintf("scale_x_continuous(breaks = %s, labels = %s)", pc_q(num_x), pc_q(x_lv)),
+        sprintf("geom_line(linewidth = %s, position = %s)", pc_q(spec$line_width * 1.5), if (band) "\"identity\"" else pd_code),
+        if (!band) sprintf("geom_point(size = %s, shape = %s, position = %s)", pc_q(spec$point_size * 1.6), pc_q(as.integer(spec$point_shape)), pd_code),
+        if (!identical(spec$error, "none") && !band) sprintf("geom_errorbar(aes(ymin = lo, ymax = hi), width = %s, linewidth = %s, position = %s)", pc_q(err_w), pc_q(spec$line_width), pd_code),
+        if (!is.null(num_x) && !(band && length(num_x) > 12L)) sprintf("scale_x_continuous(breaks = %s, labels = %s)", pc_q(num_x), pc_q(x_lv)),
         "scale_colour_manual(values = cols)",
         pc_ref_lines(spec),
         sprintf("labs(x = %s, y = %s, colour = %s, %s)", pc_q(spec$x_title %||% x_lab), pc_q(spec$y_title %||% nm[3]), pc_q(col_lab), ttl_expr),

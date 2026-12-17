@@ -1,7 +1,9 @@
 Package: plotwise
 Title: Guided Statistics and Publication Graphs for Students and Researchers
-Version: 0.5.1
-Authors@R: person("B. S.", "Mukkirla", role = c("aut", "cre"), email = "mbsai.research@gmail.com", comment = c(ORCID = "0009-0006-0531-1838"))
+Version: 0.5.2
+Authors@R: c(person("B. S.", "Mukkirla", role = c("aut", "cre"), email = "mbsai.research@gmail.com", comment = c(ORCID = "0009-0006-0531-1838")),
+    person("Karol", "Cichewicz", role = c("ctb", "cph"), comment = "Author of ShinyR-DAM, from which the DAM analyses in R/dam_sr.R are adapted"),
+    person("Jay", "Hirsh", role = c("ctb", "cph"), comment = "Author of ShinyR-DAM"))
 Description: A point-and-click, rule-guided statistics and graphing tool for
     health-care and biology students. Pick your data layout, get a recommended
     test with plain-language explanations, and fine-tune publication-quality

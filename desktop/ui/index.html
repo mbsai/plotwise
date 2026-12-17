@@ -50,6 +50,12 @@ function buttons(list) {
     `<button class="${primary ? 'primary' : ''}" data-cmd="${cmd}">${esc(label)}</button>`).join('') + '</div>';
 }
 
+// Where to download R by hand: the address (so it can be copied) and a button that opens it
+function manual(s) {
+  return s.link ? `<p class="detail">You can also download R yourself, run the installer, and then click "I have installed R: check again".<br><b>${esc(s.link)}</b></p>` : '';
+}
+const OPEN_PAGE = ['Open the R download page', 'open_r_page'];
+
 function render(s) {
   const card = document.getElementById('card');
   card.classList.toggle('error', s.stage === 'error' || s.stage === 'crashed');
@@ -61,13 +67,17 @@ function render(s) {
       html = `<p><span class="spinner"></span>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '');
       break;
     case 'need_r':
-      html = `<h2>R is needed</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
-        buttons(s.can_install ? [['Download and install R', 'install_r', true], ['I have installed R: check again', 'retry']]
-                              : [['I have installed R: check again', 'retry', true]]);
+      html = `<h2>R is needed</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') + manual(s) +
+        buttons(s.can_install ? [['Download and install R', 'install_r', true], OPEN_PAGE, ['I have installed R: check again', 'retry']]
+                              : [OPEN_PAGE, ['I have installed R: check again', 'retry', true]]);
+      break;
+    case 'r_download_failed':
+      html = `<h2>R could not be downloaded</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') + manual(s) +
+        buttons([OPEN_PAGE, ['Try the automatic download again', 'install_r'], ['I have installed R: check again', 'retry', true], ['Create problem report', 'make_report']]);
       break;
     case 'waiting_r':
-      html = `<h2>Installing R</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') +
-        buttons([['R is installed: continue', 'retry', true]]);
+      html = `<h2>Installing R</h2><p>${esc(s.message)}</p>` + (s.detail ? `<p class="detail">${esc(s.detail)}</p>` : '') + manual(s) +
+        buttons([['R is installed: continue', 'retry', true], OPEN_PAGE]);
       break;
     case 'need_packages':
       html = `<h2>One-time setup</h2><p>${esc(s.message)}</p><p class="detail">${esc(s.detail)}</p>` +

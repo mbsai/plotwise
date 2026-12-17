@@ -179,6 +179,7 @@ GRAPH_TYPES <- list(
               "Factor \u00D7 factor summary heatmap" = "grouped_heatmap",
               "Interaction plot (means joined by lines)" = "interaction",
               "Repeated-measures trajectories (spaghetti + means)" = "rm_spaghetti",
+              "Actogram (one row per day, one column per group)" = "actogram",
               "Residual diagnostics (residuals vs fitted & Q-Q)" = "anova_diag"),
   survival = c("Kaplan-Meier survival curve" = "km", "Cumulative incidence (1 \u2212 survival)" = "cum_incidence",
                "Restricted mean survival time (shaded area up to \u03C4)" = "rmst",
@@ -211,7 +212,7 @@ GRAPH_TYPES <- list(
 
 NO_FLIP_GRAPHS <- c(
   "ridgeline", "dumbbell", "heatmap", "corr_heatmap", "grouped_heatmap",
-  "radar", "anova_diag", "reg_diag", "estimation", "mosaic", "sankey", "alluvial",
+  "radar", "anova_diag", "reg_diag", "estimation", "mosaic", "sankey", "alluvial", "actogram",
   "roc", "roc_compare", "km", "cum_incidence", "rmst", "reverse_km", "dual_y"
 )
 
@@ -263,14 +264,14 @@ default_spec <- function(type) {
     x_min = NA_real_, x_max = NA_real_, x_log = FALSE, x_reverse = FALSE, x_num_fmt = "auto",
     hline_y = NA_real_, hline_label = "", vline_x = NA_real_, vline_label = "", ref_linetype = "dashed",
     yband_min = NA_real_, yband_max = NA_real_,
-    ridge_overlap = 1.4, ridge_median = TRUE, waterfall_mode = "pct", dumbbell_sort = "delta", loess_span = 0.75, parallel_scale = "zscore",
+    ridge_overlap = 1.4, ridge_median = TRUE, ridge_overlay = FALSE, waterfall_mode = "pct", dumbbell_sort = "delta", loess_span = 0.75, parallel_scale = "zscore",
     legend_pos = if (type == "column") "none" else if (type == "dataset") "bottom" else "right",
     legend_x = 0.96, legend_y = 0.96, legend_frame = FALSE,
     gap_title_x = 6, gap_title_y = 6, gap_ticks = 3, gap_legend = 11,   # spacing in points
     legend_layout = "auto", legend_box = "auto", legend_align = "center", legend_text_scale = 1, legend_title = TRUE,
     vary_shapes = FALSE, custom_linetypes = FALSE, linetypes = character(),
     bar_connect = FALSE, bar_connect_col = "#DC2626", err_upper = FALSE, bar_sig_shade = FALSE,
-    ba_mean = FALSE, rm_numeric_x = FALSE,
+    ba_mean = FALSE, rm_numeric_x = FALSE, rm_band = FALSE, actogram_double = TRUE, actogram_ymax = NA_real_, actogram_one_colour = FALSE,
     peak_auto = TRUE, peak_n = 5, peak_prom = 0.05, peak_arrow = TRUE,
     y2_title = "", y2_min = NA_real_, y2_max = NA_real_, y2_linetype = "dotted",
     top_x_label = "", top_x_scale = 1, top_x_offset = 0,
@@ -485,6 +486,7 @@ build_plot <- function(tbl, spec, result = NULL) {
   p <- apply_theme(add_annotations(add_ref_lines(p, spec), spec), spec)
   if (flip_ok(spec) && inherits(p, "ggplot") && !inherits(p, "patchwork")) p <- p + ggplot2::coord_flip()
   p <- panel_split_theme(p, tbl, spec)
+  if (identical(spec$graph_type, "actogram") && inherits(p, "ggplot")) p <- actogram_theme(p)
   p <- apply_inset(p, spec)
   p <- fit_legend_row(p, spec)
   if (isTRUE(spec$y_break) && axis_break_ok(tbl, spec)) p <- axis_break(p, spec$y_break_from, spec$y_break_to, spec$y_break_upper %||% 0.35)
@@ -1561,7 +1563,7 @@ GRAPH_GALLERY_LABELS <- c(
   threshold_line = "Threshold line", curve_fit = "Nonlinear curve fit", dose_curve = "Dose\u2013response",
   grouped_dot = "Grouped dots", grouped_bar = "Grouped bars", grouped_box = "Grouped boxes",
   grouped_violin = "Grouped violins", grouped_heatmap = "Summary tiles",
-  interaction = "Interaction", rm_spaghetti = "Trajectories",
+  interaction = "Interaction", rm_spaghetti = "Trajectories", actogram = "Actogram",
   km = "Kaplan\u2013Meier", cum_incidence = "Cum. incidence", rmst = "RMST area", reverse_km = "Follow-up (rev. KM)",
   stacked_bar = "Stacked counts", percent_bar = "Stacked %", balloon = "Balloon matrix", mosaic = "Mosaic plot", sankey = "Sankey flow", alluvial = "Alluvial flow", prop_ci = "Proportions + CI",
   forest = "Forest plot", reg_diag = "Residuals & Q-Q", pred_prob = "Predicted prob.", roc_compare = "Compare ROCs",
@@ -1610,6 +1612,7 @@ graph_svg_icon <- function(gt) {
     grouped_violin = '<path d="M11,9 C13,12 13,17 11,20 C9,17 9,12 11,9 Z" fill="#2457C5" fill-opacity="0.35" stroke="#2457C5" stroke-width="1"/><path d="M18,7 C20,10 20,15 18,18 C16,15 16,10 18,7 Z" fill="#D55E00" fill-opacity="0.35" stroke="#D55E00" stroke-width="1"/><path d="M29,10 C31,13 31,18 29,21 C27,18 27,13 29,10 Z" fill="#2457C5" fill-opacity="0.35" stroke="#2457C5" stroke-width="1"/><path d="M36,5 C38,8 38,14 36,17 C34,14 34,8 36,5 Z" fill="#D55E00" fill-opacity="0.35" stroke="#D55E00" stroke-width="1"/>',
     grouped_heatmap = '<rect x="10" y="6" width="9" height="8" fill="#BFDBFE" stroke="#fff"/><rect x="19" y="6" width="9" height="8" fill="#3B82F6" stroke="#fff"/><rect x="28" y="6" width="9" height="8" fill="#1E40AF" stroke="#fff"/><rect x="10" y="14" width="9" height="8" fill="#3B82F6" stroke="#fff"/><rect x="19" y="14" width="9" height="8" fill="#93C5FD" stroke="#fff"/><rect x="28" y="14" width="9" height="8" fill="#2563EB" stroke="#fff"/>',
     interaction = '<line x1="12" y1="17" x2="34" y2="13" stroke="#2457C5" stroke-width="1.5"/><line x1="12" y1="15" x2="34" y2="6" stroke="#D55E00" stroke-width="1.5"/><circle cx="12" cy="17" r="1.7" fill="#2457C5"/><circle cx="34" cy="13" r="1.7" fill="#2457C5"/><circle cx="12" cy="15" r="1.7" fill="#D55E00"/><circle cx="34" cy="6" r="1.7" fill="#D55E00"/>',
+    actogram = '<rect x="6" y="5" width="16" height="4" fill="#94A3B8"/><rect x="6" y="5" width="3" height="4" fill="#2457C5"/><rect x="12" y="5" width="5" height="4" fill="#2457C5"/><rect x="6" y="11" width="16" height="4" fill="#94A3B8"/><rect x="9" y="11" width="4" height="4" fill="#2457C5"/><rect x="15" y="11" width="4" height="4" fill="#2457C5"/><rect x="6" y="17" width="16" height="4" fill="#94A3B8"/><rect x="7" y="17" width="5" height="4" fill="#2457C5"/><rect x="26" y="5" width="16" height="4" fill="#94A3B8"/><rect x="29" y="5" width="6" height="4" fill="#D55E00"/><rect x="26" y="11" width="16" height="4" fill="#94A3B8"/><rect x="33" y="11" width="6" height="4" fill="#D55E00"/><rect x="26" y="17" width="16" height="4" fill="#94A3B8"/><rect x="30" y="17" width="5" height="4" fill="#D55E00"/>',
     rm_spaghetti = '<polyline points="10,18 22,15 35,14" fill="none" stroke="#2457C5" stroke-opacity="0.35" stroke-width="1"/><polyline points="10,15 22,12 35,11" fill="none" stroke="#2457C5" stroke-width="1.7"/><polyline points="10,17 22,10 35,6" fill="none" stroke="#D55E00" stroke-width="1.7"/>',
     km = '<polyline points="7,6 15,6 15,11 25,11 25,16 38,16" fill="none" stroke="#2457C5" stroke-width="1.5"/><polyline points="7,6 12,6 12,13 20,13 20,20 38,20" fill="none" stroke="#D55E00" stroke-width="1.5"/>',
     cum_incidence = '<polyline points="7,22 14,22 14,17 24,17 24,11 38,11" fill="none" stroke="#2457C5" stroke-width="1.5"/><polyline points="7,22 12,22 12,14 21,14 21,7 38,7" fill="none" stroke="#D55E00" stroke-width="1.5"/>',
