@@ -2103,6 +2103,11 @@ app_server <- function(input, output, session) {
     list(src = f, contentType = "image/png", alt = "Composed figure",
          style = sprintf("width:100%%;max-width:%dpx;height:auto;aspect-ratio:%s/%s;", round(w * 96), w, h))
   }, deleteFile = TRUE)
+  output$dl_composer_btn <- shiny::renderUI({
+    if (length(rv$panels) > 0L) shiny::downloadButton("dl_composer", "Export figure", class = "btn-primary btn-sm flex-grow-1")
+    else shiny::tags$button(type = "button", class = "btn btn-primary btn-sm flex-grow-1", disabled = NA,
+                            title = "Pin a graph to the Figure board first", "Export figure")
+  })
   output$dl_composer <- shiny::downloadHandler(
     filename = function() sprintf("plotwise_figure.%s", input$cmp_fmt %||% "png"),
     content = function(file) {

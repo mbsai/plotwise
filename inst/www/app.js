@@ -16,13 +16,22 @@ function pwCopy(id, btnEl) {
   var el = document.getElementById(id);
   if (!el) return;
   var text = el.innerText || el.textContent;
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text);
-  } else {
+  function legacyCopy() {
     var ta = document.createElement("textarea");
     ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
     document.body.removeChild(ta);
+    if (!ok && window.Shiny) {
+      // Last resort: show the text selected so the user can press Ctrl/Cmd+C
+      var r = document.createRange(); r.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    }
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).catch(legacyCopy);
+  } else {
+    legacyCopy();
   }
   var btn = btnEl || (typeof event !== "undefined" && event && event.target && event.target.closest ? event.target.closest("button") : null);
   if (btn) {
@@ -665,3 +674,28 @@ window.pwModColOp = function (hot, selection, op) {
   });
 })();
 
+
+// Accessibility fixes applied after Shiny renders: main landmark, a level-1 heading and names for
+// controls that have no visible label.
+(function () {
+  var NAMES = { import: "Choose a data file (CSV or Excel)", "pw-search-q": "Search" };
+  function fix() {
+    var tc = document.querySelector(".navbar ~ .tab-content, .tab-content");
+    if (tc && !tc.getAttribute("role")) tc.setAttribute("role", "main");
+    var brand = document.querySelector(".navbar-brand .pw-brand, .pw-brand");
+    if (brand && !brand.getAttribute("role")) { brand.setAttribute("role", "heading"); brand.setAttribute("aria-level", "1"); }
+    document.querySelectorAll("input, select, textarea").forEach(function (el) {
+      if (el.type === "hidden" || el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")) return;
+      if (el.labels && el.labels.length) return;
+      if (el.id && document.querySelector('label[for="' + el.id.replace(/"/g, '\\"') + '"]')) return;
+      var id = el.id.replace(/-selectized$/, "");
+      var name = NAMES[id] || el.getAttribute("placeholder") || el.getAttribute("title");
+      if (!name) { var f = el.closest(".shiny-input-container"); var l = f && f.querySelector("label"); name = l && l.textContent.trim(); }
+      if (!name && /selectized$/.test(el.id)) name = "Search or choose an option";
+      if (name) el.setAttribute("aria-label", name);
+    });
+  }
+  var t = null;
+  new MutationObserver(function () { clearTimeout(t); t = setTimeout(fix, 150); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", fix);
+})();

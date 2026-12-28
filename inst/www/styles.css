@@ -1582,3 +1582,12 @@ body.pw-hint-hidden .pw-view-interactive .pw-mode-banner { display: none; }
 .pw-search-item mark { background: #FEF3C7; color: inherit; padding: 0; border-radius: 2px; }
 .pw-search-none { padding: 12px 16px; font-size: 13px; color: var(--pw-muted); }
 
+
+/* Top bar between the collapse breakpoint (992 px) and full width: icons only for the utility links */
+@media (min-width: 992px) and (max-width: 1239px) {
+  .navbar .pw-tag, .navbar .pw-kbd, .navbar .pw-lbl { display: none; }
+  .navbar-nav .nav-link { padding-left: .5rem; padding-right: .5rem; }
+  .navbar .pw-hints-nav .form-check-label { position: absolute; width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+}
+.pw-hint-close { padding: 12px; background-origin: content-box; }
+input[type=checkbox], input[type=radio] { min-width: 1.1rem; min-height: 1.1rem; }

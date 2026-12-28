@@ -755,3 +755,17 @@ Template:
   - `latest.json` from `tools/make_latest_json.py`; tag `v0.5.2` created by `gh release create --target <full commit hash>` (a short hash is rejected); published as latest with 10 files.
   - Not run on Windows/Linux/macOS machines; not code-signed or notarised; the in-app update check needs the repository to be public. This entry and the snapshot lines are uncommitted.
 - CI (owner: "Yes, manual only", 17 Dec 2026): `.github/workflows/build.yml` and `r-compat.yml` now run only by hand (`workflow_dispatch`); the old triggers are written in the comments of each file. Committed and pushed with the 0.5.2 release notes in this file; no tag.
+
+### 2026-12-28 - Claude Code (desktop app, Sonnet 5.5) - UX audit, README rewrite, demo GIFs
+- Did: evaluated the app with ui-ux-pro-max and impeccable (single-context, no sub-agents), click-tested every control on Start, Data, Analyze, Graph (all 10 rail sections) and Figure, and measured layout and scroll depth for every section and module at 1360 x 880. Report: `docs/UX_AUDIT_2026-12-28.md` (Design Health 31/40, Audit 13/20). No app code changed.
+- Findings to fix (not done): no `<html lang>`/`<main>`/`<h1>` and unlabelled inputs; navbar overflow at 900-1125 px; server errors from the hidden climbing table in the DAM activity workflow (`output$dr_beh_hot`, `dr_beh_hot_match`); clipboard copy has no fallback; Export figure link returns 500 with no panel; module graphs only 284-287 px high and actions far down (Advanced analyses Run at 2.3 screens, enzyme Excel export at 2.5-3 screens); Books & papers page is 15.8 screens.
+- README rewritten for the public launch (hook, badges, two demo GIFs, quick start, correctness, citing); the old detail moved to `docs/FEATURES.md`; the false "Windows releases are signed" claim removed. GIFs and stills in `docs/img/` were recorded with Playwright from synthetic built-in examples only.
+- Tests: not run (no code changed). Committed: no.
+- Next: owner review; then fix the P1 accessibility items and the DAM server errors; suggest GitHub topics, description and a social preview image before going public (owner's action).
+
+
+### 2026-12-28 - Claude Code (desktop app, Sonnet 5.5) - UX audit fixes (P1 accessibility, DAM errors)
+- Fixed: `<html lang="en">` (page_navbar `lang`), `role="main"` on the tab content, brand as the level-1 heading, `aria-label` fallback for unlabelled inputs (all in `inst/www/app.js`); top bar no longer scrolls sideways at 900-1239 px (labels of Project, Quick Jump, Guided hints hidden; `inst/www/styles.css`, `.pw-lbl` in `R/app_ui.R`); larger hint-close and checkbox targets; copy buttons fall back to a selection when the clipboard is denied; Export figure is a disabled button until a panel is pinned (`dl_composer_btn`); `mod_grid()` and `col_match_ui()` ignore a missing table (DAM activity workflow server errors).
+- Checked: browser at 900, 1000 and 1100 px (no horizontal scroll), DAM activity workflow (no server errors), Figure page empty state. Full suite 332 blocks, 7,079 passed, 0 failed (started before the final CSS/label edits, which are UI-only).
+- Not done: module graph height and action placement, Books & papers length, remaining P2/P3 items in `docs/UX_AUDIT_2026-12-28.md`. Committed: no.
+- Updater: endpoint is `releases/latest/download/latest.json`, with a GitHub-API fallback to the release page (`desktop/src-tauri/src/update.rs`, present since 0.1.2). It works for every installed version once the repository is public; verify then with `curl -sL` on that address.

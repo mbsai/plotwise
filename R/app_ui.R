@@ -1065,7 +1065,7 @@ ui_composer <- function() {
         shiny::sliderInput("cmp_dpi", "Resolution (dpi)", min = 150, max = 1200, value = 300, step = 50, ticks = FALSE),
         shiny::selectInput("cmp_fmt", "Export format", c("PNG" = "png", "TIFF (journals)" = "tiff", "PDF (vector)" = "pdf", "SVG (vector)" = "svg")),
         shiny::div(class = "d-flex gap-2 mb-2",
-          shiny::downloadButton("dl_composer", "Export figure", class = "btn-primary btn-sm flex-grow-1"),
+          shiny::uiOutput("dl_composer_btn", class = "flex-grow-1 d-flex"),
           shiny::actionButton("cmp_clear", "Clear", class = "btn-outline-secondary btn-sm")),
       ),
       shiny::uiOutput("composer_canvas")
@@ -1087,7 +1087,7 @@ app_ui <- function() {
     '</svg>'
   )
   bslib::page_navbar(
-    id = "nav", fillable = FALSE, window_title = "Plotwise \u2014 guided statistics",
+    id = "nav", lang = "en", fillable = FALSE, window_title = "Plotwise \u2014 guided statistics",
     title = shiny::span(class = "pw-brand", shiny::HTML(brand_svg), shiny::strong("Plotwise"), shiny::span(class = "pw-tag", "guided statistics")),
     theme = bslib::bs_theme(version = 5, primary = "#254EDB", secondary = "#5A677D",
                             base_font = bslib::font_collection("-apple-system", "BlinkMacSystemFont", "Segoe UI", "Inter", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
@@ -1105,10 +1105,10 @@ app_ui <- function() {
       "Statistics", ui_advanced(), ui_psm()),   # PSM is reached from Advanced analyses (its menu item is hidden by CSS)
     bslib::nav_spacer(),
     bslib::nav_item(shiny::actionLink("open_project_modal",
-      shiny::span(shiny::icon("folder-open"), " Project"),
+      shiny::span(shiny::icon("folder-open"), shiny::span(class = "pw-lbl", " Project")),
       class = "nav-link pw-util-link", title = "Save or load a .plotwise project file")),
     bslib::nav_item(shiny::actionLink("open_quick_jump",
-      shiny::span(shiny::icon("bolt"), " Quick Jump ", shiny::tags$kbd(class = "pw-kbd", "\u2318K")),
+      shiny::span(shiny::icon("bolt"), shiny::span(class = "pw-lbl", " Quick Jump "), shiny::tags$kbd(class = "pw-kbd", "\u2318K")),
       class = "nav-link pw-quickjump-nav", title = "Jump straight to any test or tool (Cmd/Ctrl+K)")),
     bslib::nav_item(shiny::div(class = "pw-hints-nav", bslib::input_switch("guide_on", "Guided hints", value = TRUE))),
     if (isTRUE(getOption("plotwise.desktop")))   # the desktop shell intercepts this address and checks for a new version

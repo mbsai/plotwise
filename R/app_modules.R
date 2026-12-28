@@ -132,6 +132,7 @@ mod_col_menu <- function() {
 }
 
 mod_grid <- function(d, height = 460, ro = character(), edit_cols = TRUE) {
+  shiny::req(is.data.frame(d))
   h <- rhandsontable::rhandsontable(d, rowHeaders = TRUE, stretchH = "all", height = height, useTypes = FALSE, undo = FALSE) |>
     rhandsontable::hot_context_menu(allowRowEdit = TRUE, allowColEdit = FALSE, customOpts = if (edit_cols) mod_col_menu()) |>
     rhandsontable::hot_cols(colWidths = 82)
@@ -205,7 +206,7 @@ mod_grid_edit <- function(input, output, session, grid_id, get, set) {
 # Shows one drop-down per column the analysis uses, pre-filled with guess_col_map(); roles that
 # define groups accept several columns, which are combined (e.g. Genotype and Sex).
 col_match_ui <- function(id_prefix, schema, d, map, prefix = NULL, key = NULL) {
-  if (!nrow(schema) || !is.data.frame(d)) return(NULL)
+  if (!is.data.frame(schema) || !nrow(schema) || !is.data.frame(d)) return(NULL)
   ch <- c("(not in my table)" = "", names(d))
   n_ok <- sum(vapply(schema$role, function(r) length(map[[r]]) && any(nzchar(map[[r]])), TRUE))
   bslib::accordion(open = FALSE, class = "mb-2 pw-colmatch",
@@ -234,6 +235,7 @@ col_match_server <- function(input, output, grid_id, key, get, schema_of, prefix
   shiny::observe(shape(c(key(), names(get(key())))))
   output[[paste0(grid_id, "_match")]] <- shiny::renderUI({
     sh <- shape(); shiny::req(sh); k <- sh[1]; sc <- schema_of(k); d <- shiny::isolate(get(k))
+    shiny::req(is.data.frame(sc), is.data.frame(d))
     col_match_ui(paste0(prefix, k), sc, d, shiny::isolate(col_match_value(input, paste0(prefix, k), sc, d)), prefix = prefix, key = k)
   })
   # "Analyse with your study design": this table, with the user's column matching, on the study path
