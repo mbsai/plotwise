@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use Plotwise, please cite it as below."
+title: "Plotwise: Guided Statistics and Publication Graphs for Students and Researchers"
+type: software
+version: 0.5.3
+repository-code: "https://github.com/mbsai/plotwise"
+license: GPL-3.0-or-later
+authors:
+  - family-names: "Mukkirla"
+    given-names: "B. S."
+    orcid: "https://orcid.org/0009-0006-0531-1838"
+    email: "mbsai.research@gmail.com"

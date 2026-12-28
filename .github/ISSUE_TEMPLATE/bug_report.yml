@@ -1,0 +1,39 @@
+name: Bug report
+description: Something gives a wrong result, an error or looks broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please do not attach unpublished or private data.** A tiny table with invented numbers is enough.
+  - type: input
+    id: version
+    attributes:
+      label: Plotwise version
+      description: Shown on the release page and in the app
+      placeholder: "0.5.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How do you run it?
+      options: [Desktop app (Windows), Desktop app (macOS), Desktop app (Linux), R package]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Choose ...\n3. Click ..."
+  - type: textarea
+    id: extra
+    attributes:
+      label: Error text or screenshot
+      description: From the in-app "Report a problem" file if you have one (check it for private information first)

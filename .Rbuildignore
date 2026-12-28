@@ -16,3 +16,7 @@
 ^tests/testthat/Rplots\.pdf$
 ^tests/testthat/_snaps$
 ^LICENSE$
+^CITATION\.cff$
+^CONTRIBUTING\.md$
+^SECURITY\.md$
+^CODE_OF_CONDUCT\.md$

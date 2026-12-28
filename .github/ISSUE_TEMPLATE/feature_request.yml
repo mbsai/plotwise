@@ -1,0 +1,20 @@
+name: Feature or analysis request
+description: Suggest a graph, analysis, assay or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do?
+      description: Describe your experiment or task, not only the tool
+    validations:
+      required: true
+  - type: textarea
+    id: ref
+    attributes:
+      label: A method reference, if there is one
+      description: Paper, textbook or package that describes it
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today?
