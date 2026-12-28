@@ -781,4 +781,4 @@ Template:
 - Repository made public at the owner's request. Unauthenticated check: repo, README images, `latest.json` (0.5.3; Windows, macOS x2, Linux with signatures), all four update assets (HTTP 200), API fallback (v0.5.3, 10 assets).
 - Not verified: the update prompt in a real installed app; installers on real Windows/macOS/Linux machines.
 - Note for the owner: GitHub still resolves pre-rewrite commit hashes until it garbage-collects; ask GitHub Support to purge if wanted.
-- Name changed to Mukkirla B. S. (28 Dec 2026): `DESCRIPTION`, `inst/CITATION`, `CITATION.cff`, `man/plotwise-package.Rd`, `docs/EVALUATION_GUIDE.md`, README. Commits before this change still show the author name "Mukkirla B. S." in the git history.
+- Name changed to Mukkirla B. S. (28 Dec 2026): `DESCRIPTION`, `inst/CITATION`, `CITATION.cff`, `man/plotwise-package.Rd`, `docs/EVALUATION_GUIDE.md`, README, and the author name of every commit (history rewritten a second time with `git filter-branch`; tags re-pushed, releases intact; old commit hashes in earlier log entries no longer exist).
