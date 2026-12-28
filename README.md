@@ -37,9 +37,46 @@ comes from an explicit rule you can read in [`R/advisor.R`](R/advisor.R), with a
 
 **Desktop app (no R knowledge needed).** Download the installer for Windows, macOS or Linux from
 the [latest release](https://github.com/mbsai/plotwise/releases/latest). It finds or installs R and
-the packages it needs, and checks once a day for updates. Installers are not code-signed yet, so
-Windows SmartScreen and macOS Gatekeeper may warn you the first time (see
-[Code signing](#code-signing)).
+the packages it needs, and checks once a day for updates. The installers are not code-signed, so
+Windows SmartScreen or macOS Gatekeeper may warn you the first time you open the app. Download only
+from this repository's releases page.
+
+<details>
+<summary><b>Step by step, including the warnings you may see</b></summary>
+
+**Windows**
+1. Download `Plotwise_<version>_x64-setup.exe` from the releases page and open it.
+2. If a blue "Windows protected your PC" window appears, click **More info**, then **Run anyway**.
+3. Follow the installer. On first start Plotwise installs R if it is missing, then the R packages it
+   needs. This takes a few minutes and needs an internet connection.
+
+**macOS**
+1. Download `Plotwise_<version>_universal.dmg` (Apple silicon and Intel), open it and drag Plotwise to
+   **Applications**.
+2. Open Plotwise from Applications. macOS says it cannot check the app for malicious software and
+   does not open it.
+3. Open **System Settings, Privacy & Security**, scroll down to the message about Plotwise and click
+   **Open Anyway**. Confirm with your password or Touch ID, then open Plotwise again. (On macOS 14 and
+   earlier you can also right-click the app, choose **Open**, then **Open**.)
+4. If macOS says the app is "damaged and can't be opened", open Terminal and run this once, then try
+   again:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Plotwise.app
+   ```
+
+**Linux**
+1. Install R 4.5 or later first (from your distribution or [CRAN](https://cloud.r-project.org/bin/linux/)).
+2. Then either:
+   - AppImage: `chmod +x Plotwise_*.AppImage`, then run it;
+   - Debian or Ubuntu: `sudo apt install ./Plotwise_*_amd64.deb`;
+   - Fedora or similar: `sudo dnf install ./Plotwise-*.x86_64.rpm`.
+
+These warnings appear because the installers are not signed with a paid developer certificate, not
+because anything is wrong with the file. If you prefer, install the R package instead (below), which
+needs no installer.
+
+</details>
 
 **R package** (needs R 4.5 or later). Until it is on CRAN, install it from a copy of this
 repository and start the app with `run_app()`:
@@ -141,12 +178,10 @@ product, verified citations, every new analysis checked against an established p
 
 ## Citing
 
-If you use Plotwise, please cite the software until a paper is available:
+If you use Plotwise, please cite it as:
 
 > Mukkirla B. S. (2026). *Plotwise: guided statistics and publication graphs*, version 0.5.3.
 > https://github.com/mbsai/plotwise
-
-A DOI will be added when the first archived release is made.
 
 ## Installing and updating the desktop app
 
@@ -156,14 +191,9 @@ Download the installer for your system from the
 installs anything. Installing a new version over an old one keeps your settings and the R packages
 already installed.
 
-## Code signing
+## Privacy
 
-Windows and macOS installers are **not yet code-signed or notarised**, so your system may show a
-warning on first launch. Update packages are signed with a project key that the app verifies. The
-project plans to apply for free signing from the [SignPath Foundation](https://signpath.org) once the
-repository is public; this section will be updated when signing is in place.
-
-Privacy: Plotwise does not send your data anywhere; all analyses run on your computer. The only
+Plotwise does not send your data anywhere; all analyses run on your computer. The only
 network requests are the ones you start (installing R and R packages from CRAN) and the daily
 update check, which downloads a small file listing the latest version from GitHub.
 
