@@ -26,7 +26,7 @@ The application is started with \code{\link[=run_app]{run_app()}}. The same engi
 Start with \code{vignette("plotwise")}.
 }
 \author{
-\strong{Maintainer}: Mukkirla B. S. \email{mbsai.research@gmail.com} (\href{https://orcid.org/0009-0006-0531-1838}{ORCID})
+\strong{Maintainer}: B. S. Mukkirla \email{mbsai.research@gmail.com} (\href{https://orcid.org/0009-0006-0531-1838}{ORCID})
 
 }
 \keyword{internal}

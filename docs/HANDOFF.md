@@ -43,7 +43,7 @@ Last updated: 28 Dec 2026 (0.5.3: accessibility and top-bar fixes, new logo and 
    contact and for bug reports (DESCRIPTION maintainer email, in-app "Report a problem",
    desktop shell, CRAN, papers). Never use the owner's personal address. ORCID (owner,
    28 Nov 2026): **0009-0006-0531-1838** (in `DESCRIPTION`; use for `inst/CITATION`, CRAN, JSS). The
-   maintainer is **Mukkirla B. S.** (given "B. S.", family "Mukkirla"; owner, 28 Nov 2026).
+   maintainer is **Mukkirla B. S.** (given "B. S.", family "Mukkirla"; changed by the owner on 28 Dec 2026; the README citation uses the form "Mukkirla B. S.").
 6. **`docs/IMPLEMENTATION_BRIEF.md` stays untracked.**
 7. **exFAT drive:** macOS creates `._*` files. Before tests or commits run
    `find . -name '._*' -not -path './desktop/node_modules/*' -delete`. Build Rust/Tauri with
@@ -781,4 +781,4 @@ Template:
 - Repository made public at the owner's request. Unauthenticated check: repo, README images, `latest.json` (0.5.3; Windows, macOS x2, Linux with signatures), all four update assets (HTTP 200), API fallback (v0.5.3, 10 assets).
 - Not verified: the update prompt in a real installed app; installers on real Windows/macOS/Linux machines.
 - Note for the owner: GitHub still resolves pre-rewrite commit hashes until it garbage-collects; ask GitHub Support to purge if wanted.
-
+- Name changed to Mukkirla B. S. (28 Dec 2026): `DESCRIPTION`, `inst/CITATION`, `CITATION.cff`, `man/plotwise-package.Rd`, `docs/EVALUATION_GUIDE.md`, README. Commits before this change still show the author name "Mukkirla B. S." in the git history.
