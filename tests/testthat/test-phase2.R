@@ -5,7 +5,7 @@ run_script_clean <- function(code) {
   tf <- tempfile(fileext = ".R")
   on.exit(unlink(tf), add = TRUE)
   writeLines(code, tf)
-  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", tf), stdout = TRUE, stderr = TRUE))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", tf), stdout = TRUE, stderr = TRUE, env = pw_rscript_env()))
   list(status = attr(out, "status") %||% 0L, out = paste(out, collapse = "\n"))
 }
 

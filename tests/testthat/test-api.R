@@ -97,7 +97,7 @@ test_that("analysis_record() accepts a result, and its script reproduces the p v
   dir <- file.path(tempdir(), "api_record")
   files <- write_record(rec, dir)
   expect_true(all(file.exists(files)))
-  out <- system2(file.path(R.home("bin"), "Rscript"), shQuote(files[1]), stdout = TRUE, stderr = TRUE)
+  out <- system2(file.path(R.home("bin"), "Rscript"), shQuote(files[1]), stdout = TRUE, stderr = TRUE, env = pw_rscript_env())
   hex <- sub("^PLOTWISE_P=", "", grep("^PLOTWISE_P=", out, value = TRUE))
   expect_equal(as.numeric(hex), res$p, tolerance = 1e-12)
   unlink(dir, recursive = TRUE)

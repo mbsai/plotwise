@@ -8,7 +8,7 @@ withr_restore <- function() Sys.setenv(R_LIBS = old_libs)
 run_script <- function(rec) {
   dir <- tempfile("pwrec"); dir.create(dir)
   f <- file.path(dir, "plotwise_analysis.R"); writeLines(rec$script, f)
-  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE, env = pw_rscript_env()))
   st <- attr(out, "status")
   if (!is.null(st) && st != 0) stop(paste(c("Script failed:", utils::tail(out, 15)), collapse = "\n"))
   num <- function(key) { l <- grep(paste0("^", key, "="), out, value = TRUE); v <- sub(".*=", "", l); if (v %in% c("NA", "nan", "-nan")) NA_real_ else as.numeric(v) }

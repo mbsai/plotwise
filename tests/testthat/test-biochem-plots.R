@@ -8,7 +8,7 @@ run_bc_script_clean <- function(code) {
   old <- getwd(); on.exit(setwd(old), add = TRUE)
   setwd(td)
   writeLines(code, "script.R")
-  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "script.R"), stdout = TRUE, stderr = TRUE))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "script.R"), stdout = TRUE, stderr = TRUE, env = pw_rscript_env()))
   status <- attr(out, "status") %||% 0L
   imgs <- list.files(td, pattern = "\\.(png|pdf|svg|tiff)$", full.names = TRUE)
   list(status = status, out = paste(out, collapse = "\n"), has_file = length(imgs) >= 1L && file.info(imgs[1])$size > 500)
@@ -107,6 +107,7 @@ test_that("Boltzmann Tm melting and DLS Debye Mw/A2 models and plots are accurat
 })
 
 test_that("Four new XY plot types and Origin-style ggplot2 controls build without warnings and export standalone scripts", {
+  skip_if_not_installed("png")
   # Prepare temp PNG asset for image inset and external panel tests
   tmp_png <- tempfile(fileext = ".png")
   on.exit(unlink(tmp_png), add = TRUE)
@@ -216,6 +217,7 @@ test_that("Four new XY plot types and Origin-style ggplot2 controls build withou
 })
 
 test_that("Shiny server handles biochem module, Graph Origin controls & Composer image upload cleanly", {
+  skip_if_not_installed("png")
   tmp_png <- tempfile(fileext = ".png")
   on.exit(unlink(tmp_png), add = TRUE)
   png::writePNG(array(0.6, dim = c(20, 30, 3)), tmp_png)

@@ -51,6 +51,7 @@ test_that("trapezoid AUC equals the integral of the linear interpolation", {
 })
 
 test_that("body weight: % change, mixed-model F test equals lme4 / lmerTest, AUC option", {
+  skip_if_not_installed("lmerTest")
   x <- ADV_METHODS$an_bodyweight$example()
   r <- run_ex("an_bodyweight")
   d <- x$data; names(d) <- c("ID", "Group", "Day", "W")
@@ -103,6 +104,7 @@ test_that("GTT: total and incremental AUC per animal, cage as unit, ITT baseline
 })
 
 test_that("Morris water maze probe trial vs chance equals one-sample t tests", {
+  skip_if_not_installed("lmerTest")
   x <- ADV_METHODS$an_mwm$example(); r <- run_ex("an_mwm"); d <- x$data
   pr <- aggregate(`Probe % target` ~ Mouse + Group, d, mean)
   one <- r$tables$`Probe vs chance`

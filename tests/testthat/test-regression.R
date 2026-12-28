@@ -79,7 +79,7 @@ test_that("regression analysis records reproduce exactly", {
     r <- run_analysis(x[[1]], x[[2]], list(alpha = 0.05))
     rec <- analysis_record(x[[1]], x[[2]], list(alpha = 0.05), r, advise(x[[1]], "regression_multi"))
     dir <- tempfile("pwreg"); dir.create(dir); f <- file.path(dir, "s.R"); writeLines(rec$script, f)
-    out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE)
+    out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE, env = pw_rscript_env())
     num <- function(k) as.numeric(sub(".*=", "", grep(paste0("^", k, "="), out, value = TRUE)))
     expect_identical(num("PLOTWISE_P"), r$p, label = x[[2]])
     expect_equal(num("PLOTWISE_EFFECT"), record_effect(r), tolerance = 1e-12, label = x[[2]])
