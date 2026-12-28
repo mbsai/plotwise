@@ -31,7 +31,7 @@ comes from an explicit rule you can read in [`R/advisor.R`](R/advisor.R), with a
   zebrafish and *Drosophila* assays (including TriKinetics DAM monitor files), and batch correction.
 - **Private.** Your data never leave your computer. No telemetry, no account.
 
-![Editing a graph: colour scheme, orientation and graph type](docs/img/graph-editing-demo.gif)
+![Editing a clustered heatmap, then Sankey, radar, ridgeline, alluvial, actogram and PCA graphs](docs/img/graph-editing-demo.gif)
 
 ## Install
 
@@ -127,6 +127,7 @@ Rscript -e "shiny::runApp('app.R', launch.browser = TRUE)"
 ## Documentation
 
 - [docs/FEATURES.md](docs/FEATURES.md): everything Plotwise does, and the source layout
+- [docs/CREDITS.md](docs/CREDITS.md): credits, adapted code and package licences
 - [docs/DESIGN.md](docs/DESIGN.md): architecture and scope
 - [docs/DESKTOP.md](docs/DESKTOP.md): the desktop shell, builds and updates
 - [docs/EVALUATION_GUIDE.md](docs/EVALUATION_GUIDE.md): how to evaluate it, with a rubric
@@ -165,6 +166,19 @@ repository is public; this section will be updated when signing is in place.
 Privacy: Plotwise does not send your data anywhere; all analyses run on your computer. The only
 network requests are the ones you start (installing R and R packages from CRAN) and the daily
 update check, which downloads a small file listing the latest version from GitHub.
+
+## Acknowledgements
+
+Plotwise stands on a lot of other people's work. Credit where it is due:
+
+- **DAM monitor files:** the sleep, activity, actogram and periodogram analyses adapt ShinyR-DAM by
+  Karol Cichewicz and Jay Hirsh (GPL-3; Cichewicz and Hirsh 2018, doi:10.1038/s42003-018-0031-9) and are
+  checked against its output.
+- **Sample size:** the calculators follow [Wan Nor Arifin's Sample Size Calculator](https://wnarifin.github.io/ssc_web.html).
+- **Statistics and graphics:** R, shiny, ggplot2, survival, nlme, lme4, emmeans, car, rstatix and many
+  more packages, each used and tested as described in [docs/CREDITS.md](docs/CREDITS.md), which also lists
+  licences, colour palettes and example data.
+- **Methods:** every analysis cites its source on screen and in [docs/REFERENCES.md](docs/REFERENCES.md).
 
 ## Licence
 
