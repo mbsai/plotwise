@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Count the right n | Plotwise tutorial</title>
+<meta name="description" content="Tutorial: describe your study in Plotwise so repeated readings are not counted as independent replicates, and see the design read back and checked.">
+<meta property="og:title" content="Count the right n | Plotwise tutorial">
+<meta property="og:description" content="Tutorial: describe your study in Plotwise so repeated readings are not counted as independent replicates, and see the design read back and checked.">
+<meta property="og:image" content="https://mbsai.github.io/plotwise/img/start.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="../img/logo-icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html"><img src="../img/logo-icon.png" alt="" width="28" height="28"><span>Plotwise</span></a>
+    <nav aria-label="Main"><a href="../tutorials/index.html" aria-current="page">Tutorials</a><a href="../tutorials/install.html">Install</a><a href="https://github.com/mbsai/plotwise">Source</a><a class="btn small" href="https://github.com/mbsai/plotwise/releases/latest" data-dl>Download</a></nav>
+  </div>
+</header>
+<main id="main">
+
+<article class="wrap tut">
+  <p class="crumb"><a href="index.html">Tutorials</a> / 3 of 6</p>
+  <h1>Count the right n</h1>
+  <p class="meta">10 min &middot; Core idea &middot; uses built-in synthetic example data</p>
+  <p class="lede">Learn what an experimental unit is, tell Plotwise about yours, and see how the design changes the analysis.</p>
+  <section class="step"><h2><span class="n">1</span>Open the oxide example</h2><div class="prose"><p>On the Start page search for <code>oxide</code> and press <kbd>Enter</kbd>. The table has oxide layer thickness measured nine times on each production lot, from two sources. The layout is a <b>Nested table</b>: several measurements on the same unit.</p><p>The nine readings of one lot are not nine independent samples. They come from the same lot and resemble each other. Treating them as independent makes the p value look smaller than it should (pseudoreplication).</p></div><figure class="shot"><img src="../img/u_data.jpg" width="1600" height="1011" alt="The Data page for the oxide example, a nested table with several readings per lot" loading="lazy"></figure></section><section class="step"><h2><span class="n">2</span>Describe your study</h2><div class="prose"><p>Press <b>Describe your study</b> above the table. Plotwise has guessed what each column is from its name and its values. Check every row:</p><ul><li><b>Source</b> is the factor you compare (two groups).</li><li><b>Lot</b> is the experimental unit.</li><li><b>Thickness</b> is the outcome, a measurement.</li></ul><p>The panel on the right reads your design back in words, draws it, and runs checks. Here it says there are 8 lots, 4 per group, and that several rows per lot are not independent, so they will be averaged per lot or analysed with a mixed model. It also warns that four lots per group is few, so effects will be estimated imprecisely.</p></div><figure class="shot"><img src="../img/u_describe.jpg" width="1600" height="1011" alt="The Describe your study dialog with column roles, a plain-language read-back, a design diagram and checks" loading="lazy"></figure></section><section class="step"><h2><span class="n">3</span>Save and analyse</h2><div class="prose"><p>Press <b>Save and analyse</b>. Plotwise chooses a model that respects the design and shows the formula, so you can see exactly what was fitted. The methods text and the R script use the same model.</p><aside class="callout"><b>Tip.</b> If you name a sub-unit (a cell, fly or well), Plotwise also reads the design as nested and says so. For a repeated measure over time, mark the time column; Plotwise then treats the unit as measured repeatedly.</aside></div></section>
+  <section class="step"><h2>Go deeper</h2><div class="prose"><p>The Learn page has an interactive lesson, <i>Count the right n: the experimental unit</i>, with a simulation that shows how treating readings as replicates inflates false positives.</p></div></section>
+  <nav class="pager" aria-label="Tutorials">
+    <a href="first-analysis.html"><span>Previous</span>Run your first analysis</a>
+    <a class="r" href="graphs.html"><span>Next</span>Edit and export a graph</a>
+  </nav>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div><strong>Plotwise</strong><p>Free and open source, GPL-3.0-or-later. No AI, no telemetry, no account. Your data stay on your computer.</p></div>
+    <div><strong>Learn</strong><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/install.html">Install guide</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/FEATURES.md">Full feature list</a></li></ul></div>
+    <div><strong>Project</strong><ul><li><a href="https://github.com/mbsai/plotwise">Source on GitHub</a></li><li><a href="https://github.com/mbsai/plotwise/issues">Report a problem</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/CREDITS.md">Credits</a></li><li><a href="mailto:mbsai.research@gmail.com">mbsai.research@gmail.com</a></li></ul></div>
+  </div>
+  <div class="wrap fine">Cite as: Mukkirla B. S. (2026). <em>Plotwise: guided statistics and publication graphs</em>. https://github.com/mbsai/plotwise</div>
+</footer>
+<script src="../site.js" defer></script>
+</body>
+</html>

@@ -782,3 +782,9 @@ Template:
 - Not verified: the update prompt in a real installed app; installers on real Windows/macOS/Linux machines.
 - Note for the owner: GitHub still resolves pre-rewrite commit hashes until it garbage-collects; ask GitHub Support to purge if wanted.
 - Name changed to Mukkirla B. S. (28 Dec 2026): `DESCRIPTION`, `inst/CITATION`, `CITATION.cff`, `man/plotwise-package.Rd`, `docs/EVALUATION_GUIDE.md`, README, and the author name of every commit (history rewritten a second time with `git filter-branch`; tags re-pushed, releases intact; old commit hashes in earlier log entries no longer exist).
+
+### 2026-12-28 - Claude Code (desktop app, Sonnet 5.5) - Project website and tutorials
+- Did: static website in `site/` (no build step): home page, tutorials index and six tutorials (install, first analysis, count the right n, edit and export a graph, plan a sample size, compose a figure). Screenshots are from the built-in synthetic examples only (`site/img/`, recorded with Playwright). The Download buttons point at the latest release; `site/site.js` optionally reads the GitHub releases API to show the version and pick the file for the visitor's system (no cookies, nothing sent but the request). `.github/workflows/pages.yml` deploys `site/` to GitHub Pages on changes under `site/` or by hand.
+- Checked: all pages at 1360 px and 390 px, no console errors, no sideways scroll, no broken local links.
+- Not done: Pages is not enabled (owner: Settings > Pages > Source = GitHub Actions; expected address https://mbsai.github.io/plotwise/); the `og:image` and links assume that address. Tutorials for qPCR, model organisms and DAM files are not written. README does not link the site yet.
+- Committed: no.

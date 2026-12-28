@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run your first analysis | Plotwise tutorial</title>
+<meta name="description" content="Step-by-step tutorial: open an example in Plotwise, run a one-way ANOVA with Tukey comparisons and read the result, effect size and report sentence.">
+<meta property="og:title" content="Run your first analysis | Plotwise tutorial">
+<meta property="og:description" content="Step-by-step tutorial: open an example in Plotwise, run a one-way ANOVA with Tukey comparisons and read the result, effect size and report sentence.">
+<meta property="og:image" content="https://mbsai.github.io/plotwise/img/start.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="../img/logo-icon.png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html"><img src="../img/logo-icon.png" alt="" width="28" height="28"><span>Plotwise</span></a>
+    <nav aria-label="Main"><a href="../tutorials/index.html" aria-current="page">Tutorials</a><a href="../tutorials/install.html">Install</a><a href="https://github.com/mbsai/plotwise">Source</a><a class="btn small" href="https://github.com/mbsai/plotwise/releases/latest" data-dl>Download</a></nav>
+  </div>
+</header>
+<main id="main">
+
+<article class="wrap tut">
+  <p class="crumb"><a href="index.html">Tutorials</a> / 2 of 6</p>
+  <h1>Run your first analysis</h1>
+  <p class="meta">10 min &middot; Beginner &middot; uses built-in synthetic example data</p>
+  <p class="lede">You will open an example, check the design, run the recommended analysis and read the result and the sentence for your report.</p>
+  <section class="step"><h2><span class="n">1</span>Open an example from the Start page</h2><div class="prose"><p>Click the search box on the Start page and type <code>one-way anova</code>. Press <kbd>Enter</kbd>. Plotwise opens a worked example (plant growth under a control and two treatments) on the Data page.</p><p>The same search finds tests, graphs, assays, lessons and example data, so it is the quickest way into anything.</p></div></section><section class="step"><h2><span class="n">2</span>Check your table</h2><div class="prose"><p>Each column is a group and each row is one measurement. The <b>Quick look</b> table gives n, mean, SD, SEM, median and range for every group. The sidebar reads the design back: <i>Each value = one independent plant</i>.</p><p>That sentence matters. If it is wrong for your data, click <b>Change</b> and say what one value really is. The next tutorial explains why.</p><p>To use your own data, press <b>Choose a file</b> (CSV or Excel), or copy cells in Excel and paste them into the table with <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>V</kbd>.</p></div><figure class="shot"><img src="../img/a_data.jpg" width="1600" height="1011" alt="The Data page showing the plant growth table, a Quick look summary and the design note" loading="lazy"></figure></section><section class="step"><h2><span class="n">3</span>Say what you want to find out</h2><div class="prose"><p>Press <b>Next: analyze</b>. Step 1 asks the question in plain words. Leave <b>Compare groups</b> selected. Step 2 shows the analysis Plotwise chose, <i>One-way ANOVA + Tukey&rsquo;s multiple comparisons</i>, and the reasons, so you can see why before you run anything.</p></div><figure class="shot"><img src="../img/a_analyze.jpg" width="1600" height="1011" alt="The Analyze page with the question list, the selected analysis and a pinned Run analysis bar" loading="lazy"></figure></section><section class="step"><h2><span class="n">4</span>Run it and read the result</h2><div class="prose"><p>Press <b>Run analysis</b>, which is pinned at the bottom of the page. The three tiles at the top give the primary result (p = 0.0159), the effect size (&eta;&sup2; = 0.264, large) and the sample and checks (n = 30 in 3 groups, all checks passed).</p><p>Below them, <b>Interpretation and reporting</b> explains in plain words what the numbers mean and gives a sentence you can paste into your Results section.</p></div><figure class="shot"><img src="../img/a_results.jpg" width="1600" height="1011" alt="Result tiles for p value, effect size and sample, the ANOVA table and an interpretation panel" loading="lazy"></figure></section><section class="step"><h2><span class="n">5</span>See which groups differ</h2><div class="prose"><p>An overall p value only says that at least one group differs. Open <b>Which groups differ?</b> for the pairwise comparisons with adjusted p values and confidence intervals. Here only Treatment 1 and Treatment 2 differ (adjusted p = 0.0120).</p><p><b>Assumption checks</b> shows traffic lights for normality and equal spread. If a check fails, Plotwise explains what it did instead.</p></div><figure class="shot"><img src="../img/a_posthoc.jpg" width="1600" height="1011" alt="Tukey comparisons: each pair of groups with mean difference, confidence interval and adjusted p value" loading="lazy"></figure></section>
+  <section class="step"><h2>What you learned</h2><div class="prose"><ul><li>Search finds any test, graph, assay or lesson and opens it with an example.</li><li>The design note under your table says what one value is. Check it every time.</li><li>Plotwise shows the reasons for its choice before you run it.</li><li>A p value comes with an effect size, checks and a sentence you can report.</li></ul><p>Next, learn why the design note matters.</p></div></section>
+  <nav class="pager" aria-label="Tutorials">
+    <a href="install.html"><span>Previous</span>Install Plotwise</a>
+    <a class="r" href="experimental-unit.html"><span>Next</span>Count the right n</a>
+  </nav>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div><strong>Plotwise</strong><p>Free and open source, GPL-3.0-or-later. No AI, no telemetry, no account. Your data stay on your computer.</p></div>
+    <div><strong>Learn</strong><ul><li><a href="../tutorials/index.html">Tutorials</a></li><li><a href="../tutorials/install.html">Install guide</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/FEATURES.md">Full feature list</a></li></ul></div>
+    <div><strong>Project</strong><ul><li><a href="https://github.com/mbsai/plotwise">Source on GitHub</a></li><li><a href="https://github.com/mbsai/plotwise/issues">Report a problem</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/CREDITS.md">Credits</a></li><li><a href="mailto:mbsai.research@gmail.com">mbsai.research@gmail.com</a></li></ul></div>
+  </div>
+  <div class="wrap fine">Cite as: Mukkirla B. S. (2026). <em>Plotwise: guided statistics and publication graphs</em>. https://github.com/mbsai/plotwise</div>
+</footer>
+<script src="../site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plotwise: guided statistics and publication graphs for lab scientists</title>
+<meta name="description" content="Free, open-source desktop app that recommends the right statistical test, checks assumptions, explains results in plain words and edits publication graphs. No code, no AI, no telemetry.">
+<meta property="og:title" content="Plotwise: guided statistics and publication graphs for lab scientists">
+<meta property="og:description" content="Free, open-source desktop app that recommends the right statistical test, checks assumptions, explains results in plain words and edits publication graphs. No code, no AI, no telemetry.">
+<meta property="og:image" content="https://mbsai.github.io/plotwise/img/start.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="img/logo-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="index.html"><img src="img/logo-icon.png" alt="" width="28" height="28"><span>Plotwise</span></a>
+    <nav aria-label="Main"><a href="tutorials/index.html">Tutorials</a><a href="tutorials/install.html">Install</a><a href="https://github.com/mbsai/plotwise">Source</a><a class="btn small" href="https://github.com/mbsai/plotwise/releases/latest" data-dl>Download</a></nav>
+  </div>
+</header>
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-text">
+      <p class="eyebrow">Free desktop app for lab scientists</p>
+      <h1>Choose the right test. Draw the figure. Understand both.</h1>
+      <p class="lede">You describe your experiment. Plotwise tells you which analysis fits, why, whether your data meet its assumptions, and what the result means in plain words. Then you shape the graph by clicking it.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/mbsai/plotwise/releases/latest" data-dl>Download Plotwise</a>
+        <a class="btn ghost" href="tutorials/index.html">Read the tutorials</a>
+      </div>
+      <p class="meta"><span data-version>Windows, macOS and Linux</span> &middot; <a href="tutorials/install.html">Install guide</a> &middot; no AI, no telemetry</p>
+    </div>
+    <div class="hero-shot"><figure class="shot"><img src="img/hero_results.jpg" width="960" height="920" alt="Plotwise showing a one-way ANOVA result with effect size, assumption checks and a plain-language interpretation" loading="lazy"></figure></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Three steps, one table</h2>
+    <ol class="steps3">
+      <li><span class="n">1</span><h3>Describe</h3><p>Paste or open your table. Say what one value is (an animal, a dish, a litter) so Plotwise counts the right n.</p></li>
+      <li><span class="n">2</span><h3>Analyse</h3><p>Read the recommendation and the reasons, press Run, and get a result, traffic-light checks, a Results sentence and a methods paragraph with citations.</p></li>
+      <li><span class="n">3</span><h3>Graph</h3><p>Click the title, an axis, the legend or a point to edit it. Export at journal size, with the R script that rebuilds the figure.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap split">
+  <div class="split-text">
+    <h2>It explains instead of just computing</h2>
+    <ul class="ticks">
+      <li><b>Counts the right n.</b> Sub-samples are averaged per unit or fitted with a mixed model, so they do not pass as independent replicates.</li>
+      <li><b>Every recommendation is a rule you can read,</b> with a checked citation. Overriding one is recorded.</li>
+      <li><b>Reproducible by default.</b> Each analysis and graph exports a standalone R script that gives the same numbers. This is tested for every analysis.</li>
+      <li><b>Checked against R.</b> Results are compared with established packages in a test suite of about 7,000 checks.</li>
+    </ul>
+  </div>
+  <figure class="shot"><img src="img/posthoc_crop.jpg" width="960" height="710" alt="Tukey multiple comparisons table with adjusted p values for each pair of groups" loading="lazy"></figure>
+</section>
+
+<section class="wrap split rev">
+  <figure class="shot"><img src="img/g_graph.jpg" width="1600" height="1011" alt="The Graph page with a settings rail on the left and a scatter dot plot with significance bracket" loading="lazy"></figure>
+  <div class="split-text">
+    <h2>Graphs you can actually edit</h2>
+    <ul class="ticks">
+      <li><b>62 publication graph types,</b> from dot and raincloud plots to survival curves, heatmaps and Sankey flows.</li>
+      <li><b>Click to edit.</b> Titles, axes, legend, points and significance brackets from your analysis.</li>
+      <li><b>Colour-blind safe palettes,</b> greyscale patterns, broken axes.</li>
+      <li><b>Export</b> PNG, TIFF, PDF or SVG at 150 to 1200 dpi, and combine pinned graphs into multi-panel figures.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>What is inside</h2>
+    <dl class="facts">
+      <div><dt>49</dt><dd>analyses with advice, checks and reports</dd></div>
+      <div><dt>26</dt><dd>advanced methods: prediction, survival, mixed models, omics</dd></div>
+      <div><dt>62</dt><dd>graph types with a card explaining each</dd></div>
+      <div><dt>6</dt><dd>modules: sample size, qPCR, enzymes, model organisms, batch effects, causal</dd></div>
+    </dl>
+    <p class="note">Model organism assays cover mouse, rat, zebrafish and <em>Drosophila</em>, including TriKinetics DAM monitor files. <a href="https://github.com/mbsai/plotwise/blob/main/docs/FEATURES.md">Full feature list</a></p>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="head-row"><h2>Learn by doing</h2><a href="tutorials/index.html">All tutorials</a></div>
+  <div class="cards">
+    <a class="card" href="tutorials/first-analysis.html"><img src="img/a_results.jpg" alt="" loading="lazy" width="1600" height="1011"><h3>Run your first analysis</h3><p>From an example table to a result you can report.</p><span class="time">10 min</span></a>
+    <a class="card" href="tutorials/experimental-unit.html"><img src="img/u_describe.jpg" alt="" loading="lazy" width="1600" height="1011"><h3>Count the right n</h3><p>Describe your study so repeated readings are not treated as replicates.</p><span class="time">10 min</span></a>
+    <a class="card" href="tutorials/graphs.html"><img src="img/g_export.jpg" alt="" loading="lazy" width="1600" height="1011"><h3>Edit and export a graph</h3><p>Click to edit, set the journal size, export the R script.</p><span class="time">12 min</span></a>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
+    <div class="split-text">
+      <h2>Built to be trusted</h2>
+      <p>Plotwise uses no AI. It suggests, you decide. Your data are processed by R on your own computer and never uploaded. The only network requests are the ones you start (installing R and R packages from CRAN) and a daily check for a new version.</p>
+      <p>The installers are not yet code-signed, so Windows or macOS may warn you the first time. The <a href="tutorials/install.html">install guide</a> shows what to click.</p>
+    </div>
+    <div class="split-text">
+      <h2>Free for everyone</h2>
+      <p>Plotwise is open source under GPL-3.0-or-later. Read the rules, run the tests, report a problem, or send a fix.</p>
+      <div class="cta"><a class="btn" href="https://github.com/mbsai/plotwise/releases/latest" data-dl>Download</a><a class="btn ghost" href="https://github.com/mbsai/plotwise">View the source</a></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div><strong>Plotwise</strong><p>Free and open source, GPL-3.0-or-later. No AI, no telemetry, no account. Your data stay on your computer.</p></div>
+    <div><strong>Learn</strong><ul><li><a href="tutorials/index.html">Tutorials</a></li><li><a href="tutorials/install.html">Install guide</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/FEATURES.md">Full feature list</a></li></ul></div>
+    <div><strong>Project</strong><ul><li><a href="https://github.com/mbsai/plotwise">Source on GitHub</a></li><li><a href="https://github.com/mbsai/plotwise/issues">Report a problem</a></li><li><a href="https://github.com/mbsai/plotwise/blob/main/docs/CREDITS.md">Credits</a></li><li><a href="mailto:mbsai.research@gmail.com">mbsai.research@gmail.com</a></li></ul></div>
+  </div>
+  <div class="wrap fine">Cite as: Mukkirla B. S. (2026). <em>Plotwise: guided statistics and publication graphs</em>. https://github.com/mbsai/plotwise</div>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>
