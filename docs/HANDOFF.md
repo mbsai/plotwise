@@ -5,7 +5,7 @@ person). It is the single source of truth for where the project stands. When you
 **update the snapshot (section 1) and append to the progress log (section 10)** so the next
 session can pick up without re-reading the history.
 
-Last updated: 17 Dec 2026 (0.5.2: raw DAM monitor files with the ShinyR-DAM analyses, Group by, Actogram graph, desktop R-install fixes); earlier: 10 Dec 2026 (0.5.1), 30 Nov 2026 (0.5.0, study design engine).
+Last updated: 28 Dec 2026 (0.5.3: accessibility and top-bar fixes, new logo and icons, README, credits, community files, history rewritten to the research email); earlier: 17 Dec 2026 (0.5.2: raw DAM monitor files); 10 Dec 2026 (0.5.1), 30 Nov 2026 (0.5.0, study design engine).
 
 ---
 
@@ -14,16 +14,16 @@ Last updated: 17 Dec 2026 (0.5.2: raw DAM monitor files with the ShinyR-DAM anal
 | Item | State |
 |---|---|
 | Project | Plotwise: free, open-source guided statistics and publication graphs (R/Shiny in a Tauri 2 desktop shell). No AI in the product |
-| Version | `0.5.2` (`DESCRIPTION`, `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/Cargo.lock`, `desktop/src-tauri/tauri.conf.json`) |
+| Version | `0.5.3` (`DESCRIPTION`, `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/Cargo.lock`, `desktop/src-tauri/tauri.conf.json`) |
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
 | Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
-| Branch | `main`, pushed to `origin/main` at `8c03e16` (v0.5.2); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
+| Branch | `main`, pushed to `origin/main` at `ae2d32e` (history rewritten on 28 Dec 2026 so every commit uses `mbsai.research@gmail.com`; old hashes in earlier log entries no longer exist); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
 | Codebase & test baseline | `74` R files (`37,174` lines), `37` test files, `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `62` gallery graphs. Last full suite (17 Dec 2026): `332` blocks, `7,080` checks, `0` failures, `0` warnings, `9` skips (reference packages not installed); see the 17 Dec progress-log entries |
-| Latest release | **v0.5.2** (published 17 Dec 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.5.2, tag on `8c03e16`. Built locally like 0.5.1; 10 files incl. `latest.json`. Local copies: `/Volumes/ExtremeSSD/plotwise_builds/0.5.2/` and `dist/0.5.2/` (0.5.1 copies kept alongside) |
+| Latest release | **v0.5.3** (published 28 Dec 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.5.3. Built locally like 0.5.2; 10 files incl. `latest.json`. Local copies of 0.5.0 to 0.5.3 only: `/Volumes/ExtremeSSD/plotwise_builds/` and `dist/` (older ones deleted on 28 Dec) |
 | CI | **Both workflows are manual-only since 17 Dec 2026** (`workflow_dispatch`): pushes, tags and the weekly `r-compat` schedule used up the monthly Actions minutes (a v0.5.2 push and tag ran six jobs each, macOS billed 10x, Windows 2x), and tests and installers are built locally. Start them from the Actions tab if needed. Earlier: storage was full (40 old artifacts, deleted 28 Nov; `retention-days` 1-3) and billing for minutes was failing; billing is still the owner's to check |
 | Uncommitted files | Everything up to v0.5.2 is committed (`8c03e16`) except this handoff update. Untracked on purpose: `docs/IMPLEMENTATION_BRIEF.md` (**must stay untracked**) and `docs/PRESENTATION_NOTES.md` (personal notes) |
-| Current focus | 0.5.2 released (DAM monitor files and ShinyR-DAM workflows, Graph editor hand-offs for all DAM views, Actogram graph, Group by, desktop R download page and installer fixes); owner review. Package/JSS work: replication script next |
+| Current focus | 0.5.3 released; the owner is making the repository public (private email removed from history; community files added). After that: check `releases/latest/download/latest.json`, SignPath, Zenodo DOI, CRAN. Open UX items in `docs/UX_AUDIT_2026-12-28.md`. Package/JSS work: replication script next |
 
 ---
 
