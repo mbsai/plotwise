@@ -78,7 +78,7 @@ test_that("the volcano analysis record reproduces exactly", {
   rec <- analysis_record(mt, "volcano", list(alpha = 0.05), r, advise(mt, "volcano"))
   dir <- tempfile("pwvol"); dir.create(dir); f <- file.path(dir, "s.R"); writeLines(rec$script, f)
   old <- Sys.getenv("R_LIBS"); Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)); on.exit(Sys.setenv(R_LIBS = old))
-  out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE, env = pw_rscript_env())
+  out <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(f)), stdout = TRUE, stderr = TRUE)
   num <- function(k) as.numeric(sub(".*=", "", grep(paste0("^", k, "="), out, value = TRUE)))
   expect_identical(num("PLOTWISE_P"), r$p)
   expect_equal(num("PLOTWISE_EFFECT"), record_effect(r), tolerance = 1e-12)
