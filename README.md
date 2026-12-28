@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo.png" alt="Plotwise: guided statistics" width="280"></p>
+
 # Plotwise
 
 **Guided statistics and publication graphs for lab scientists. Free, open source, no code, no AI.**
@@ -140,7 +142,7 @@ product, verified citations, every new analysis checked against an established p
 
 If you use Plotwise, please cite the software until a paper is available:
 
-> Mukkirla B. S. (2026). *Plotwise: guided statistics and publication graphs*, version 0.5.2.
+> Mukkirla B. S. (2026). *Plotwise: guided statistics and publication graphs*, version 0.5.3.
 > https://github.com/mbsai/plotwise
 
 A DOI will be added when the first archived release is made.
