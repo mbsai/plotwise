@@ -17,13 +17,13 @@ Last updated: 28 Dec 2026 (0.5.3: accessibility and top-bar fixes, new logo and 
 | Version | `0.5.3` (`DESCRIPTION`, `desktop/package.json`, `desktop/package-lock.json`, `desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/Cargo.lock`, `desktop/src-tauri/tauri.conf.json`) |
 | Evaluation guide | **[docs/EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)** — setup, rubric, automated checks, coverage index and safe transfer checklist for external reviewers |
 | Local path | `/Volumes/ExtremeSSD/Graph_output` (external exFAT drive) |
-| Repository | https://github.com/mbsai/plotwise (**private**; the owner will make it public after more testing) |
+| Repository | https://github.com/mbsai/plotwise (**public since 28 Dec 2026**; made public at the owner's request) |
 | Branch | `main`, pushed to `origin/main` at `ae2d32e` (history rewritten on 28 Dec 2026 so every commit uses `mbsai.research@gmail.com`; old hashes in earlier log entries no longer exist); `docs/IMPLEMENTATION_BRIEF.md` stays untracked |
 | Codebase & test baseline | `74` R files (`37,174` lines), `37` test files, `49` registered analyses + `26` advanced analyses + `10` model-organism analyses, `62` gallery graphs. Last full suite (17 Dec 2026): `332` blocks, `7,080` checks, `0` failures, `0` warnings, `9` skips (reference packages not installed); see the 17 Dec progress-log entries |
 | Latest release | **v0.5.3** (published 28 Dec 2026, marked latest): https://github.com/mbsai/plotwise/releases/tag/v0.5.3. Built locally like 0.5.2; 10 files incl. `latest.json`. Local copies of 0.5.0 to 0.5.3 only: `/Volumes/ExtremeSSD/plotwise_builds/` and `dist/` (older ones deleted on 28 Dec) |
 | CI | **Both workflows are manual-only since 17 Dec 2026** (`workflow_dispatch`): pushes, tags and the weekly `r-compat` schedule used up the monthly Actions minutes (a v0.5.2 push and tag ran six jobs each, macOS billed 10x, Windows 2x), and tests and installers are built locally. Start them from the Actions tab if needed. Earlier: storage was full (40 old artifacts, deleted 28 Nov; `retention-days` 1-3) and billing for minutes was failing; billing is still the owner's to check |
 | Uncommitted files | Everything up to v0.5.2 is committed (`8c03e16`) except this handoff update. Untracked on purpose: `docs/IMPLEMENTATION_BRIEF.md` (**must stay untracked**) and `docs/PRESENTATION_NOTES.md` (personal notes) |
-| Current focus | 0.5.3 released; the owner is making the repository public (private email removed from history; community files added). After that: check `releases/latest/download/latest.json`, SignPath, Zenodo DOI, CRAN. Open UX items in `docs/UX_AUDIT_2026-12-28.md`. Package/JSS work: replication script next |
+| Current focus | 0.5.3 released; the repository is public (private email removed from history; community files added); `releases/latest/download/latest.json` checked unauthenticated (0.5.3, four platforms, assets download). Next: owner checks the update prompt in an installed 0.5.2, GitHub email/topic/social-preview settings, SignPath, Zenodo DOI, CRAN. Open UX items in `docs/UX_AUDIT_2026-12-28.md`. Package/JSS work: replication script next |
 
 ---
 
@@ -775,4 +775,10 @@ Template:
 - Added `docs/CREDITS.md` (adapted code: ShinyR-DAM; Arifin's calculator; tested-against packages; palettes; example data; package licences read from installed DESCRIPTIONs, GPL-2-only: clue, glmnet, rstatix, not bundled) and an Acknowledgements section in the README. Second demo GIF re-recorded: clustered heatmap (grouped columns, Viridis), Sankey, radar, ridgeline, alluvial, actogram, PCA biplot, all from built-in synthetic examples.
 - **Drive problem:** the external exFAT drive started returning Input/output errors (`.git/packed-refs`, `docs/IMPLEMENTATION_BRIEF.md`, `docs/PRESENTATION_NOTES.md`, `plotwise_builds/0.5.3`, `dist/0.5.3` unreadable). The work continued in a fresh clone of GitHub at `~/plotwise_safe` (internal disk); the two untracked notes were salvaged with `dd` to `~/plotwise_local_only/` (possibly with zeroed blocks). The release itself is intact on GitHub (v0.5.3). Run Disk Utility First Aid on the drive when idle and compare it with `~/plotwise_safe` before using it again.
 - Committed: no (in `~/plotwise_safe`, awaiting the owner).
+
+### 2026-12-28 - Claude Code (desktop app, Sonnet 5.5) - Public launch
+- History rewritten (all commits `mbsai.research@gmail.com`, private addresses removed from commits and file contents, tags re-pushed, releases intact); community files (`inst/CITATION`, `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue templates); README: citation as "Mukkirla B. S." (other files still say "Mukkirla B. S."; owner has not decided), install guide for first-launch warnings, Privacy section; old installers before 0.5.0 deleted locally.
+- Repository made public at the owner's request. Unauthenticated check: repo, README images, `latest.json` (0.5.3; Windows, macOS x2, Linux with signatures), all four update assets (HTTP 200), API fallback (v0.5.3, 10 assets).
+- Not verified: the update prompt in a real installed app; installers on real Windows/macOS/Linux machines.
+- Note for the owner: GitHub still resolves pre-rewrite commit hashes until it garbage-collects; ask GitHub Support to purge if wanted.
 
