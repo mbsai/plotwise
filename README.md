@@ -5,6 +5,7 @@
 **Guided statistics and publication graphs for lab scientists. Free, open source, no code, no AI.**
 
 [![Release](https://img.shields.io/github/v/release/mbsai/plotwise?label=release)](https://github.com/mbsai/plotwise/releases/latest)
+[![Tests](https://github.com/mbsai/plotwise/actions/workflows/tests.yml/badge.svg)](https://github.com/mbsai/plotwise/actions/workflows/tests.yml)
 [![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue.svg)](LICENSE)
 ![R >= 4.5](https://img.shields.io/badge/R-%E2%89%A5%204.5-276DC3)
 ![Platforms](https://img.shields.io/badge/desktop-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
@@ -14,6 +15,8 @@ You describe your experiment. Plotwise tells you which test fits, why, whether y
 assumptions, and what the result means in plain words. Then you shape the graph by clicking it, and
 export the figure with the R script that rebuilds it. R does the computing; every recommendation
 comes from an explicit rule you can read in [`R/advisor.R`](R/advisor.R), with a checked citation.
+
+**[Download](https://github.com/mbsai/plotwise/releases/latest)** · [Website and tutorials](https://mbsai.github.io/plotwise/) · [Report a problem](https://github.com/mbsai/plotwise/issues/new/choose)
 
 ![Plotwise: pick an analysis, run it, read the result](docs/img/analyse-demo.gif)
 

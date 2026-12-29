@@ -1,0 +1,96 @@
+# Installs what a release offers on a clean machine, the way a person would, and checks that the
+# installed copy starts and serves the app. Run it by hand after publishing a release.
+# A Mac is not included: GitHub often has none free, so the .dmg is tried on a Mac at hand.
+name: Try the installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to try
+        required: true
+        default: v0.5.3
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+  PW_LIB: ${{ github.workspace }}/pw-library
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - name: Download and install, without a window
+        shell: pwsh
+        run: |
+          gh release download $env:TAG -p "*-setup.exe" -D got
+          $f = (Get-ChildItem got\*.exe)[0].FullName
+          $p = Start-Process $f -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode) { exit $p.ExitCode }
+          $d = "$env:LOCALAPPDATA\Plotwise"
+          Get-ChildItem $d | Select-Object Name, Length
+          if (!(Test-Path "$d\Plotwise.exe")) { throw 'Plotwise.exe is not where the installer puts it' }
+          if (!(Test-Path "$d\app\desktop\launch.R")) { throw 'the app files were not installed' }
+          $n = (Get-ChildItem "$d\app\R" -Filter *.R).Count; $m = (Get-ChildItem R -Filter *.R).Count
+          "installed R files: $n, in the release source: $m"; if ($n -ne $m) { throw 'R files are missing from the installer' }
+          "APP=$d\app" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Packages, the way the first start installs them
+        shell: bash
+        run: Rscript "$APP/desktop/setup.R" --lib="$PW_LIB"
+      - name: The installed copy starts and serves the app
+        shell: bash
+        run: |
+          Rscript "$APP/desktop/launch.R" --app="$APP" --lib="$PW_LIB" --port=39871 > launch.log 2>&1 &
+          for i in $(seq 1 120); do sleep 1; curl -sf http://127.0.0.1:39871 -o page.html && break; done
+          grep -q Plotwise page.html || { cat launch.log; exit 1; }
+          echo "OK"
+      - name: Remove it again
+        shell: pwsh
+        run: |
+          $d = "$env:LOCALAPPDATA\Plotwise"
+          Start-Process "$d\uninstall.exe" -ArgumentList '/S' -Wait; Start-Sleep 12
+          if (Test-Path "$d\Plotwise.exe") { throw 'still there after uninstall' }
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - name: Download and install the .deb
+        run: |
+          gh release download "$TAG" -p "*.deb" -D got
+          sudo apt-get update -q && sudo apt-get install -y ./got/*.deb
+          dpkg -L plotwise | head -40
+          APP=$(dpkg -L plotwise | grep '/app/desktop/launch.R$' | sed 's#/desktop/launch.R##' | head -1)
+          [ -n "$APP" ] || { echo 'the app files were not installed'; exit 1; }
+          n=$(ls "$APP/R"/*.R | wc -l); m=$(ls R/*.R | wc -l)
+          echo "installed R files: $n, in the release source: $m"; [ "$n" = "$m" ] || { echo 'R files are missing from the package'; exit 1; }
+          echo "APP=$APP" >> "$GITHUB_ENV"
+      - name: Packages, the way the first start installs them
+        run: Rscript "$APP/desktop/setup.R" --lib="$PW_LIB"
+      - name: The installed copy starts and serves the app
+        run: |
+          Rscript "$APP/desktop/launch.R" --app="$APP" --lib="$PW_LIB" --port=39871 > launch.log 2>&1 &
+          for i in $(seq 1 120); do sleep 1; curl -sf http://127.0.0.1:39871 -o page.html && break; done
+          grep -q Plotwise page.html || { cat launch.log; exit 1; }
+          echo "OK"
+      - name: Remove it again
+        run: |
+          sudo apt-get remove -y plotwise
+          ! dpkg -s plotwise 2>/dev/null | grep -q 'Status: install ok installed'

@@ -788,3 +788,13 @@ Template:
 - Checked: all pages at 1360 px and 390 px, no console errors, no sideways scroll, no broken local links.
 - Not done: Pages is not enabled (owner: Settings > Pages > Source = GitHub Actions; expected address https://mbsai.github.io/plotwise/); the `og:image` and links assume that address. Tutorials for qPCR, model organisms and DAM files are not written. README does not link the site yet.
 - Committed: no.
+
+### 2026-12-29 - Claude Code (desktop app, Sonnet 5.5) - CI test fixes
+- Cause of the 17 Dec CI test failures: tests called optional packages (`lmerTest`, `png`) without a guard, and child `Rscript` processes did not see CI's private library. Fixed in `tests/testthat` (`skip_if_not_installed`, `R_LIBS` set in `helper-plotwise.R`); commits `19b5a35` and `95804c8`. Both workflows now use `macos-15-intel` for the macOS test jobs (the owner could not get an Arm runner).
+- CI run 52356862369: Ubuntu and Windows tests pass. The macOS jobs were cancelled by GitHub ("job was not acquired by Runner of type hosted even after multiple attempts"), so macOS CI is unverified; the full suite passes locally on macOS (332 blocks, 7,079 checks).
+- Committed: this entry is not.
+
+### 2026-12-29 - Claude Code (desktop app, Sonnet 5.5) - Repo metadata and CI, modelled on the owner's slidewren repo
+- Compared `mbsai/slidewren` (homepage link, 16 topics, social image, Tests badge, separate Mac tests, "try the installers" workflow, website with examples and tutorial) with Plotwise. Plan in the chat: metadata and CI first, then website upgrades, README, guide.
+- Done: repo homepage set to https://mbsai.github.io/plotwise/; description and 12 topics set; `docs/img/social.png` made (owner uploads it in Settings > Social preview; the API cannot); new `tests.yml` (push/PR, Ubuntu + Windows, path-filtered), `tests-mac.yml` (tags and manual), `installers.yml` (manual: installs a release on clean Windows and Ubuntu, checks the installed files and that the installed copy serves the app, then removes it); macOS removed from the `build.yml` test matrix; README gets a Tests badge and a links row.
+- Not done: website upgrades, README restructure, `docs/GUIDE.md`; the new workflows are untested until they have run on GitHub.
